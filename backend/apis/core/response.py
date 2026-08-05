@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from typing import Any, Optional, Dict, List
 from datetime import datetime, timezone
-from .request_context import request_id_var
+from ..observability.context import request_id_var
 
 class StandardResponse:
     """

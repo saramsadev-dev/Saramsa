@@ -1,6 +1,6 @@
 from .openai_client import get_azure_client, get_azure_deployment_name
 from .utilities import fix_json_string, validate_json_structure
-from apis.infrastructure.usage_logging import log_token_usage
+from apis.observability.genai import log_token_usage
 from apis.core.error_handlers import handle_service_errors
 from billing.llm_usage import arecord_llm_usage
 import asyncio

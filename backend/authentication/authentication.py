@@ -65,7 +65,7 @@ class AppJWTAuthentication(JWTAuthentication):
             raise AuthenticationFailed('User account is disabled')
 
         try:
-            from apis.core.request_context import set_request_identity
+            from apis.observability.context import set_request_identity
             set_request_identity(user_id, (user_data.get('profile') or {}).get('active_organization_id'))
         except Exception:
             pass

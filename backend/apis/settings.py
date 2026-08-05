@@ -59,7 +59,7 @@ LOGGING = {
     'disable_existing_loggers': False,
     'filters': {
         'correlation': {
-            '()': 'apis.core.request_context.CorrelationIdFilter',
+            '()': 'apis.observability.context.CorrelationIdFilter',
         },
     },
     'formatters': {

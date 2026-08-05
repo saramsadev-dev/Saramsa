@@ -5,7 +5,7 @@ import logging
 import ipaddress
 from django.utils.deprecation import MiddlewareMixin
 from opentelemetry import trace
-from ..core.request_context import request_id_var, token_usage_var
+from ..observability.context import request_id_var, token_usage_var
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +116,7 @@ class RequestResponseLoggingMiddleware(MiddlewareMixin):
         try:
             request_id_var.set(None)
             token_usage_var.set(None)
-            from ..core.request_context import user_id_var, organization_id_var
+            from ..observability.context import user_id_var, organization_id_var
             user_id_var.set(None)
             organization_id_var.set(None)
         except Exception:

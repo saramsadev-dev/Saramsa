@@ -17,7 +17,7 @@ Every LLM call flows through ``log_token_usage`` which:
 import logging
 from typing import Optional, Dict, Any
 
-from ..core.request_context import token_usage_var
+from .context import token_usage_var
 
 logger = logging.getLogger("apis.app")
 
@@ -173,7 +173,7 @@ def _otel_attributes(usage: Dict[str, Any]) -> Dict[str, Any]:
 def _record_otel_span(usage: Dict[str, Any]) -> None:
     """Create a short custom span ``genai.completion`` on the current trace."""
     try:
-        from .otel import get_tracer
+        from apis.infrastructure.otel import get_tracer
         tracer = get_tracer()
         if tracer is None:
             return
@@ -191,7 +191,7 @@ def _record_otel_span(usage: Dict[str, Any]) -> None:
 def _record_otel_metrics(usage: Dict[str, Any]) -> None:
     """Increment OTel counters and record histogram for the LLM call."""
     try:
-        from . import otel as otel_mod
+        from apis.infrastructure import otel as otel_mod
 
         # Dimensional attributes shared by all instruments
         dims: Dict[str, str] = {}

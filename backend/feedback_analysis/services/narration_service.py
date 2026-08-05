@@ -15,7 +15,7 @@ from datetime import datetime
 import os
 from aiCore.services.completion_service import generate_completions
 from apis.infrastructure.cache_service import get_cache_service
-from apis.infrastructure.phase_logger import Heartbeat
+from apis.observability.phases import Heartbeat
 from .usage_service import get_usage_service
 from apis.prompts.narration_prompt import create_narration_prompt
 from .narration_schema_validator import validate_narration_output

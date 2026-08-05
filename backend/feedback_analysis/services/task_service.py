@@ -35,7 +35,7 @@ class TaskService:
             dimensions: Optional list of dimension dicts per comment (structured-dimensions feature)
         """
         try:
-            from apis.core.request_context import analysis_id_var, set_request_identity
+            from apis.observability.context import analysis_id_var, set_request_identity
             analysis_id_var.set(str(analysis_id))
             set_request_identity(user_id_str)
         except Exception:

@@ -144,7 +144,7 @@ def setup_otel():
                 logger_provider=logger_provider,
             )
             try:
-                from apis.core.request_context import CorrelationIdFilter
+                from apis.observability.context import CorrelationIdFilter
                 otel_handler.addFilter(CorrelationIdFilter())
             except Exception:
                 pass

@@ -19,7 +19,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from aiCore.services.aspect_service_factory import get_aspect_service
 from aiCore.services.sentiment_types import SentimentResult
-from apis.infrastructure.phase_logger import phase, reset_pipeline_summary, emit_pipeline_summary
+from apis.observability.phases import phase, reset_pipeline_summary, emit_pipeline_summary
 from .narration_service import get_narration_service
 
 logger = logging.getLogger(__name__)
