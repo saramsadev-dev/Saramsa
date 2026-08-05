@@ -15,7 +15,12 @@ if sys.platform == 'win32':
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
 
-# Setup Django
+# Setup Django. This script lives in backend/scripts/, so backend/ has to go on
+# sys.path explicitly — importing `apis.settings` relies on it and cwd alone
+# no longer covers it.
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_ROOT))
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'apis.settings')
 import django
 django.setup()
@@ -134,7 +139,7 @@ def main():
     print(f"User: {user.email}")
 
     # Test files
-    data_dir = Path("E:/RakeshProfessional/Saramsa-Web/Saramsa/Saramsa-Data")
+    data_dir = BACKEND_ROOT.parent / "Saramsa-Data"
     test_files = [
         data_dir / "Data-100.json",
         data_dir / "Data-200.json",

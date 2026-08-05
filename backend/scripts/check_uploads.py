@@ -1,4 +1,12 @@
 import os
+import sys
+from pathlib import Path
+
+# This script lives in backend/scripts/, so backend/ has to go on sys.path
+# explicitly — importing `apis.settings` relies on it and cwd alone no longer
+# covers it.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import django
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'apis.settings')

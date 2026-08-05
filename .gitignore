@@ -133,3 +133,18 @@ saramsa-ai/playwright/.cache/
 playwright/.auth/
 test-results/
 playwright-report/
+
+# Captured build/log output. These were committed repeatedly (recent-logs.zip
+# at 1.4 MB, saramsa-ai/build-*.txt) because `*.log` alone does not match a
+# .zip or a redirected `npm run build > build-output.txt`.
+*.zip
+build-output.txt
+build-errors.txt
+LogFiles/
+prod-logs/
+prod-logs-new/
+
+# Test screenshots. login-before.png / login-after.png were outputs of a
+# Playwright spec that got committed alongside it.
+login-before.png
+login-after.png

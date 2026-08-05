@@ -78,7 +78,7 @@ jobs:
           echo "📦 Image size: $(docker image inspect ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest --format='{{.Size}}' | numfmt --to=iec-i --suffix=B || echo 'N/A')"
           echo ""
           echo "🚀 To deploy GPU worker:"
-          echo "  cd infrastructure && ./deploy-spot-gpu.sh"
+          echo "  cd infra && ./deploy-spot-gpu.sh"
 
       - name: Notify on failure
         if: failure()
