@@ -189,6 +189,25 @@ def setup_otel():
 def _instrument_django():
     try:
         from opentelemetry.instrumentation.django import DjangoInstrumentor
+
+        # Keep probe traffic out of the span stream. Azure AlwaysOn hits `/`
+        # every 5 minutes (288/day) and health checks hit /api/health/;
+        # instrumenting either produces a steady drip of spans that say
+        # nothing about real usage and bury the requests that do.
+        #
+        # These are matched with re.search against
+        # `request.build_absolute_uri("?")` — the FULL URI with a trailing
+        # "?", e.g. "https://host/?" — not against request.path. Path-anchored
+        # patterns like "^/$" look right and never match, silently disabling
+        # the exclusion. `://[^/]+/\?$` pins "host root, nothing after it",
+        # which is why it does not also swallow /api/health/.
+        #
+        # setdefault, not assignment, so Azure app settings can override
+        # without a redeploy. See apis/tests/test_liveness.py.
+        os.environ.setdefault(
+            "OTEL_PYTHON_DJANGO_EXCLUDED_URLS", r"://[^/]+/\?$,/api/health/"
+        )
+
         DjangoInstrumentor().instrument()
         logger.info("Django instrumentation enabled")
     except Exception as e:

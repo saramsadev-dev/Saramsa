@@ -1,8 +1,12 @@
 from django.urls import path, include
 from django.conf import settings
-from .views import health_check, performance_metrics, reset_performance_stats
+from .views import root_liveness, health_check, performance_metrics, reset_performance_stats
 
 urlpatterns = [
+    # Liveness for Azure AlwaysOn, which pings `/` every 5 minutes. Without
+    # this it 404s and emits 4 telemetry records per ping; see root_liveness.
+    path('', root_liveness, name='root-liveness'),
+
     # Health and monitoring
     path('api/health/', health_check, name='health-check'),
     path('api/performance/', performance_metrics, name='performance-metrics'),

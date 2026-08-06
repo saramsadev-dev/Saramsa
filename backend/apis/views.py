@@ -14,6 +14,31 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def root_liveness(request):
+    """Liveness probe for `/`. Deliberately does no work.
+
+    Azure App Service's AlwaysOn pings the site root every 5 minutes to keep
+    the container warm. There was no route for `/`, so each ping 404'd and
+    emitted four telemetry records — "Error response", "Not Found: /", an OTel
+    attribute warning, and the gunicorn access line. At 288 pings a day that
+    was ~1,150 records, roughly three quarters of everything this service sent
+    to App Insights, and a probe whose result never changed whether the app
+    was healthy or not.
+
+    This is LIVENESS, not readiness: it answers "is the process up and
+    serving?" and nothing else. It must not touch the database, cache, or any
+    external service — `/api/health/` is the deep check, and running its Neon
+    round-trip 288 times a day to answer a keep-warm ping would be backwards.
+    """
+    return StandardResponse.success(
+        data={"status": "ok", "service": "saramsa-api"},
+        message="Service is live",
+    )
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def health_check(request):
