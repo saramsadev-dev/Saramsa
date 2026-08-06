@@ -11,6 +11,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from django.db import transaction
+from django.db.models import Q
 from django.forms.models import model_to_dict
 from django.utils import timezone
 
@@ -298,11 +299,14 @@ class WorkItemRepository:
         integers — the dominant cost of the stats endpoint. COUNT runs entirely
         server-side and transfers 4 numbers.
         """
-        from django.db.models import Count, Q
+        from django.db.models import Count
 
+        # pending/snoozed go through effective_status_q so an elapsed snooze is
+        # counted as pending here and listed as pending by the queue. Counting
+        # on the raw column would put the card and the list out of step.
         return WorkItemCandidate.objects.filter(project_id=str(project_id)).aggregate(
-            pending=Count("id", filter=Q(status="pending")),
-            snoozed=Count("id", filter=Q(status="snoozed")),
+            pending=Count("id", filter=self.effective_status_q("pending")),
+            snoozed=Count("id", filter=self.effective_status_q("snoozed")),
             # Totals AND week windows. Reporting only the week window made the
             # card misleading: a project with 6 approved items showed "2",
             # because the other 4 were approved in earlier weeks.
@@ -316,13 +320,43 @@ class WorkItemRepository:
             ),
         )
 
+    @staticmethod
+    def effective_status_q(status: str, now=None):
+        """Q() for a status, treating an elapsed snooze as pending.
+
+        Snoozing writes ``status='snoozed'`` plus a ``snooze_until`` date. A
+        snooze whose date has passed *is* pending — there is nothing left to
+        defer — so it is derived here at read time rather than materialised by
+        a nightly job flipping rows back.
+
+        Deriving beats materialising for this one: the old celery-beat task ran
+        at 09:00 UTC, so a snooze expiring at 09:01 stayed invisible for 23
+        hours. This has no such window, and no scheduler to keep alive.
+
+        Both the queue and the status counts go through this, so they cannot
+        disagree about what "pending" means.
+        """
+        now = now or timezone.now()
+        # Elapsed snooze: has a wake date, and it has passed.
+        due = Q(status="snoozed", snooze_until__isnull=False, snooze_until__lte=now)
+
+        if status == "pending":
+            return Q(status="pending") | due
+        if status == "snoozed":
+            # Still sleeping. A snoozed row with no wake date never wakes on
+            # its own, so it stays here rather than silently becoming pending.
+            return Q(status="snoozed") & (
+                Q(snooze_until__isnull=True) | Q(snooze_until__gt=now)
+            )
+        return Q(status=status)
+
     def get_candidates_by_status(self, project_id: str, status: str) -> List[Dict[str, Any]]:
         import logging
         logger = logging.getLogger(__name__)
 
         qs = WorkItemCandidate.objects.filter(
+            self.effective_status_q(status),
             project_id=str(project_id),
-            status=status,
         ).order_by("-created_at")
 
         result = [c.to_dict() for c in qs]
@@ -352,15 +386,6 @@ class WorkItemRepository:
             project_id=str(project_id),
         ).first()
         return candidate.to_dict() if candidate else None
-
-    def get_expired_snoozed_candidates(self) -> List[Dict[str, Any]]:
-        now = timezone.now()
-        qs = WorkItemCandidate.objects.filter(
-            status="snoozed",
-            snooze_until__lte=now,
-            snooze_until__isnull=False,
-        )
-        return [c.to_dict() for c in qs]
 
     # ------------------------------------------------------------------
     # Quality rules (unchanged)

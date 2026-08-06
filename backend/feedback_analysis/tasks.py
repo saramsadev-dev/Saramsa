@@ -321,23 +321,7 @@ def _store_feedback(analysis_repo, project_id, user_id, feedback_items):
             logger.warning(f"Failed to store feedback item: {e}")
 
 
-@shared_task(name="send_weekly_digest")
-def send_weekly_digest():
-    """Weekly task: send digest emails summarising the past 7 days."""
-    from .services.digest_service import run_weekly_digest
-    result = run_weekly_digest()
-    logger.info(
-        "Weekly digest: sent=%s skipped=%s failed=%s",
-        result.get("sent"), result.get("skipped"), result.get("failed"),
-    )
-    return result
-
-
-@shared_task(name="unsnooze_expired_candidates")
-def unsnooze_expired_candidates():
-    """Auto-resurface snoozed candidates when their snooze period expires."""
-    from work_items.services import get_review_service
-    review_service = get_review_service()
-    count = review_service.unsnooze_expired()
-    logger.info("Unsnoozed %d candidates", count)
-    return count
+# send_weekly_digest and unsnooze_expired_candidates were removed on
+# 2026-08-06; see the note on beat_schedule in apis/infrastructure/celery.py.
+# services/digest_service.py is deliberately kept — the digest is a real
+# feature that is merely unscheduled, not deleted.

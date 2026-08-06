@@ -155,33 +155,33 @@ def _init_otel_worker(**_kwargs):
 def _init_otel_beat(**_kwargs):
     setup_otel()
 
-# Scheduled ingestion task disabled for now.
-# To re-enable later, restore the beat entry below.
-app.conf.beat_schedule = {
-    "unsnooze-candidates": {
-        "task": "unsnooze_expired_candidates",
-        "schedule": crontab(minute=0, hour=9),
-    },
-    "weekly-digest-email": {
-        "task": "send_weekly_digest",
-        "schedule": crontab(minute=0, hour=9, day_of_week=1),  # Every Monday 9 AM UTC
-    },
-    "cleanup-expired-invites": {
-        # Mark pending OrganizationInvite rows past their expires_at as
-        # 'expired' so the table doesn't grow unbounded. The service layer
-        # already rejects expired invites at lookup-time, so this is hygiene
-        # rather than a correctness fix. Runs at 02:00 UTC daily — picked a
-        # low-traffic window so the UPDATE doesn't compete with user reqs.
-        "task": "cleanup_expired_invites",
-        "schedule": crontab(minute=0, hour=2),
-    },
-}
-# app.conf.beat_schedule = {
-#     "run-scheduled-ingestions": {
-#         "task": "feedback_analysis.run_scheduled_ingestions",
-#         "schedule": 900.0,
-#     }
-# }
+# No scheduled tasks. All three previous entries were removed on 2026-08-06
+# after 30 days of production telemetry showed what each actually did:
+#
+#   unsnooze-candidates    "Unsnoozed 0 candidates" every day for 30 days.
+#                          Replaced, not deleted: an elapsed snooze is now
+#                          derived at read time in
+#                          WorkItemRepository.effective_status_q, which also
+#                          closes the 23-hour window where an expired snooze
+#                          stayed hidden until the 09:00 sweep.
+#
+#   weekly-digest-email    sent=0 skipped=10 failed=1. The skips were correct
+#                          (no activity to report), but the feature has never
+#                          successfully delivered an email, and failed=1 is a
+#                          real fault. Unscheduled rather than deleted —
+#                          digest_service.py is intact. Re-enable once
+#                          send_digest_email is fixed and the render verified.
+#
+#   cleanup-expired-invites  Superseded by the admin "revoke" button, which
+#                          already exists end to end (revoke_invite ->
+#                          OrganizationInvitesView -> WorkspacePage.tsx).
+#                          Expired invites now stay 'pending'; the service
+#                          layer already rejects them at lookup, so this is
+#                          cosmetic. Revisit when the user count makes
+#                          unbounded 'pending' rows worth a nightly UPDATE.
+#
+# To restore any of them, add the entry back here and re-add the @shared_task.
+app.conf.beat_schedule = {}
 
 @app.task(bind=True, ignore_result=True)
 def debug_task(self):

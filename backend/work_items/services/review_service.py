@@ -238,29 +238,9 @@ class ReviewService:
         filtered['updated_at'] = datetime.now(timezone.utc).isoformat()
         return self.repo.update_candidate_status(candidate_id, project_id, filtered)
 
-    def unsnooze_expired(self) -> int:
-        """Transition expired snoozed candidates back to pending."""
-        expired = self.repo.get_expired_snoozed_candidates()
-        count = 0
-        now_iso = datetime.now(timezone.utc).isoformat()
-        for candidate in expired:
-            try:
-                updates = {
-                    'status': 'pending',
-                    'status_changed_at': now_iso,
-                    'snooze_until': None,
-                }
-                cid = candidate.get('id') or candidate.get('candidate_id')
-                pid = candidate.get('projectId') or candidate.get('project_id')
-                if cid and pid:
-                    self.repo.update_candidate_status(cid, pid, updates)
-                    count += 1
-            except Exception:
-                logger.exception(
-                    "Failed to unsnooze candidate",
-                    extra={"candidate_id": candidate.get('id') or candidate.get('candidate_id')},
-                )
-        return count
+    # NOTE: unsnooze_expired() and its nightly celery-beat task are gone.
+    # An elapsed snooze is now derived at read time by
+    # WorkItemRepository.effective_status_q — see the docstring there.
 
     def retry_push(self, candidate_id: str, project_id: str, user_id: str) -> Dict[str, Any]:
         """Retry pushing a failed candidate to external platform."""
