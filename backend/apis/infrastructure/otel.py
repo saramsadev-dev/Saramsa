@@ -190,22 +190,28 @@ def _instrument_django():
     try:
         from opentelemetry.instrumentation.django import DjangoInstrumentor
 
-        # Keep probe traffic out of the span stream. Azure AlwaysOn hits `/`
-        # every 5 minutes (288/day) and health checks hit /api/health/;
-        # instrumenting either produces a steady drip of spans that say
-        # nothing about real usage and bury the requests that do.
+        # Exclude ONLY `/` — Azure AlwaysOn's keep-warm ping, 288/day. It
+        # returns a constant 200 and touches nothing, so its span can say
+        # exactly one thing ("the process is running") that the access log
+        # already says.
         #
-        # These are matched with re.search against
-        # `request.build_absolute_uri("?")` — the FULL URI with a trailing
-        # "?", e.g. "https://host/?" — not against request.path. Path-anchored
-        # patterns like "^/$" look right and never match, silently disabling
-        # the exclusion. `://[^/]+/\?$` pins "host root, nothing after it",
-        # which is why it does not also swallow /api/health/.
+        # /api/health/ is deliberately NOT excluded. It checks the database
+        # and cache, so its span duration and status code are real signal — a
+        # health check going from 200/50ms to 500/5000ms is early warning, and
+        # excluding it would throw that away to save a few hundred rows a day
+        # against a 5 GB free tier.
         #
-        # setdefault, not assignment, so Azure app settings can override
-        # without a redeploy. See apis/tests/test_liveness.py.
+        # Matched with re.search against `request.build_absolute_uri("?")` —
+        # the FULL URI with a trailing "?", e.g. "https://host/?" — NOT
+        # request.path. Path-anchored patterns like "^/$" read correctly,
+        # match nothing, and disable the exclusion with no error anywhere.
+        # `://[^/]+/\?$` pins "host root, nothing after it", so it cannot
+        # swallow real endpoints. See apis/tests/test_liveness.py.
+        #
+        # setdefault, not assignment, so Azure app settings can override it
+        # without a redeploy.
         os.environ.setdefault(
-            "OTEL_PYTHON_DJANGO_EXCLUDED_URLS", r"://[^/]+/\?$,/api/health/"
+            "OTEL_PYTHON_DJANGO_EXCLUDED_URLS", r"://[^/]+/\?$"
         )
 
         DjangoInstrumentor().instrument()

@@ -53,7 +53,7 @@ class ProbeSpanExclusionTest(TestCase):
     real ExcludeList over realistic URIs so that failure mode is loud.
     """
 
-    PATTERNS = [r"://[^/]+/\?$", r"/api/health/"]
+    PATTERNS = [r"://[^/]+/\?$"]
 
     def _exclude_list(self):
         from opentelemetry.util.http import ExcludeList
@@ -64,9 +64,13 @@ class ProbeSpanExclusionTest(TestCase):
         excl = self._exclude_list()
         self.assertTrue(excl.url_disabled("https://saramsa-api-prod.azurewebsites.net/?"))
 
-    def test_health_probe_is_excluded(self):
+    def test_health_check_is_NOT_excluded(self):
+        # Deliberate. /api/health/ checks the database and cache, so its span
+        # duration and status are early warning — 200/50ms degrading to
+        # 500/5000ms is exactly the signal you want a span for. Only the
+        # information-free keep-warm ping on `/` is dropped.
         excl = self._exclude_list()
-        self.assertTrue(
+        self.assertFalse(
             excl.url_disabled("https://saramsa-api-prod.azurewebsites.net/api/health/?")
         )
 
