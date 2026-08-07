@@ -9,18 +9,15 @@ https://docs.djangoproject.com/en/5.2/howto/deployment/wsgi/
 
 import os
 
-import django
 from django.core.wsgi import get_wsgi_application
 
-from .infrastructure.otel import setup_otel
+from .observability.bootstrap import setup_observability
 
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'apis.settings')
 
-# setup_otel() sits between the two: it needs LOGGING applied to attach its log
-# handler, and it must run before the WSGI handler is built, since Django
-# snapshots settings.MIDDLEWARE at construction and the request-span middleware
-# has to be in that list already. django.setup() applies LOGGING on its own.
-django.setup()
-setup_otel()
+# Must come before get_wsgi_application(): the handler snapshots
+# settings.MIDDLEWARE at construction, so the request-span middleware has to be
+# in place first. See apis/observability/bootstrap.py.
+setup_observability()
 application = get_wsgi_application()

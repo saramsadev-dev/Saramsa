@@ -6,7 +6,7 @@ from celery import Celery
 from celery.schedules import crontab
 from celery.signals import worker_process_init, beat_init, setup_logging, task_prerun, task_postrun
 
-from .otel import setup_otel
+from ..observability.bootstrap import setup_observability
 
 
 @task_prerun.connect
@@ -145,15 +145,17 @@ app.conf.result_expires = 86400  # 24 hours
 
 # Initialize OpenTelemetry inside each forked worker process — prefork workers
 # inherit the parent's memory but BatchSpanProcessor's background threads don't
-# survive fork, so each child must build its own pipeline.
+# survive fork, so each child must build its own pipeline. The bootstrap guard
+# is per-process, so a fresh child re-initialises while a child that already
+# has a pipeline does not build a second one.
 @worker_process_init.connect
 def _init_otel_worker(**_kwargs):
-    setup_otel()
+    setup_observability()
 
 
 @beat_init.connect
 def _init_otel_beat(**_kwargs):
-    setup_otel()
+    setup_observability()
 
 # No scheduled tasks. All three previous entries were removed on 2026-08-06
 # after 30 days of production telemetry showed what each actually did:
