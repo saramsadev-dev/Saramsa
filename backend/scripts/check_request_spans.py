@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 """Does a request through the WSGI app produce a server span?
 
-Answers one question: when a request goes through Django, does OpenTelemetry
-write a stopwatch record for it? Those records are what fill the AppRequests
-table in Application Insights, and they are where request rate, error rate,
-and per-endpoint latency come from.
-
-Needs no Azure connection and no network. Spans are collected in memory and
-printed, so this is safe to run locally as often as you like.
+Server spans are what fill the AppRequests table in Application Insights, and
+they are where request rate, error rate, and per-endpoint latency come from.
+This answers whether they are being recorded, without needing Azure, a network,
+or a deploy. Spans are collected in memory and counted.
 
     python scripts/check_request_spans.py
 
-Expected: "server spans: 1". If it prints 0, requests are not being recorded
-in production either.
+Expected: "server spans: 1".
 
-Background: OTel instruments Django by inserting a middleware at position 0 of
-settings.MIDDLEWARE. Django's WSGIHandler.__init__ calls load_middleware(),
-which snapshots that list into a fixed chain. Instrumenting AFTER the handler
-is built therefore mutates a list nothing reads again -- no error, no spans.
-Pass --order=fixed to see the same request instrumented in the correct order.
+Startup order decides this. OTel records request spans via a middleware it
+inserts at settings.MIDDLEWARE[0], and Django's WSGIHandler.__init__ snapshots
+that list into a fixed chain. Instrumentation therefore has to happen before
+the handler is constructed. Use --simulate to see either order in isolation:
+
+    --simulate=before   instrument, then build   -> 1 span
+    --simulate=after    build, then instrument   -> 0 spans
+
+With no --simulate flag, apis/wsgi.py itself is imported, so the number
+reflects the real startup path rather than a reconstruction of it.
 """
 import argparse
 import io
@@ -26,24 +27,23 @@ import os
 import sys
 from pathlib import Path
 
-# This script lives in backend/scripts/, so backend/ has to go on sys.path
-# explicitly for `import apis` to resolve.
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument(
-    "--order",
-    choices=["current", "fixed"],
-    default="current",
-    help="'current' mirrors apis/wsgi.py as written; 'fixed' instruments first",
+    "--simulate",
+    choices=["before", "after"],
+    help="build the app inline in the given order instead of importing apis/wsgi.py",
 )
-parser.add_argument(
-    "--path", default="/api/auth/me/", help="URL path to request (default: %(default)s)"
-)
+parser.add_argument("--path", default="/api/auth/me/", help="URL path to request")
 args = parser.parse_args()
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "apis.settings_test")
+# setup_otel() returns early when there is no connection string, which would
+# leave nothing instrumented locally. This makes it build a tracer provider so
+# there is something to measure; no data leaves the machine.
+os.environ.setdefault("OTEL_CONSOLE_EXPORTER", "true")
 
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
@@ -51,19 +51,30 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 exporter = InMemorySpanExporter()
-provider = TracerProvider()
-provider.add_span_processor(SimpleSpanProcessor(exporter))
-trace.set_tracer_provider(provider)
+collector = SimpleSpanProcessor(exporter)
 
-from opentelemetry.instrumentation.django import DjangoInstrumentor
-from django.core.wsgi import get_wsgi_application
+if args.simulate:
+    from django.core.wsgi import get_wsgi_application
+    from opentelemetry.instrumentation.django import DjangoInstrumentor
 
-if args.order == "fixed":
-    DjangoInstrumentor().instrument()
-    application = get_wsgi_application()
+    trace.set_tracer_provider(TracerProvider())
+    trace.get_tracer_provider().add_span_processor(collector)
+
+    if args.simulate == "before":
+        DjangoInstrumentor().instrument()
+        application = get_wsgi_application()
+    else:
+        application = get_wsgi_application()
+        DjangoInstrumentor().instrument()
+    source = f"simulated ({args.simulate})"
 else:
-    application = get_wsgi_application()
-    DjangoInstrumentor().instrument()
+    # Importing the module runs it exactly as gunicorn does.
+    from apis.wsgi import application
+
+    # Attach to the provider setup_otel() already installed, rather than
+    # replacing it — set_tracer_provider only takes effect once.
+    trace.get_tracer_provider().add_span_processor(collector)
+    source = "apis/wsgi.py"
 
 environ = {
     "REQUEST_METHOD": "GET",
@@ -82,7 +93,7 @@ spans = exporter.get_finished_spans()
 
 print()
 print("=" * 62)
-print(f"  order       : {args.order}")
+print(f"  source      : {source}")
 print(f"  request     : GET {args.path}")
 print(f"  HTTP status : {status[0] if status else '?'}")
 print(f"  server spans: {len(spans)}")
@@ -91,5 +102,5 @@ for s in spans:
 print("=" * 62)
 if not spans:
     print("  0 spans. Requests are not being recorded.")
-    print("  Compare with:  python scripts/check_request_spans.py --order=fixed")
+    print("  Compare:  --simulate=before   vs   --simulate=after")
 print()
