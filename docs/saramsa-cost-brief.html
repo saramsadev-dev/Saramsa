@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saramsa — cost model & pipeline brief</title>
+<style>
+  :root{
+    --ground:#eef1f5; --surface:#fff; --surface-2:#f5f7f9; --rule:#ccd5de;
+    --ink:#18202b; --mute:#5a6675;
+    --accent:#2f5f8a; --accent-soft:#dfeaf2;
+    --caution:#8f5f1c; --caution-bg:#faf1e2;
+    --good:#276b4e;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --ground:#0f1419; --surface:#161c23; --surface-2:#1c232b; --rule:#2b353f;
+      --ink:#dce4ec; --mute:#8d9bab;
+      --accent:#79a9ce; --accent-soft:#1b2833;
+      --caution:#d09a4f; --caution-bg:#241d12;
+      --good:#5fae86;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ground:#0f1419; --surface:#161c23; --surface-2:#1c232b; --rule:#2b353f;
+    --ink:#dce4ec; --mute:#8d9bab;
+    --accent:#79a9ce; --accent-soft:#1b2833;
+    --caution:#d09a4f; --caution-bg:#241d12;
+    --good:#5fae86;
+  }
+
+  body{background:var(--ground);color:var(--ink);font-family:var(--sans);
+       line-height:1.62;margin:0;padding:clamp(1.2rem,4vw,3.5rem) 1.2rem 5rem;
+       -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:60rem;margin:0 auto;display:flex;flex-direction:column;gap:2.4rem;}
+  .prose{max-width:40rem;}
+
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.85rem,4.2vw,2.55rem);
+     line-height:1.14;margin:0 0 .45rem;text-wrap:balance;letter-spacing:-.012em;}
+  h2{font-family:var(--serif);font-weight:600;font-size:1.4rem;margin:0 0 .85rem;
+     text-wrap:balance;}
+  h3{font-size:.95rem;font-weight:660;margin:0 0 .35rem;}
+  p{margin:0 0 .85rem;}
+  .lede{color:var(--mute);font-size:1.05rem;max-width:42rem;margin:0;}
+  .eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.13em;
+           text-transform:uppercase;color:var(--accent);margin:0 0 .5rem;}
+
+  code{font-family:var(--mono);font-size:.85em;background:var(--surface-2);
+       border:1px solid var(--rule);border-radius:3px;padding:.06em .34em;}
+  pre{margin:0;background:var(--surface-2);border:1px solid var(--rule);
+      border-radius:5px;padding:.85rem 1rem;overflow-x:auto;
+      font-family:var(--mono);font-size:.8rem;line-height:1.55;}
+  .cmt{color:var(--mute);}
+
+  section{display:flex;flex-direction:column;gap:.9rem;}
+  hr{border:none;border-top:1px solid var(--rule);margin:0;}
+
+  .scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:6px;
+          background:var(--surface);}
+  table{border-collapse:collapse;width:100%;font-size:.87rem;}
+  th,td{text-align:left;padding:.52rem .8rem;border-bottom:1px solid var(--rule);
+        white-space:nowrap;}
+  th{font-family:var(--mono);font-size:.7rem;letter-spacing:.07em;
+     text-transform:uppercase;color:var(--mute);background:var(--surface-2);}
+  tr:last-child td{border-bottom:none;}
+  td.n{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);}
+  tfoot td{font-weight:680;background:var(--surface-2);border-top:2px solid var(--rule);}
+  td.m{font-family:var(--mono);font-size:.82rem;}
+
+  .tag{display:inline-block;font-family:var(--mono);font-size:.66rem;
+       padding:.08rem .4rem;border-radius:3px;border:1px solid currentColor;
+       letter-spacing:.04em;}
+  .tag.measured{color:var(--good);} .tag.est{color:var(--caution);}
+
+  .note{background:var(--caution-bg);border-left:3px solid var(--caution);
+        padding:.85rem 1.05rem;border-radius:0 5px 5px 0;}
+  .note h3{color:var(--caution);}
+  .key{background:var(--accent-soft);border-left:3px solid var(--accent);
+       padding:.85rem 1.05rem;border-radius:0 5px 5px 0;}
+  .key h3{color:var(--accent);}
+
+  ul{margin:.1rem 0 .85rem;padding-left:1.15rem;} li{margin-bottom:.32rem;}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.9rem;}
+  .stat{background:var(--surface);border:1px solid var(--rule);border-radius:6px;
+        padding:.9rem 1rem;}
+  .stat .v{font-family:var(--mono);font-size:1.5rem;font-weight:660;
+           font-variant-numeric:tabular-nums;display:block;line-height:1.15;}
+  .stat .k{font-size:.78rem;color:var(--mute);display:block;margin-top:.2rem;}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+
+<header class="prose">
+  <p class="eyebrow">Saramsa · engineering brief · 2026-08-08</p>
+  <h1>What one analysis costs, and why</h1>
+  <p class="lede">Measured token and cost figures for the Saramsa feedback pipeline,
+  the pipeline's actual shape, and a like-for-like baseline against a person doing
+  the same work in ChatGPT. Everything here is derived from production records and
+  the real data files, not estimated from first principles — sources are named at
+  the end so any number can be re-derived.</p>
+</header>
+
+<hr>
+
+<section>
+  <h2>What the app does</h2>
+  <p class="prose">Feedback about a product goes in. Structured output comes out:
+  sentiment by feature, plus proposed work items (user stories) with evidence
+  linking each back to the comments that justify it.</p>
+
+  <p class="prose">The analysis pipeline runs in a Celery worker, in this order:</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>#</th><th>Phase</th><th>What it does</th><th>LLM?</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td class="m">column_classification</td><td>Identify which CSV column holds the feedback text</td><td>yes</td></tr>
+        <tr><td class="n">2</td><td class="m">aspect_classify_pass1</td><td>Map each comment onto the project's aspect taxonomy</td><td>yes — 1 call per comment</td></tr>
+        <tr><td class="n">3</td><td class="m">taxonomy_regen</td><td>Conditional. Rebuild the taxonomy if it fit the data poorly</td><td>yes</td></tr>
+        <tr><td class="n">4</td><td class="m">aspect_classify_pass2</td><td>Conditional. Re-classify everything against the new taxonomy</td><td>yes — 1 call per comment</td></tr>
+        <tr><td class="n">5</td><td class="m">sentiment_llm</td><td>Sentiment per comment / per aspect</td><td>yes</td></tr>
+        <tr><td class="n">6</td><td class="m">narrate</td><td>Write the summary narrative</td><td>yes — 1 call</td></tr>
+        <tr><td class="n">7</td><td class="m">aggregate_stats</td><td>Roll up counts and scores</td><td>no</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="prose">Work items are generated separately by a rules engine, with an LLM
+  used only to phrase them. They then go through a review queue before being pushed
+  to Jira, Azure DevOps, Asana, or Linear.</p>
+
+  <div class="grid2">
+    <div class="stat"><span class="v">103</span><span class="k">API endpoints</span></div>
+    <div class="stat"><span class="v">6</span><span class="k">Django apps</span></div>
+    <div class="stat"><span class="v">gpt-5-mini</span><span class="k">the only model in use</span></div>
+  </div>
+  <p class="prose" style="font-size:.87rem;color:var(--mute)">Endpoints by area: integrations 35,
+  insights 30, work-items 19, auth 11, feedback 6, ops 2.</p>
+
+  <div class="key">
+    <h3>Sentiment costs nothing extra</h3>
+    <p style="margin:0">Aspect-relative sentiment is produced <em>inside</em> the aspect
+    classification call, not as a separate request — which is why no <code>sentiment</code>
+    task type appears in the billing records. Two deliverables, one call.</p>
+  </div>
+</section>
+
+<hr>
+
+<section>
+  <h2>The systems</h2>
+  <p class="prose">Everything Saramsa runs on, and what each part is responsible for.</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Layer</th><th>Technology</th><th>Where it runs</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td>Frontend</td><td class="m">Next.js 15 · React 19 · Redux Toolkit · Tailwind v4</td><td class="m">Vercel — agent.saramsa.ai</td><td>Upload, dashboards, review queue</td></tr>
+        <tr><td>API</td><td class="m">Django 4.2 · DRF · gunicorn (2 workers × 8 threads)</td><td class="m">Azure App Service — saramsa-api-prod</td><td>HTTP, auth, orchestration</td></tr>
+        <tr><td>Worker</td><td class="m">Celery (concurrency 1) + beat + celery_ops FastAPI</td><td class="m">Azure App Service — saramsa-celery-prod-2</td><td>The analysis pipeline</td></tr>
+        <tr><td>Database</td><td class="m">PostgreSQL (Neon)</td><td class="m">eastus2</td><td>All application state, billing ledger</td></tr>
+        <tr><td>Queue &amp; cache</td><td class="m">Azure Cache for Redis</td><td class="m">Azure</td><td>Celery broker + result backend, caching</td></tr>
+        <tr><td>LLM</td><td class="m">Azure OpenAI — gpt-5-mini</td><td class="m">Azure</td><td>Classification, suggestion, narration</td></tr>
+        <tr><td>Local ML</td><td class="m">torch · transformers · sentence-transformers · ONNX</td><td class="m">in the worker</td><td>Embeddings, local processing</td></tr>
+        <tr><td>Telemetry</td><td class="m">OpenTelemetry → App Insights → Log Analytics</td><td class="m">centralus — saramsa-logs</td><td>Traces, metrics, logs · 90-day retention</td></tr>
+        <tr><td>Email</td><td class="m">Azure Communication Services</td><td class="m">Azure</td><td>Invites, digests</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Django apps</h3>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>App</th><th>Owns</th></tr></thead>
+      <tbody>
+        <tr><td class="m">feedback_analysis</td><td>Ingestion, file extraction, the analysis pipeline, insights, digests, task status</td></tr>
+        <tr><td class="m">work_items</td><td>Candidate generation, quality gates, review lifecycle, push to trackers</td></tr>
+        <tr><td class="m">integrations</td><td>Organizations, projects, invites, external connections, encryption</td></tr>
+        <tr><td class="m">authentication</td><td>Invite-only registration, JWT, org membership, RBAC</td></tr>
+        <tr><td class="m">billing</td><td>Token ledger, pricing, quotas</td></tr>
+        <tr><td class="m">aiCore</td><td>LLM client, circuit breaker, aspect/taxonomy/extraction services</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Outbound integrations</h3>
+  <p class="prose">Work items can be pushed to <strong>Jira</strong>, <strong>Azure DevOps</strong>,
+  <strong>Asana</strong>, and <strong>Linear</strong>. <strong>Slack</strong> is wired for
+  notifications. Credentials are stored encrypted.</p>
+</section>
+
+<hr>
+
+<section>
+  <h2>How cost is calculated</h2>
+
+  <div class="key">
+    <h3>Token counts are reported by the provider, not estimated</h3>
+    <p style="margin:0">Every figure in this document comes from the <code>usage</code> block
+    on the Azure OpenAI response — <code>extract_usage(completion)</code> in
+    <code>aiCore/services/completion_service.py:198</code>. Nothing is inferred from
+    character counts or re-tokenized locally.</p>
+  </div>
+
+  <p class="prose">Each LLM call flows through one function, <code>log_token_usage()</code>,
+  which fans out to two independent destinations:</p>
+
+  <pre>Azure OpenAI response
+  └─ extract_usage()          <span class="cmt">input / output / total / reasoning / cached</span>
+       └─ log_token_usage()
+            ├─ OTel metrics   <span class="cmt">genai.token.usage · calls · cost · latency</span>
+            │                 <span class="cmt">float · App Insights · 90 days</span>
+            └─ LLMUsageRecord <span class="cmt">Decimal · Postgres · kept forever</span></pre>
+
+  <p class="prose">The split is deliberate: <strong>telemetry uses floats and expires,
+  billing uses Decimal and does not</strong>. Anything that has to be correct about money
+  reads <code>LLMUsageRecord.total_cost</code>, never the metric.</p>
+
+  <h3>Pricing resolution</h3>
+  <p class="prose"><code>compute_cost()</code> in <code>billing/pricing.py</code> resolves a
+  rate through four layers, each overriding the one above — so prices change without a deploy:</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>#</th><th>Source</th><th>Precedence</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td class="m">_BASE_PRICING</td><td>the table in the file</td></tr>
+        <tr><td class="n">2</td><td class="m">settings.LLM_PRICING_OVERRIDES</td><td>overrides 1</td></tr>
+        <tr><td class="n">3</td><td class="m">LLM_PRICING_JSON</td><td>env var, overrides 2</td></tr>
+        <tr><td class="n">4</td><td class="m">LLM_PRICE_&lt;MODEL&gt;_INPUT_PER_1K</td><td>per-model env var, wins</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Four rules worth knowing</h3>
+  <ul>
+    <li><strong>Reasoning tokens are not double-billed.</strong> On GPT-5 they are a
+    <em>subset</em> of output tokens and already charged at the output rate. They are recorded
+    for visibility only.</li>
+    <li><strong>Cached input is priced separately</strong> and is a subset of input tokens —
+    both are clamped defensively.</li>
+    <li><strong>Unknown models degrade safely.</strong> <code>compute_cost()</code> returns
+    <code>priced=False</code> with null costs and warns once. Tokens are still recorded —
+    un-costed usage beats no usage.</li>
+    <li><strong>Cost lands on the project's owning workspace</strong>, not the caller's active
+    workspace. A user in two orgs cannot mis-attribute spend by switching context.</li>
+  </ul>
+
+  <p class="prose"><code>LLM_PRICING_VERSION</code> stamps a revision onto each recorded row,
+  so historical rows stay auditable when prices change.</p>
+</section>
+
+<hr>
+
+<section>
+  <h2>One analysis, 200 comments <span class="tag measured">MEASURED</span></h2>
+  <p class="prose">A complete production run on 2026-07-29, taken from
+  <code>LLMUsageRecord</code>. Wall clock 12:35 → 12:42, about <strong>7 minutes</strong>.</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Step</th><th>Calls</th><th>Input tok</th><th>Output tok</th><th>Cost USD</th></tr></thead>
+      <tbody>
+        <tr><td class="m">column_classification</td><td class="n">1</td><td class="n">1,646</td><td class="n">256</td><td class="n">0.0009</td></tr>
+        <tr><td class="m">aspect_classification (p1)</td><td class="n">200</td><td class="n">74,168</td><td class="n">16,984</td><td class="n">0.0525</td></tr>
+        <tr><td class="m">aspect_suggestion</td><td class="n">1</td><td class="n">3,176</td><td class="n">2,769</td><td class="n">0.0063</td></tr>
+        <tr><td class="m">aspect_classification (p2)</td><td class="n">200</td><td class="n">84,968</td><td class="n">32,863</td><td class="n">0.0870</td></tr>
+        <tr><td class="m">narration</td><td class="n">1</td><td class="n">7,444</td><td class="n">7,030</td><td class="n">0.0159</td></tr>
+      </tbody>
+      <tfoot>
+        <tr><td>Total</td><td class="n">403</td><td class="n">171,402</td><td class="n">59,902</td><td class="n">0.1627</td></tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <p class="prose">A second run on 2026-08-01 over ~250 comments came to
+  <strong>$0.1666</strong> — consistent per comment, which is the basis for treating
+  these figures as representative rather than one-off.</p>
+
+  <h3>Unit pricing in effect</h3>
+  <pre>gpt-5-mini    input   $0.25 per 1M tokens
+              output  $2.00 per 1M tokens     <span class="cmt">← 8× the input price</span></pre>
+
+  <div class="key">
+    <h3>Output tokens are 26% of volume but 74% of cost</h3>
+    <p style="margin:0">$0.120 of the $0.163 is output. Any cost-reduction work should
+    target response length, not prompt length — trimming context moves the number far
+    less than trimming what the model writes back.</p>
+  </div>
+</section>
+
+<hr>
+
+<section>
+  <h2>Scaling out</h2>
+  <p class="prose">One user, 200 comments per analysis, extrapolated linearly from the
+  measured run:</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Analyses</th><th>Input tok</th><th>Output tok</th><th>Total tok</th><th>Cost USD</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td class="n">171,402</td><td class="n">59,902</td><td class="n">231,304</td><td class="n">0.16</td></tr>
+        <tr><td class="n">100</td><td class="n">17.1 M</td><td class="n">6.0 M</td><td class="n">23.1 M</td><td class="n">16.27</td></tr>
+        <tr><td class="n">1,000</td><td class="n">171 M</td><td class="n">60 M</td><td class="n">231 M</td><td class="n">163</td></tr>
+        <tr><td class="n">10,000</td><td class="n">1.71 B</td><td class="n">599 M</td><td class="n">2.31 B</td><td class="n">1,627</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Two price points, not one</h3>
+  <p class="prose">Steps 3 and 4 are conditional. <code>AUTO_REGENERATE_THRESHOLD = 0.70</code>
+  in <code>local_processing_service.py:153</code> — if more than 70% of comments come back
+  <code>UNMAPPED</code>, the system decides its own taxonomy is wrong, rebuilds it, and
+  re-classifies everything.</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Scenario</th><th>Per analysis</th><th>Per 100</th></tr></thead>
+      <tbody>
+        <tr><td>Taxonomy fits — one pass</td><td class="n">$0.076</td><td class="n">$7.60</td></tr>
+        <tr><td>Taxonomy does not fit — two passes</td><td class="n">$0.163</td><td class="n">$16.27</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <h3>Both measured runs regenerated</h3>
+    <p style="margin:0">Two out of two fired the second pass. If that rate is typical, most
+    analyses cost double — and the question worth answering is upstream: why is the initial
+    taxonomy so often a poor fit? A counter on <code>taxonomy_regen</code> would settle it.
+    Sample size is currently two.</p>
+  </div>
+</section>
+
+<hr>
+
+<section>
+  <h2>Baseline: a person using ChatGPT</h2>
+  <p class="prose">Measured from <code>Saramsa-Data/tickertape_customer_feedback (1).csv</code>,
+  200 rows.</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>What gets pasted</th><th>Characters</th><th>Est. tokens</th></tr></thead>
+      <tbody>
+        <tr><td><code>feedback_text</code> only</td><td class="n">39,463</td><td class="n">~9,900</td></tr>
+        <tr><td>All 8 columns</td><td class="n">74,449</td><td class="n">~18,600</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="prose"><span class="tag est">ESTIMATE</span> Token counts are characters ÷ 4.
+  <code>tiktoken</code> could not fetch its encoding through the local TLS proxy. Treat as ±15%.</p>
+
+  <p class="prose"><strong>200 feedbacks with every column is ~19K tokens</strong> — under 10%
+  of a 200K context window. One paste, no chunking.</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th></th><th>Saramsa</th><th>Human + ChatGPT</th></tr></thead>
+      <tbody>
+        <tr><td>Input tokens</td><td class="n">171,402</td><td class="n">~19,000</td></tr>
+        <tr><td>Output tokens</td><td class="n">59,902</td><td class="n">~4,000</td></tr>
+        <tr><td>Total tokens</td><td class="n">231,304</td><td class="n">~23,000</td></tr>
+        <tr><td>LLM calls</td><td class="n">403</td><td class="n">1–3</td></tr>
+        <tr><td>Marginal cost</td><td class="n">$0.163</td><td class="n">$0 (flat sub)</td></tr>
+        <tr><td>Wall clock</td><td class="n">~7 min</td><td class="n">~20–40 min</td></tr>
+        <tr><td>Attended?</td><td>no</td><td>yes, throughout</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<hr>
+
+<section>
+  <h2>The finding that matters most</h2>
+
+  <div class="key">
+    <h3>Saramsa spends 10× the tokens on the same 200 feedbacks</h3>
+    <p style="margin:0 0 .6rem">231,304 vs ~23,000. Not because it does 10× the work — because
+    of how the calls are shaped.</p>
+    <pre>403 calls × ~425 input tokens each = 171,402
+
+  ~50 tokens   the comment itself
+ ~375 tokens   taxonomy + instructions, re-sent on <em>every</em> call</pre>
+    <p style="margin:.6rem 0 0"><strong>~88% of input tokens are repeated scaffolding.</strong>
+    The feedback text is roughly 10K of the 171K.</p>
+  </div>
+
+  <h3>The lever</h3>
+  <p class="prose">Batching ~10 comments per call instead of 1 would cut input tokens by
+  roughly 80% and collapse 400 round-trips to 40 — which is also most of the 7-minute
+  wall clock. Estimated effect: <strong>$0.163 → ~$0.07</strong> per analysis.</p>
+  <p class="prose">Not yet validated. Classification quality at batch size 10 has to be
+  measured before this is safe to ship — per-comment calls may be producing better
+  assignments, and that tradeoff is untested.</p>
+</section>
+
+<hr>
+
+<section>
+  <h2>Open questions</h2>
+  <ul>
+    <li><strong>Does batching hold quality?</strong> The single biggest cost and latency lever, entirely unvalidated.</li>
+    <li><strong>What is the real taxonomy-regen rate?</strong> Two of two so far. This decides whether the true cost is $0.076 or $0.163 per analysis.</li>
+    <li><strong>Does 403 targeted calls beat one big call on output quality?</strong> Untested, and it is the core of the build-vs-ChatGPT argument. Both halves are available: the Tickertape CSV, and Saramsa's stored output for that run.</li>
+    <li><strong>Where does the human approach actually break?</strong> Capacity says ~2,000 feedbacks per paste. Quality and attention likely degrade well before that.</li>
+    <li><strong>What does V2 work-item generation add?</strong> <code>v2_workitems_experiment</code> recorded ~$0.11 per run, which would take an analysis from $0.163 to ~$0.27.</li>
+  </ul>
+</section>
+
+<hr>
+
+<section>
+  <h2>Where these numbers come from</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Figure</th><th>Source</th><th>Confidence</th></tr></thead>
+      <tbody>
+        <tr><td>Per-step tokens and cost</td><td class="m">billing.LLMUsageRecord</td><td><span class="tag measured">MEASURED</span></td></tr>
+        <tr><td>Unit pricing</td><td class="m">billing/pricing.py</td><td><span class="tag measured">MEASURED</span></td></tr>
+        <tr><td>Pipeline phases</td><td class="m">local_processing_service.py</td><td><span class="tag measured">MEASURED</span></td></tr>
+        <tr><td>Regen threshold</td><td class="m">local_processing_service.py:153</td><td><span class="tag measured">MEASURED</span></td></tr>
+        <tr><td>Corpus token counts</td><td class="m">Saramsa-Data/*.csv, chars ÷ 4</td><td><span class="tag est">ESTIMATE</span></td></tr>
+        <tr><td>Human wall clock</td><td>judgement, not measured</td><td><span class="tag est">ESTIMATE</span></td></tr>
+        <tr><td>Batching savings</td><td>arithmetic, unvalidated</td><td><span class="tag est">ESTIMATE</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <h3>Sample size caveat</h3>
+    <p style="margin:0">Token tracking began 2026-07-29. <code>LLMUsageRecord</code> holds
+    <strong>15 rows</strong> covering roughly two complete analyses; the database has 77
+    analyses in total, so the other ~75 predate tracking and have no cost record. Every
+    figure above rests on those two runs.</p>
+  </div>
+</section>
+
+</div>
+
+</body>
+</html>
