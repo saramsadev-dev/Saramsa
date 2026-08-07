@@ -54,10 +54,23 @@ def setup_otel():
     global llm_token_counter, llm_call_counter, llm_cost_counter, llm_latency_histogram
 
     connection_string = os.getenv('APPLICATIONINSIGHTS_CONNECTION_STRING')
+    has_azure = bool(connection_string) and not connection_string.endswith(
+        '00000000-0000-0000-0000-000000000000'
+    )
 
-    if not connection_string or connection_string.endswith('00000000-0000-0000-0000-000000000000'):
+    # Local development has no connection string, so telemetry is invisible
+    # while you work — you only find out what your instrumentation does after a
+    # deploy. OTEL_CONSOLE_EXPORTER=true prints spans to the terminal instead,
+    # giving the same feedback with no Azure resource and nothing leaving the
+    # machine. Traces only: metrics and logs need the Azure exporters.
+    console_traces = os.getenv('OTEL_CONSOLE_EXPORTER', '').strip().lower() in (
+        '1', 'true', 'yes', 'on'
+    )
+
+    if not has_azure and not console_traces:
         logger.info("OpenTelemetry setup skipped - no valid Application Insights connection string")
         logger.info("To enable, set APPLICATIONINSIGHTS_CONNECTION_STRING in environment")
+        logger.info("For local span output instead, set OTEL_CONSOLE_EXPORTER=true")
         return
 
     try:
@@ -91,13 +104,38 @@ def setup_otel():
 
         # ── 1. Traces ──
         tracer_provider = TracerProvider(resource=resource)
-        trace_exporter = AzureMonitorTraceExporter.from_connection_string(connection_string)
-        tracer_provider.add_span_processor(BatchSpanProcessor(trace_exporter))
+
+        if has_azure:
+            trace_exporter = AzureMonitorTraceExporter.from_connection_string(connection_string)
+            tracer_provider.add_span_processor(BatchSpanProcessor(trace_exporter))
+
+        if console_traces:
+            # SimpleSpanProcessor, not Batch: print each span the moment it
+            # ends. Batching would hold spans for seconds, which defeats the
+            # point when you are watching a terminal after clicking something.
+            from opentelemetry.sdk.trace.export import (
+                ConsoleSpanExporter,
+                SimpleSpanProcessor,
+            )
+            tracer_provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+
         trace.set_tracer_provider(tracer_provider)
         _tracer = trace.get_tracer("saramsa.genai", "1.0.0")
-        logger.info("Traces pipeline configured")
+        logger.info(
+            "Traces pipeline configured (azure=%s console=%s)", has_azure, console_traces
+        )
 
         # ── 2. Metrics ──
+        # Azure-only: these exporters need the connection string. With console
+        # mode alone there is nothing to attach them to, so they are skipped.
+        if not has_azure:
+            _instrument_django()
+            _instrument_psycopg2()
+            _instrument_requests()
+            _instrument_celery()
+            logger.info("OpenTelemetry setup completed — console span output only")
+            return
+
         try:
             metric_exporter = AzureMonitorMetricExporter.from_connection_string(connection_string)
             metric_reader = PeriodicExportingMetricReader(
