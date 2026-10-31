@@ -101,8 +101,10 @@ class LLMAspectService:
         user_id: Optional[str] = None,
         organization_id: Optional[str] = None,
         analysis_id: Optional[str] = None,
+        aspect_descriptions: Optional[Dict[str, str]] = None,
     ) -> List[Dict[str, Any]]:
-        """Classify each comment. The ``project_id``/``user_id``/
+        """Classify each comment. ``aspect_descriptions`` ({label: scope}) is shown
+        next to each category so ambiguous comments are filed consistently. The ``project_id``/``user_id``/
         ``organization_id``/``analysis_id`` kwargs are attribution only — they
         route this batch's token cost to the right workspace in the LLM usage
         ledger and never affect classification.
@@ -117,6 +119,7 @@ class LLMAspectService:
         # output back to canonical labels; anything that doesn't match is dropped.
         canonical = list(dict.fromkeys(a for a in aspects if a and a.strip()))
         lookup = {_norm(a): a for a in canonical}
+        self._descriptions = {a: str((aspect_descriptions or {}).get(a) or "").strip() for a in canonical}
 
         logger.info(
             "Starting LLM aspect classification",
@@ -209,10 +212,12 @@ class LLMAspectService:
 
         elapsed = time.time() - t0
         mapped = sum(1 for r in results if r and r["matched_aspects"] and r["matched_aspects"] != ["UNMAPPED"])
+        not_feedback = sum(1 for r in results if r and r.get("not_feedback"))
         logger.info(
             "LLM aspect classification completed",
             extra={
                 "mapped_count": mapped,
+                "not_feedback_count": not_feedback,
                 "comment_count": len(comments),
                 "duration_ms": round(elapsed * 1000, 1),
             },
@@ -276,7 +281,8 @@ class LLMAspectService:
         raise RuntimeError(f"LLM classify failed after retries: {last_err}")
 
     def _build_messages(self, text: str, canonical: List[str]) -> List[Dict[str, str]]:
-        numbered = "\n".join(f"- {a}" for a in canonical)
+        descriptions = getattr(self, "_descriptions", None) or {}
+        numbered = "\n".join(f"- {a}: {descriptions[a]}" if descriptions.get(a) else f"- {a}" for a in canonical)
         system = (
             "You categorize a single piece of customer feedback into a fixed list of "
             "aspect categories (the feature areas / topics it is actually about).\n"
@@ -292,14 +298,23 @@ class LLMAspectService:
             "text is factual/operational with no opinion (e.g. a status update, a request, or an "
             "acknowledgment) — do NOT invent sentiment that isn't there.\n"
             "7. Give an overall sentiment for the whole comment (same four values).\n"
+            "8. Feature requests, suggestions and questions are \"neutral\" unless the "
+            "customer also reports a problem or dissatisfaction; sarcasm takes its real "
+            "meaning. If the comment is clearly both positive and negative, give each "
+            "category its own sentiment and use the dominant one overall.\n"
+            "9. Set \"is_feedback\" to false ONLY for text that is not feedback about the "
+            "product or service at all: headings, labels, dates, page numbers, signatures, "
+            "a bare greeting/sign-off, placeholders (\"N/A\", \"-\", \"test\", \"no comment\"), "
+            "out-of-office or bounce notices, bot/system messages, separators. Short "
+            "opinions (\"meh\", \"love it\", \"too slow\") ARE feedback.\n"
             "Respond with STRICT JSON only, no prose."
         )
         user = (
             f"Aspect categories:\n{numbered}\n\n"
             f"Feedback comment:\n\"\"\"\n{text}\n\"\"\"\n\n"
             "Return JSON exactly in this shape:\n"
-            '{"matched": [{"aspect": "<exact category name>", "confidence": "high|medium|low", '
-            '"sentiment": "positive|negative|neutral|none"}], '
+            '{"is_feedback": true, "matched": [{"aspect": "<exact category name>", '
+            '"confidence": "high|medium|low", "sentiment": "positive|negative|neutral|none"}], '
             '"overall_sentiment": "positive|negative|neutral|none"}'
         )
         return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -312,8 +327,11 @@ class LLMAspectService:
         aspect_sentiments: Dict[str, str] = {}
         overall_sentiment = "NEUTRAL"
         rationale = ""
+        not_feedback = False
         try:
             data = json.loads(content)
+            if isinstance(data, dict) and data.get("is_feedback") is False:
+                not_feedback = True
             items = data.get("matched", []) if isinstance(data, dict) else []
             if isinstance(data, dict) and data.get("overall_sentiment") is not None:
                 overall_sentiment = _norm_sentiment(data.get("overall_sentiment"))
@@ -344,6 +362,7 @@ class LLMAspectService:
             "overall_sentiment": overall_sentiment,
             "aspect_sentiments": aspect_sentiments,
             "rationale": rationale,
+            "not_feedback": not_feedback,
         }
 
     @staticmethod

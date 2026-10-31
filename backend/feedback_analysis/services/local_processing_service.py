@@ -164,7 +164,8 @@ class LocalProcessingService:
                          user_id: Optional[str] = None,
                          regenerate_callback: Optional[Callable[[List[str]], List[str]]] = None,
                          project_id: Optional[str] = None,
-                         analysis_id: Optional[str] = None) -> ProcessingResult:
+                         analysis_id: Optional[str] = None,
+                         aspect_descriptions: Optional[Dict[str, str]] = None) -> ProcessingResult:
         """Run the full pipeline and return a ProcessingResult.
 
         Args:
@@ -196,13 +197,15 @@ class LocalProcessingService:
             similarity_results = self.aspect_service.classify_aspects(
                 stripped_comments, aspects, run_id, is_cancelled=is_cancelled,
                 project_id=project_id, user_id=user_id, analysis_id=analysis_id,
+                aspect_descriptions=aspect_descriptions,
             )
 
         # Step 1b: Check mapping rate and adaptive taxonomy update
         # Locked taxonomies skip regen; partial matches use additive growth
         if regenerate_callback is not None:
             # Exclude errored comments — they carry no taxonomy-fit signal either way.
-            scored = [r for r in similarity_results if not r.get("errored")]
+            # ... and non-feedback lines (headers, signatures), which fit no taxonomy.
+            scored = [r for r in similarity_results if not r.get("errored") and not r.get("not_feedback")]
             unmapped_count = sum(1 for r in scored if not r.get("matched_aspects") or r.get("matched_aspects") == ["UNMAPPED"])
             unmapped_rate = unmapped_count / max(len(scored), 1)
             mapping_rate = 1 - unmapped_rate
@@ -236,8 +239,9 @@ class LocalProcessingService:
                             similarity_results = self.aspect_service.classify_aspects(
                                 stripped_comments, aspects, f"{run_id}_regen", is_cancelled=is_cancelled,
                                 project_id=project_id, user_id=user_id, analysis_id=analysis_id,
+                                aspect_descriptions=aspect_descriptions,
                             )
-                        scored_after = [r for r in similarity_results if not r.get("errored")]
+                        scored_after = [r for r in similarity_results if not r.get("errored") and not r.get("not_feedback")]
                         new_unmapped = sum(1 for r in scored_after if not r.get("matched_aspects") or r.get("matched_aspects") == ["UNMAPPED"])
                         new_rate = new_unmapped / max(len(scored_after), 1)
                         logger.info(
@@ -357,6 +361,8 @@ class LocalProcessingService:
         for r in similarity_results:
             if r.get("errored"):
                 continue  # failed comment — excluded from stats/narration, surfaced separately
+            if r.get("not_feedback"):
+                continue  # header/signature/placeholder line — not feedback, excluded from stats
             matched = r["matched_aspects"]
             overall_label = r.get("overall_sentiment", "NEUTRAL")
             asp_sent = r.get("aspect_sentiments", {}) or {}

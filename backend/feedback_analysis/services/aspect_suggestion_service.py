@@ -5,13 +5,16 @@ Generates high-level aspect categories from a sample of customer comments.
 This is a one-time suggestion pass that runs before the main analysis.
 
 Step 2 of the workflow:
-- Samples 50-100 comments from uploaded file
-- Uses constrained prompt to identify domain and suggest aspects
-- Returns 6-12 high-level aspect categories
+- Picks a deterministic, de-duplicated, evenly spread sample (up to 300
+  comments, each truncated) so the long tail of topics is visible and repeated
+  runs on the same upload agree
+- Uses constrained prompt to identify domain and suggest product/service areas
+  (never intent buckets such as "Feature Requests" or "Bugs")
+- Returns 8-14 aspects, each with a one-line scope description that the
+  per-comment classifier sees
 """
 
 import logging
-import random
 from typing import List, Dict, Any, Optional
 import json
 
@@ -19,14 +22,23 @@ from aiCore.services.completion_service import generate_completions
 
 logger = logging.getLogger(__name__)
 
+# Comment-type buckets and vague catch-alls: never valid product areas.
+GENERIC_TERMS = {
+    "experience", "overall", "overall experience", "user experience", "service quality", "quality",
+    "service", "general", "general feedback", "other", "others", "miscellaneous", "feature requests",
+    "feature request", "bugs", "bug reports", "bugs & issues", "bugs & stability", "issues", "complaints",
+    "suggestions", "praise", "questions", "feedback",
+}
+
 
 class AspectSuggestionService:
     """Service for generating aspect suggestions from comment samples."""
     
     def __init__(self):
         self.sample_size_min = 50
-        self.sample_size_max = 100
-        self.target_aspect_count = 8  # Target 6-12, aim for middle
+        self.sample_size_max = 300
+        self.sample_char_limit = 300
+        self.target_aspect_count = 10
     
     async def suggest_aspects(self, comments: List[str], company_name: Optional[str] = None,
                              user_id: Optional[str] = None, project_id: Optional[str] = None) -> Dict[str, Any]:
@@ -83,33 +95,29 @@ class AspectSuggestionService:
         return validated_result
     
     def _sample_comments(self, comments: List[str]) -> List[str]:
+        """Deterministic, de-duplicated, evenly spread sample (at most sample_size_max).
+
+        Random sampling made two runs on the same upload disagree and, at 50-100
+        comments, routinely missed topics under ~5% share. Evenly spaced picks
+        over the de-duplicated list cover the file from start to end (exports
+        are often grouped by date/channel), and truncation keeps the prompt
+        bounded.
         """
-        Sample comments for aspect suggestion.
-        
-        Samples 50-100 comments, or all comments if less than 50.
-        
-        Args:
-            comments: Full list of comments
-            
-        Returns:
-            Sampled list of comments
-        """
-        total = len(comments)
-        
-        if total <= self.sample_size_min:
-            # Use all comments if we have fewer than minimum
-            return comments
-        
-        # Sample between min and max, but don't exceed total
-        target_size = min(self.sample_size_max, max(self.sample_size_min, total // 3))
-        
-        # Use random sampling for variety
-        if target_size >= total:
-            return comments
-        
-        sampled = random.sample(comments, target_size)
-        return sampled
-    
+        seen = set()
+        unique: List[str] = []
+        for c in comments:
+            text = " ".join(str(c or "").split())
+            key = text.lower()
+            if len(key) < 3 or key in seen:
+                continue
+            seen.add(key)
+            unique.append(text)
+        if len(unique) > self.sample_size_max:
+            step = len(unique) / self.sample_size_max
+            unique = [unique[int(i * step)] for i in range(self.sample_size_max)]
+        return [c if len(c) <= self.sample_char_limit else c[: self.sample_char_limit].rsplit(" ", 1)[0] + "..."
+                for c in unique]
+
     def _build_aspect_suggestion_prompt(self, sample_comments: List[str]) -> str:
         """
         Build the aspect suggestion prompt.
@@ -132,34 +140,37 @@ class AspectSuggestionService:
         prompt = """You are an expert product analyst and domain specialist.
 
 Your task is to analyze the following customer comments and do TWO things:
-1) Identify the most appropriate industry or service domain the feedback belongs to.
-2) Extract the recurring themes, features, and topics that users are actually discussing in their comments.
+1) Identify the industry or service domain the feedback belongs to.
+2) Define the set of PRODUCT / SERVICE AREAS customers talk about, so that every
+   comment can later be filed under one or more of them.
 
-CRITICAL: Extract aspects from the actual comments, don't invent generic categories.
+CRITICAL: Derive areas from the actual comments, don't invent generic categories.
 
-INSTRUCTIONS FOR ASPECT EXTRACTION:
-Step 1: Read through all comments and identify what users are talking about
-Step 2: Look for recurring patterns - what features, areas, or topics appear multiple times?
-Step 3: Extract the EXACT words and phrases users use to describe these features/areas
-Step 4: Group similar phrases (e.g., "the screener", "screener tool", "stock screener" → "Stock Screener")
-Step 5: Create one aspect per distinct feature/area that users discuss
+WHAT AN AREA IS:
+- A concrete part of the product or service experience: a feature, a workflow,
+  a touchpoint or an operational aspect (e.g. "Receipt Scanning", "Delivery Time",
+  "Refunds", "Mobile App", "Customer Support", "Pricing & Fees").
+- NOT a type of comment. Never create areas like "Feature Requests", "Bugs",
+  "Bugs & Stability", "Complaints", "Suggestions", "Praise", "Questions",
+  "General Feedback", "Other", "User Experience" or "Overall Experience" - a bug
+  report or feature request belongs to the area it is about.
+
+INSTRUCTIONS:
+Step 1: Read all comments and note what each one is about.
+Step 2: Group recurring topics; use the words customers use (e.g. "the screener",
+        "screener tool", "stock screener" -> "Stock Screener").
+Step 3: Make the areas mutually exclusive - two areas must not cover the same thing.
+Step 4: Together the areas should cover at least 90% of the comments; keep a
+        smaller area if it is clearly distinct and recurring (even ~3% of comments).
+Step 5: Write a one-line description of what each area covers, so a reviewer could
+        file an ambiguous comment correctly.
 
 NAMING RULES:
-- Use the terminology that appears IN the comments (not what you think it should be called)
-- Keep names short (2-4 words) and specific
-- Use noun phrases, not sentences
-- If users use different names for the same thing, pick the most common one
-- Each aspect should be something concrete that users can give feedback about
+- 1-4 words, noun phrases, specific to this product/domain
+- Use the terminology that appears IN the comments
+- Merge synonyms; don't split one area into near-duplicates
 
-QUALITY CHECKS:
-✓ Is this something users actually mentioned in the comments?
-✓ Would a team member recognize this as matching user feedback?
-✓ Is this specific enough to be actionable?
-✗ Is this too generic ("Experience", "Quality", "Service")?
-✗ Am I inventing categories that don't match user language?
-✗ Am I combining unrelated features to reduce the count?
-
-Generate 8-15 aspects depending on the variety of topics users discuss.
+Generate 8-14 areas depending on the variety of topics.
 
 Customer comments:
 {comments}
@@ -168,14 +179,12 @@ Return ONLY valid JSON in the following format:
 
 {{
   "identified_domain": "industry_or_service_domain",
-  "suggested_aspects": [
-    "aspect_1",
-    "aspect_2",
-    "aspect_3"
+  "aspects": [
+    {{"name": "Area name", "description": "what comments about this area discuss"}}
   ]
 }}
 """.format(comments=comments_text)
-        
+
         return prompt
     
     def _parse_llm_response(self, llm_output: Any) -> Dict[str, Any]:
@@ -235,22 +244,29 @@ Return ONLY valid JSON in the following format:
         else:
             domain = domain.strip()
         
-        # Validate suggested_aspects
-        aspects = parsed_result.get("suggested_aspects", [])
+        # Validate aspects: new shape [{"name", "description"}]; the old
+        # "suggested_aspects": [str] shape is still accepted.
+        aspects = parsed_result.get("aspects")
+        if aspects is None:
+            aspects = parsed_result.get("suggested_aspects", [])
         if not isinstance(aspects, list):
-            logger.warning("suggested_aspects is not a list, using empty list")
+            logger.warning("aspects is not a list, using empty list")
             aspects = []
-        
-        # Clean and validate each aspect
+
         cleaned_aspects = []
+        descriptions: Dict[str, str] = {}
         for aspect in aspects:
-            if isinstance(aspect, str):
-                cleaned = aspect.strip()
-                if cleaned and len(cleaned) > 0:
-                    # Filter out too generic aspects
-                    generic_terms = {"experience", "overall", "service quality", "quality", "service"}
-                    if cleaned.lower() not in generic_terms:
-                        cleaned_aspects.append(cleaned)
+            if isinstance(aspect, dict):
+                name, desc = str(aspect.get("name") or "").strip(), str(aspect.get("description") or "").strip()
+            elif isinstance(aspect, str):
+                name, desc = aspect.strip(), ""
+            else:
+                continue
+            if not name or name.lower() in GENERIC_TERMS or name.lower() in {a.lower() for a in cleaned_aspects}:
+                continue
+            cleaned_aspects.append(name)
+            if desc:
+                descriptions[name] = desc
         
         # Allow 6-15 aspects for comprehensive coverage
         if len(cleaned_aspects) > 15:
@@ -267,7 +283,8 @@ Return ONLY valid JSON in the following format:
 
         return {
             "identified_domain": domain,
-            "suggested_aspects": cleaned_aspects
+            "suggested_aspects": cleaned_aspects,
+            "aspect_descriptions": {a: descriptions[a] for a in cleaned_aspects if a in descriptions},
         }
 
 

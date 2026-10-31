@@ -202,6 +202,13 @@ class TaskService:
 
         # 1. Resolve aspect taxonomy (cached → last analysis → GPT suggestion)
         taxonomy, resolved_aspects = self._resolve_taxonomy(comments, project_id, suggested_aspects)
+        # One-line scopes shown to the classifier next to each aspect; shared by
+        # reference with the regenerate callback so a pass-2 taxonomy brings its own.
+        aspect_descriptions = {
+            str(a.get("label")): str(a.get("description") or "")
+            for a in ((taxonomy or {}).get("aspects") or [])
+            if isinstance(a, dict) and a.get("label") and a.get("description")
+        }
 
         # 2. Process through the LLM pipeline
         run_id = str(uuid.uuid4())
@@ -275,6 +282,8 @@ class TaskService:
             ))
             new_aspects = result.get("suggested_aspects", [])
             new_domain = result.get("identified_domain", "unknown")
+            new_descriptions = result.get("aspect_descriptions") or {}
+            aspect_descriptions.update(new_descriptions)
 
             if not new_aspects:
                 return None
@@ -286,7 +295,8 @@ class TaskService:
                     extra={"domain": current_domain, "mapping_rate": mapping_rate},
                 )
                 try:
-                    taxonomy_service.add_aspects_to_taxonomy(project_id, taxonomy, new_aspects)
+                    taxonomy_service.add_aspects_to_taxonomy(project_id, taxonomy, new_aspects,
+                                                             descriptions=new_descriptions)
                     all_aspects = [
                         a.get("label") for a in taxonomy.get("aspects", [])
                         if isinstance(a, dict) and a.get("label")
@@ -303,6 +313,7 @@ class TaskService:
                     project_id, new_aspects,
                     source=source,
                     domain=new_domain,
+                    descriptions=new_descriptions,
                 )
                 bypass_reason = (
                     "force_regenerate" if force_regenerate else
@@ -339,6 +350,7 @@ class TaskService:
             regenerate_callback=_regenerate_taxonomy,
             project_id=project_id,
             analysis_id=analysis_id,
+            aspect_descriptions=aspect_descriptions,
         )
         
         logger.info(
@@ -500,7 +512,21 @@ class TaskService:
                 taxonomy_service.increment_upload_counter(project_id, existing)
                 return existing, aspects
 
-        # Try domain template detection (fast, no LLM cost)
+        # Discover the taxonomy from this project's own feedback. Keyword-matched
+        # domain templates used to win here at a 15% keyword hit, and their
+        # generic buckets ("User Interface & UX", "Feature Requests") absorbed
+        # nearly every comment, so the adaptive regen check (mapping rate) never
+        # fired and project-specific areas were never found. Templates remain a
+        # fallback for when the discovery call itself fails.
+        try:
+            taxonomy = taxonomy_service.get_active_taxonomy(project_id, comments=comments)
+            aspects = [a.get("label") or a.get("key") for a in (taxonomy or {}).get("aspects", []) if isinstance(a, dict)]
+            aspects = [a for a in aspects if a]
+            if aspects:
+                return taxonomy, aspects
+        except Exception:
+            logger.exception("LLM taxonomy discovery failed; trying a domain template")
+
         if comments and len(comments) >= 5:
             detected = detect_domain_from_comments(comments, top_n=1)
             if detected and detected[0][1] >= 0.15:  # At least 15% keywords matched
@@ -508,24 +534,14 @@ class TaskService:
                 template_aspects = get_template_aspects(domain_name)
                 if template_aspects:
                     logger.info(
-                        "Auto-detected domain; seeding taxonomy from template",
-                        extra={
-                            "domain": domain_name,
-                            "score": round(score, 2),
-                            "aspect_count": len(template_aspects),
-                        },
+                        "Seeding taxonomy from domain template (discovery unavailable)",
+                        extra={"domain": domain_name, "score": round(score, 2), "aspect_count": len(template_aspects)},
                     )
                     new_taxonomy = taxonomy_service.create_initial_taxonomy(
-                        project_id, template_aspects,
-                        source="template",
-                        domain=domain_name,
+                        project_id, template_aspects, source="template", domain=domain_name,
                     )
                     return new_taxonomy, template_aspects
-
-        # Fallback: LLM-based taxonomy generation
-        taxonomy = taxonomy_service.get_active_taxonomy(project_id, comments=comments)
-        aspects = [a.get("label") or a.get("key") for a in taxonomy.get("aspects", []) if isinstance(a, dict)]
-        return taxonomy, [a for a in aspects if a]
+        raise RuntimeError("Could not determine an aspect taxonomy for this upload")
 
     def _record_taxonomy_health(self, taxonomy, project_id, metrics):
         """Record taxonomy health snapshot without changing taxonomy content."""

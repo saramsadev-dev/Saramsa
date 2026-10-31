@@ -59,10 +59,15 @@ class TaxonomyService:
         aspect_service = get_aspect_discovery_service()
         aspect_result = async_to_sync(aspect_service.suggest_aspects)(comments)
         suggested_aspects = aspect_result.get("suggested_aspects", [])
-        return self.create_initial_taxonomy(project_id, suggested_aspects, source="gpt")
+        return self.create_initial_taxonomy(
+            project_id, suggested_aspects, source="gpt",
+            domain=aspect_result.get("identified_domain"),
+            descriptions=aspect_result.get("aspect_descriptions"),
+        )
 
     def create_initial_taxonomy(self, project_id: str, aspects: List[str], source: str = "gpt",
-                                domain: Optional[str] = None, is_locked: bool = False) -> Dict[str, Any]:
+                                domain: Optional[str] = None, is_locked: bool = False,
+                                descriptions: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
         """Create initial taxonomy for a project (version 1 or next).
 
         Args:
@@ -72,6 +77,7 @@ class TaxonomyService:
             domain: Optional domain name (e.g. "hospitality", "fintech")
             is_locked: Legacy admin-only hard pin. Auto-flows leave this False;
                 cooldown handles flip-flop protection instead.
+            descriptions: Optional {label: one-line scope} shown to the classifier.
         """
         now = datetime.now(timezone.utc).isoformat()
         taxonomy_id = str(uuid.uuid4())
@@ -98,6 +104,7 @@ class TaxonomyService:
                 version=next_version,
                 now=now,
                 regen_now=regen_now,
+                descriptions=descriptions,
             )
             created = self.taxonomy_repo.create(taxonomy_doc)
             self.taxonomy_repo.archive_others_for_project(project_id, created.get("id"))
@@ -119,7 +126,7 @@ class TaxonomyService:
 
     @staticmethod
     def _build_taxonomy_doc(*, taxonomy_id, project_id, aspects, source, domain,
-                            is_locked, version, now, regen_now) -> Dict[str, Any]:
+                            is_locked, version, now, regen_now, descriptions=None) -> Dict[str, Any]:
         taxonomy_doc = {
             "id": taxonomy_id,
             "taxonomy_id": taxonomy_id,
@@ -131,6 +138,7 @@ class TaxonomyService:
                 {
                     "key": TaxonomyService._normalize_aspect_key(a),
                     "label": str(a),
+                    "description": str((descriptions or {}).get(a) or ""),
                     "synonyms": [],
                     "usage_count": 0,  # track aspect usage
                     "last_used_at": None,
@@ -159,7 +167,7 @@ class TaxonomyService:
         return taxonomy_doc
 
     def add_aspects_to_taxonomy(self, project_id: str, taxonomy: Dict[str, Any],
-                                 new_aspects: List[str]) -> Dict[str, Any]:
+                                 new_aspects: List[str], descriptions: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
         """Additive growth - add new aspects to existing taxonomy without replacing."""
         existing_keys = {a.get("key") for a in taxonomy.get("aspects", []) if isinstance(a, dict)}
         now = datetime.now(timezone.utc).isoformat()
@@ -172,6 +180,7 @@ class TaxonomyService:
             added.append({
                 "key": key,
                 "label": str(label),
+                "description": str((descriptions or {}).get(label) or ""),
                 "synonyms": [],
                 "usage_count": 0,
                 "last_used_at": None,

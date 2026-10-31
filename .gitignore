@@ -151,3 +151,4 @@ login-after.png
 backend/.venv/
 backend/parity_report.json
 backend/logs/
+backend/eval/results/
