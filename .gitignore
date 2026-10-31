@@ -148,3 +148,4 @@ prod-logs-new/
 # Playwright spec that got committed alongside it.
 login-before.png
 login-after.png
+backend/.venv/

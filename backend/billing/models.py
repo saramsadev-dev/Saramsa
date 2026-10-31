@@ -1,328 +1,183 @@
-import os
+"""SQLAlchemy models for billing.
+
+Generated from the Django models and the live schema (same tables, columns,
+index and constraint names), then hand-maintained.
+"""
+from __future__ import annotations
+
 import uuid
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Any, List, Optional
 
-from django.db import models
-from django.db.models import Count, Sum
-from django.utils import timezone
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Double, ForeignKey,
+                        Index, Integer, Numeric, String, Text, UniqueConstraint, Uuid, text)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-
-class TimestampedModel(models.Model):
-    created_at = models.DateTimeField(default=timezone.now, db_index=True)
-    updated_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        abstract = True
+from apis.db import Base, utcnow
 
 
-class BillingProfile(TimestampedModel):
-    user_id = models.CharField(max_length=64, db_index=True)
-    organization_id = models.CharField(max_length=64, db_index=True, blank=True, default="")
-    stripe_customer_id = models.CharField(max_length=128, unique=True, blank=True, default="")
-    stripe_subscription_id = models.CharField(max_length=128, unique=True, blank=True, default="")
-    stripe_price_id = models.CharField(max_length=128, blank=True, default="")
-    subscription_status = models.CharField(max_length=32, db_index=True, default="inactive")
-    current_period_start = models.DateTimeField(null=True, blank=True)
-    current_period_end = models.DateTimeField(null=True, blank=True)
-    cancel_at_period_end = models.BooleanField(default=False)
-    canceled_at = models.DateTimeField(null=True, blank=True)
-    livemode = models.BooleanField(default=False)
-    metadata = models.JSONField(default=dict, blank=True)
+class BillingProfile(Base):
+    __tablename__ = "billing_profiles"
 
-    class Meta:
-        db_table = "billing_profiles"
-        constraints = [
-            # One billing profile per workspace. Race-safe creation in
-            # _get_or_create_profile depends on this; without a DB-level
-            # constraint, two concurrent first-creations would each insert.
-            models.UniqueConstraint(
-                fields=["organization_id"],
-                name="uq_billing_profile_org",
-                condition=models.Q(organization_id__gt=""),
-            ),
-        ]
-        indexes = [
-            models.Index(fields=["user_id"]),
-            models.Index(fields=["organization_id"]),
-            models.Index(fields=["stripe_customer_id"]),
-            models.Index(fields=["stripe_subscription_id"]),
-            models.Index(fields=["subscription_status"]),
-        ]
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    organization_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    stripe_customer_id: Mapped[str] = mapped_column(String(128), nullable=False, default='')
+    stripe_subscription_id: Mapped[str] = mapped_column(String(128), nullable=False, default='')
+    stripe_price_id: Mapped[str] = mapped_column(String(128), nullable=False, default='')
+    subscription_status: Mapped[str] = mapped_column(String(32), nullable=False, default='inactive')
+    current_period_start: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    current_period_end: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    canceled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    livemode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    metadata_: Mapped[Any] = mapped_column('metadata', JSONB, nullable=False, default=dict)
 
-
-class BillingWebhookEvent(TimestampedModel):
-    stripe_event_id = models.CharField(max_length=128, primary_key=True)
-    event_type = models.CharField(max_length=128, db_index=True)
-    processed = models.BooleanField(default=False, db_index=True)
-    processed_at = models.DateTimeField(null=True, blank=True)
-    error_message = models.TextField(blank=True, default="")
-    payload = models.JSONField(default=dict, blank=True)
-    livemode = models.BooleanField(default=False)
-
-    class Meta:
-        db_table = "billing_webhook_events"
-        indexes = [
-            models.Index(fields=["event_type"]),
-            models.Index(fields=["processed"]),
-            models.Index(fields=["created_at"]),
-        ]
-
-
-class UsageRecord(TimestampedModel):
-    """
-    Tracks consumption of expensive operations (analysis runs, work-item
-    generation, LLM calls) so quotas can be enforced. One row per
-    organization per calendar month so all members of a workspace
-    share the same credit pool. user_id is preserved as the "first user
-    who triggered the row" stamp for audit.
-    """
-
-    organization_id = models.CharField(max_length=64, db_index=True, blank=True, default="")
-    user_id = models.CharField(max_length=64, db_index=True)
-    period = models.CharField(
-        max_length=7, db_index=True,
-        help_text="YYYY-MM period key, e.g. 2026-03",
+    __table_args__ = (
+        UniqueConstraint('stripe_customer_id', name='billing_profiles_stripe_customer_id_key'),
+        UniqueConstraint('stripe_subscription_id', name='billing_profiles_stripe_subscription_id_key'),
+        Index('billing_pro_organiz_1ec0c1_idx', 'organization_id'),
+        Index('billing_pro_stripe__174004_idx', 'stripe_subscription_id'),
+        Index('billing_pro_stripe__d808dc_idx', 'stripe_customer_id'),
+        Index('billing_pro_subscri_1be656_idx', 'subscription_status'),
+        Index('billing_pro_user_id_058145_idx', 'user_id'),
+        Index('billing_profiles_created_at_f9a67a67', 'created_at'),
+        Index('billing_profiles_organization_id_8f2e61d4', 'organization_id'),
+        Index('billing_profiles_organization_id_8f2e61d4_like', 'organization_id', postgresql_ops={'organization_id': 'varchar_pattern_ops'}),
+        Index('billing_profiles_stripe_customer_id_8fcfa82d_like', 'stripe_customer_id', postgresql_ops={'stripe_customer_id': 'varchar_pattern_ops'}),
+        Index('billing_profiles_stripe_subscription_id_89cb8b47_like', 'stripe_subscription_id', postgresql_ops={'stripe_subscription_id': 'varchar_pattern_ops'}),
+        Index('billing_profiles_subscription_status_d883b097', 'subscription_status'),
+        Index('billing_profiles_subscription_status_d883b097_like', 'subscription_status', postgresql_ops={'subscription_status': 'varchar_pattern_ops'}),
+        Index('billing_profiles_user_id_cf55ba80', 'user_id'),
+        Index('billing_profiles_user_id_cf55ba80_like', 'user_id', postgresql_ops={'user_id': 'varchar_pattern_ops'}),
+        Index('uq_billing_profile_org', 'organization_id', unique=True, postgresql_where=text("(organization_id)::text > ''::text")),
     )
 
-    analysis_count = models.PositiveIntegerField(default=0)
-    work_item_gen_count = models.PositiveIntegerField(default=0)
-    llm_tokens_used = models.PositiveBigIntegerField(default=0)
 
-    class Meta:
-        db_table = "billing_usage_records"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["organization_id", "period"],
-                name="uq_usage_org_period",
-                condition=models.Q(organization_id__gt=""),
-            ),
-            models.UniqueConstraint(
-                fields=["user_id", "period"],
-                name="uq_usage_user_period",
-                condition=models.Q(organization_id=""),
-            ),
-        ]
-        indexes = [
-            models.Index(fields=["organization_id", "period"]),
-            models.Index(fields=["user_id", "period"]),
-        ]
+class BillingWebhookEvent(Base):
+    __tablename__ = "billing_webhook_events"
 
-    # Defaults — override per plan via BillingProfile.metadata or env vars
-    @staticmethod
-    def default_limits():
-        return {
-            "analysis_limit": int(os.getenv("QUOTA_ANALYSIS_PER_MONTH", "50")),
-            "work_item_gen_limit": int(os.getenv("QUOTA_WORK_ITEMS_PER_MONTH", "100")),
-            "llm_token_limit": int(os.getenv("QUOTA_LLM_TOKENS_PER_MONTH", "500000")),
-        }
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    stripe_event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    processed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    processed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    error_message: Mapped[str] = mapped_column(Text, nullable=False, default='')
+    payload: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict)
+    livemode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-
-# ---------------------------------------------------------------------------
-# LLM token & cost ledger
-# ---------------------------------------------------------------------------
-
-#: Aggregations reused by every rollup helper. ``calls`` counts LLM API calls
-#: (not rows) because fan-out call sites batch many calls into one row.
-_LLM_ROLLUP_AGGREGATES = {
-    "rows": Count("id"),
-    "calls": Sum("call_count"),
-    "input_tokens": Sum("input_tokens"),
-    "output_tokens": Sum("output_tokens"),
-    "reasoning_tokens": Sum("reasoning_tokens"),
-    "cached_input_tokens": Sum("cached_input_tokens"),
-    "total_tokens": Sum("total_tokens"),
-    "input_cost": Sum("input_cost"),
-    "output_cost": Sum("output_cost"),
-    "total_cost": Sum("total_cost"),
-}
-
-
-class LLMUsageRecordQuerySet(models.QuerySet):
-    """Query helpers for the LLM usage ledger."""
-
-    def in_range(self, start=None, end=None):
-        """Filter to ``start <= created_at < end``. Both bounds optional."""
-        qs = self
-        if start is not None:
-            qs = qs.filter(created_at__gte=start)
-        if end is not None:
-            qs = qs.filter(created_at__lt=end)
-        return qs
-
-    def scoped(self, organization_id=None, project_id=None, user_id=None,
-               model=None, task_type=None, provider=None):
-        qs = self
-        if organization_id is not None:
-            qs = qs.filter(organization_id=str(organization_id))
-        if project_id is not None:
-            qs = qs.filter(project_id=str(project_id))
-        if user_id is not None:
-            qs = qs.filter(user_id=str(user_id))
-        if model is not None:
-            qs = qs.filter(model=str(model))
-        if task_type is not None:
-            qs = qs.filter(task_type=str(task_type))
-        if provider is not None:
-            qs = qs.filter(provider=str(provider))
-        return qs
-
-    def successful(self):
-        return self.filter(success=True)
-
-    def totals(self):
-        """Single-row summary dict. Missing sums come back as 0 / Decimal 0."""
-        raw = self.aggregate(**_LLM_ROLLUP_AGGREGATES)
-        zero = Decimal("0")
-        for key in ("rows", "calls", "input_tokens", "output_tokens",
-                    "reasoning_tokens", "cached_input_tokens", "total_tokens"):
-            raw[key] = raw.get(key) or 0
-        for key in ("input_cost", "output_cost", "total_cost"):
-            raw[key] = raw.get(key) if raw.get(key) is not None else zero
-        return raw
-
-    def rollup(self, *group_by):
-        """``values(*group_by).annotate(<all aggregates>)`` ordered by cost desc."""
-        if not group_by:
-            return [self.totals()]
-        return list(
-            self.values(*group_by)
-            .annotate(**_LLM_ROLLUP_AGGREGATES)
-            .order_by("-total_cost")
-        )
-
-
-class LLMUsageRecordManager(models.Manager.from_queryset(LLMUsageRecordQuerySet)):
-    """Reporting entry points for billing / finance rollups.
-
-    All helpers take an optional half-open ``[start, end)`` date range plus the
-    same scoping filters, so e.g. "what did org X spend on narration in July,
-    broken down by model" is one call::
-
-        LLMUsageRecord.objects.cost_by_model(
-            start=jul1, end=aug1, organization_id=org, task_type="narration")
-    """
-
-    def _base(self, start=None, end=None, **scope):
-        return self.get_queryset().in_range(start, end).scoped(**scope)
-
-    def summary(self, start=None, end=None, **scope):
-        """Grand totals for the given window/scope."""
-        return self._base(start, end, **scope).totals()
-
-    def cost_by_org(self, start=None, end=None, **scope):
-        return self._base(start, end, **scope).rollup("organization_id")
-
-    def cost_by_project(self, start=None, end=None, **scope):
-        return self._base(start, end, **scope).rollup("organization_id", "project_id")
-
-    def cost_by_model(self, start=None, end=None, **scope):
-        return self._base(start, end, **scope).rollup("provider", "model")
-
-    def cost_by_task_type(self, start=None, end=None, **scope):
-        return self._base(start, end, **scope).rollup("task_type")
-
-    def cost_by_user(self, start=None, end=None, **scope):
-        return self._base(start, end, **scope).rollup("user_id")
-
-
-class LLMUsageRecord(models.Model):
-    """One row per LLM billing event: input/output tokens priced separately.
-
-    This is the authoritative *cost* ledger. It sits alongside — and does not
-    replace — :class:`UsageRecord`, which is the monthly *quota* counter that
-    gates access. Quota enforcement keeps working exactly as before; this table
-    only adds the fine-grained, correctly-priced record behind it.
-
-    Granularity: one row per LLM API call for single-shot call sites. Hot
-    fan-out paths (one call per comment, thousands per analysis) aggregate into
-    a single row per batch and set ``call_count`` accordingly — writing a row
-    per comment would put an unbounded write amplification on the analysis
-    path. Token and cost sums stay exact either way.
-
-    Money is ``Decimal`` throughout. Prices are snapshotted onto the row
-    (``*_price_per_1k`` + ``pricing_version``) so historical rows keep their
-    original cost when the price table changes.
-    """
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    created_at = models.DateTimeField(default=timezone.now, db_index=True)
-
-    # ── Attribution (blank string = unknown; keeps indexes/filters simple) ──
-    organization_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
-    project_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
-    user_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
-
-    # ── What was called ──
-    provider = models.CharField(max_length=32, default="azure_openai", db_index=True)
-    model = models.CharField(
-        max_length=128, db_index=True,
-        help_text="Model or Azure deployment name as sent to the API.",
-    )
-    task_type = models.CharField(
-        max_length=64, blank=True, default="", db_index=True,
-        help_text="narration | aspect_classification | v2_workitems_experiment | ...",
-    )
-    call_count = models.PositiveIntegerField(
-        default=1,
-        help_text="LLM API calls represented by this row (>1 for batched fan-out).",
+    __table_args__ = (
+        Index('billing_web_created_f6178e_idx', 'created_at'),
+        Index('billing_web_event_t_d567de_idx', 'event_type'),
+        Index('billing_web_process_177aea_idx', 'processed'),
+        Index('billing_webhook_events_created_at_37af96a6', 'created_at'),
+        Index('billing_webhook_events_event_type_79cf5928', 'event_type'),
+        Index('billing_webhook_events_event_type_79cf5928_like', 'event_type', postgresql_ops={'event_type': 'varchar_pattern_ops'}),
+        Index('billing_webhook_events_processed_91d09bbc', 'processed'),
+        Index('billing_webhook_events_stripe_event_id_269971fd_like', 'stripe_event_id', postgresql_ops={'stripe_event_id': 'varchar_pattern_ops'}),
     )
 
-    # ── Tokens: input and output are ALWAYS tracked separately ──
-    input_tokens = models.PositiveBigIntegerField(default=0)
-    output_tokens = models.PositiveBigIntegerField(default=0)
-    reasoning_tokens = models.PositiveBigIntegerField(
-        null=True, blank=True,
-        help_text="Subset of output_tokens (o-series / GPT-5 reasoning). Not billed separately.",
+
+class UsageRecord(Base):
+    __tablename__ = "billing_usage_records"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    organization_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    analysis_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    work_item_gen_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    llm_tokens_used: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+
+    __table_args__ = (
+        Index('billing_usa_organiz_92eefa_idx', 'organization_id', 'period'),
+        Index('billing_usa_user_id_e84451_idx', 'user_id', 'period'),
+        Index('billing_usage_records_created_at_7afd53ef', 'created_at'),
+        Index('billing_usage_records_organization_id_f40a323e', 'organization_id'),
+        Index('billing_usage_records_organization_id_f40a323e_like', 'organization_id', postgresql_ops={'organization_id': 'varchar_pattern_ops'}),
+        Index('billing_usage_records_period_4178cc7c', 'period'),
+        Index('billing_usage_records_period_4178cc7c_like', 'period', postgresql_ops={'period': 'varchar_pattern_ops'}),
+        Index('billing_usage_records_user_id_41f30651', 'user_id'),
+        Index('billing_usage_records_user_id_41f30651_like', 'user_id', postgresql_ops={'user_id': 'varchar_pattern_ops'}),
+        Index('uq_usage_org_period', 'organization_id', 'period', unique=True, postgresql_where=text("(organization_id)::text > ''::text")),
+        Index('uq_usage_user_period', 'user_id', 'period', unique=True, postgresql_where=text("(organization_id)::text = ''::text")),
+        CheckConstraint('(analysis_count >= 0)', name='billing_usage_records_analysis_count_check'),
+        CheckConstraint('(llm_tokens_used >= 0)', name='billing_usage_records_llm_tokens_used_check'),
+        CheckConstraint('(work_item_gen_count >= 0)', name='billing_usage_records_work_item_gen_count_check'),
     )
-    cached_input_tokens = models.PositiveBigIntegerField(
-        null=True, blank=True,
-        help_text="Subset of input_tokens served from the prompt cache at a discounted rate.",
+
+
+class LLMUsageRecord(Base):
+    __tablename__ = "billing_llm_usage_records"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    organization_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    project_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, default='azure_openai')
+    model: Mapped[str] = mapped_column(String(128), nullable=False)
+    task_type: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    call_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    input_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    reasoning_tokens: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    cached_input_tokens: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    total_tokens: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    input_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(20, 10), nullable=True)
+    output_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(20, 10), nullable=True)
+    total_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(20, 10), nullable=True)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default='USD')
+    pricing_version: Mapped[str] = mapped_column(String(32), nullable=False, default='')
+    input_price_per_1k: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 10), nullable=True)
+    output_price_per_1k: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 10), nullable=True)
+    cached_input_price_per_1k: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 10), nullable=True)
+    priced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    request_id: Mapped[str] = mapped_column(String(128), nullable=False, default='')
+    analysis_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    latency_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    success: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    metadata_: Mapped[Any] = mapped_column('metadata', JSONB, nullable=False, default=dict)
+
+    __table_args__ = (
+        Index('billing_llm_usage_records_analysis_id_d49b64a4', 'analysis_id'),
+        Index('billing_llm_usage_records_analysis_id_d49b64a4_like', 'analysis_id', postgresql_ops={'analysis_id': 'varchar_pattern_ops'}),
+        Index('billing_llm_usage_records_created_at_d5cf276b', 'created_at'),
+        Index('billing_llm_usage_records_model_f671f4ba', 'model'),
+        Index('billing_llm_usage_records_model_f671f4ba_like', 'model', postgresql_ops={'model': 'varchar_pattern_ops'}),
+        Index('billing_llm_usage_records_organization_id_dc44318e', 'organization_id'),
+        Index('billing_llm_usage_records_organization_id_dc44318e_like', 'organization_id', postgresql_ops={'organization_id': 'varchar_pattern_ops'}),
+        Index('billing_llm_usage_records_priced_0a93c199', 'priced'),
+        Index('billing_llm_usage_records_project_id_96c3987d', 'project_id'),
+        Index('billing_llm_usage_records_project_id_96c3987d_like', 'project_id', postgresql_ops={'project_id': 'varchar_pattern_ops'}),
+        Index('billing_llm_usage_records_provider_199fe047', 'provider'),
+        Index('billing_llm_usage_records_provider_199fe047_like', 'provider', postgresql_ops={'provider': 'varchar_pattern_ops'}),
+        Index('billing_llm_usage_records_request_id_664eb4e5', 'request_id'),
+        Index('billing_llm_usage_records_request_id_664eb4e5_like', 'request_id', postgresql_ops={'request_id': 'varchar_pattern_ops'}),
+        Index('billing_llm_usage_records_success_b6994cb7', 'success'),
+        Index('billing_llm_usage_records_task_type_881e1709', 'task_type'),
+        Index('billing_llm_usage_records_task_type_881e1709_like', 'task_type', postgresql_ops={'task_type': 'varchar_pattern_ops'}),
+        Index('billing_llm_usage_records_user_id_6e3471fe', 'user_id'),
+        Index('billing_llm_usage_records_user_id_6e3471fe_like', 'user_id', postgresql_ops={'user_id': 'varchar_pattern_ops'}),
+        Index('llmusage_analysis_idx', 'analysis_id'),
+        Index('llmusage_model_created_idx', 'model', 'created_at'),
+        Index('llmusage_org_created_idx', 'organization_id', 'created_at'),
+        Index('llmusage_proj_created_idx', 'project_id', 'created_at'),
+        Index('llmusage_task_created_idx', 'task_type', 'created_at'),
+        Index('llmusage_user_created_idx', 'user_id', 'created_at'),
+        CheckConstraint('(cached_input_tokens >= 0)', name='billing_llm_usage_records_cached_input_tokens_check'),
+        CheckConstraint('(call_count >= 0)', name='billing_llm_usage_records_call_count_check'),
+        CheckConstraint('(input_tokens >= 0)', name='billing_llm_usage_records_input_tokens_check'),
+        CheckConstraint('(latency_ms >= 0)', name='billing_llm_usage_records_latency_ms_check'),
+        CheckConstraint('(output_tokens >= 0)', name='billing_llm_usage_records_output_tokens_check'),
+        CheckConstraint('(reasoning_tokens >= 0)', name='billing_llm_usage_records_reasoning_tokens_check'),
+        CheckConstraint('(total_tokens >= 0)', name='billing_llm_usage_records_total_tokens_check'),
     )
-    total_tokens = models.PositiveBigIntegerField(default=0)
-
-    # ── Money (NEVER float) ──
-    input_cost = models.DecimalField(max_digits=20, decimal_places=10, null=True, blank=True)
-    output_cost = models.DecimalField(max_digits=20, decimal_places=10, null=True, blank=True)
-    total_cost = models.DecimalField(max_digits=20, decimal_places=10, null=True, blank=True)
-    currency = models.CharField(max_length=8, default="USD")
-
-    # ── Price snapshot, so re-pricing never rewrites history ──
-    pricing_version = models.CharField(max_length=32, blank=True, default="")
-    input_price_per_1k = models.DecimalField(max_digits=14, decimal_places=10, null=True, blank=True)
-    output_price_per_1k = models.DecimalField(max_digits=14, decimal_places=10, null=True, blank=True)
-    cached_input_price_per_1k = models.DecimalField(max_digits=14, decimal_places=10, null=True, blank=True)
-    priced = models.BooleanField(
-        default=False, db_index=True,
-        help_text="False when the model had no price entry: tokens are real, cost is unknown (NULL).",
-    )
-
-    # ── Traceability ──
-    request_id = models.CharField(max_length=128, blank=True, default="", db_index=True)
-    analysis_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
-    latency_ms = models.PositiveIntegerField(null=True, blank=True)
-    success = models.BooleanField(default=True, db_index=True)
-    error = models.TextField(null=True, blank=True)
-    metadata = models.JSONField(default=dict, blank=True)
-
-    objects = LLMUsageRecordManager()
-
-    class Meta:
-        db_table = "billing_llm_usage_records"
-        ordering = ["-created_at"]
-        indexes = [
-            # Rollup queries: always a scope + a time window.
-            models.Index(fields=["organization_id", "created_at"], name="llmusage_org_created_idx"),
-            models.Index(fields=["project_id", "created_at"], name="llmusage_proj_created_idx"),
-            models.Index(fields=["user_id", "created_at"], name="llmusage_user_created_idx"),
-            models.Index(fields=["model", "created_at"], name="llmusage_model_created_idx"),
-            models.Index(fields=["task_type", "created_at"], name="llmusage_task_created_idx"),
-            models.Index(fields=["analysis_id"], name="llmusage_analysis_idx"),
-        ]
-
-    def __str__(self) -> str:  # pragma: no cover - debug convenience
-        return (
-            f"{self.model} {self.task_type or '-'} "
-            f"in={self.input_tokens} out={self.output_tokens} "
-            f"cost={self.total_cost if self.total_cost is not None else 'n/a'} {self.currency}"
-        )
-
