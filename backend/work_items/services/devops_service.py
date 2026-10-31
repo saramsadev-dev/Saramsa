@@ -69,6 +69,25 @@ class DevOpsService:
                 rows.append({"feedback_id": f"R{i + 1:04d}", "feedback_text": str(c)})
         return rows
 
+    @staticmethod
+    def _known_areas(analysis_data: Dict[str, Any]) -> List[Dict[str, str]]:
+        """Dashboard areas with comments in this analysis, for V2 theme naming."""
+        if not isinstance(analysis_data, dict):
+            return []
+        inner = analysis_data.get("analysisData")
+        features = (inner if isinstance(inner, dict) else analysis_data).get("features") or []
+        areas = []
+        for f in features:
+            if not isinstance(f, dict) or not str(f.get("name") or "").strip():
+                continue
+            try:
+                if int(f.get("comment_count") or 0) <= 0:
+                    continue
+            except (TypeError, ValueError):
+                pass
+            areas.append({"name": str(f["name"]).strip(), "description": str(f.get("description") or "").strip()[:200]})
+        return areas
+
     async def _generate_v2(self, analysis_data: Dict[str, Any], platform: str,
                            process_template: str, company_name: Optional[str],
                            comments: Optional[List[Any]], user_id: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -95,6 +114,7 @@ class DevOpsService:
             company_name=company_name or "Company",
             user_id=user_id,
             project_id=str(project_id) if project_id else None,
+            options={"known_areas": self._known_areas(analysis_data)},
         )
         return pipeline_result_to_v1_response(
             result.to_dict(),

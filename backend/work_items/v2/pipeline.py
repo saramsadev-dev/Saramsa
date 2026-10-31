@@ -235,7 +235,9 @@ def _run_v2_pipeline_inner(
 
     # Stage: discover (LLM 1a)
     start = time.perf_counter()
-    theme_specs, identified_domain = discover_themes(records, company_name, llm)
+    theme_specs, identified_domain = discover_themes(
+        records, company_name, llm, known_areas=options.get("known_areas")
+    )
     source_summary["identified_domain"] = identified_domain
     timings_ms["discover"] = round((time.perf_counter() - start) * 1000, 1)
 

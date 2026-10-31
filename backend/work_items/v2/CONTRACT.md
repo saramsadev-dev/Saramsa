@@ -103,7 +103,8 @@ class PipelineResult:
 
 ## clustering.py  (LLM stage 1 — replaces stored taxonomy)
 
-- `discover_themes(records, company_name, llm) -> List[ThemeSpec]`
+- `discover_themes(records, company_name, llm, known_areas=None) -> List[ThemeSpec]`
+  `known_areas`: the dashboard areas of the same analysis; labels reuse those names where a theme fits.
   One call. Input: ALL texts truncated to 240 chars each, with ids. Ask for 6–15 themes
   `{key, label, description}` grounded in this content + an `identified_domain` string.
   (200×240ch ≈ 12k tokens — fine. For >500 rows: sample 400 evenly for discovery.)

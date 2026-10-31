@@ -305,8 +305,13 @@ class LLMAspectService:
             "9. Set \"is_feedback\" to false ONLY for text that is not feedback about the "
             "product or service at all: headings, labels, dates, page numbers, signatures, "
             "a bare greeting/sign-off, placeholders (\"N/A\", \"-\", \"test\", \"no comment\"), "
-            "out-of-office or bounce notices, bot/system messages, separators. Short "
-            "opinions (\"meh\", \"love it\", \"too slow\") ARE feedback.\n"
+            "out-of-office or bounce notices, bot/system messages, separators, bare "
+            "acknowledgements (\"ok\", \"ty!\", \"lol\", \"+1\"), and internal team chatter "
+            "that reports no customer experience: digests/summaries, reminders and process "
+            "instructions, status updates or ticket links from staff (\"fix ships Monday\"), "
+            "questions about who owns something. Mentioning a product area does not make "
+            "such text feedback. Short opinions (\"meh\", \"love it\", \"too slow\") ARE "
+            "feedback, and so is a staff member relaying what a customer said.\n"
             "Respond with STRICT JSON only, no prose."
         )
         user = (

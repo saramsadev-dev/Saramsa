@@ -7,7 +7,7 @@ so this module stays import-light (no Django / aiCore imports here).
 import json
 import logging
 import re
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .schemas import (
     CATEGORIES,
@@ -73,11 +73,15 @@ def discover_themes(
     records: List[EvidenceRecord],
     company_name: str,
     llm: LLMCallable,
+    known_areas: Optional[List[Dict[str, str]]] = None,
 ) -> Tuple[List[ThemeSpec], str]:
     """Single call. Returns (themes, identified_domain).
 
     Themes are discovered from the uploaded content itself — never from a
-    stored per-project taxonomy."""
+    stored per-project taxonomy. ``known_areas`` ([{name, description}]) are
+    the areas the analysis dashboard already shows for THIS upload; the model
+    is asked to reuse those names where a theme fits one, so work items and
+    dashboard features use the same vocabulary."""
     sample = records
     if len(records) > DISCOVERY_SAMPLE_THRESHOLD:
         sample = _sample_evenly(records, DISCOVERY_SAMPLE_SIZE)
@@ -85,6 +89,18 @@ def discover_themes(
     lines = [
         f"[{record.id}] {record.text[:DISCOVERY_TEXT_TRUNCATE]}" for record in sample
     ]
+    areas_block = ""
+    if known_areas:
+        area_lines = "\n".join(
+            f"- {a['name']}: {a['description']}" if a.get("description") else f"- {a['name']}"
+            for a in known_areas
+        )
+        areas_block = f"""
+The analysis dashboard already groups this feedback into these areas:
+{area_lines}
+When a theme corresponds to one of these areas, use that area's name EXACTLY as the label.
+Only create a differently named theme for content none of these areas covers.
+"""
     prompt = f"""You are analyzing customer feedback for the company "{company_name}".
 
 Below are {len(lines)} feedback comments, each prefixed with its id in [brackets].
@@ -92,7 +108,7 @@ Below are {len(lines)} feedback comments, each prefixed with its id in [brackets
 Your tasks:
 1. Identify the product domain these comments are about (one short phrase, e.g. "personal finance / portfolio tracking app").
 2. Propose between 6 and 15 themes that group this SPECIFIC content. Themes must be grounded in what these comments actually say — do not use a generic template.
-
+{areas_block}
 For each theme provide:
 - "key": short snake_case identifier (e.g. "data_quality")
 - "label": short display label

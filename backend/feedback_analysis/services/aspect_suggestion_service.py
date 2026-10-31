@@ -39,6 +39,7 @@ class AspectSuggestionService:
         self.sample_size_max = 300
         self.sample_char_limit = 300
         self.target_aspect_count = 10
+        self.discovery_token_budgets = (12000, 20000)
     
     async def suggest_aspects(self, comments: List[str], company_name: Optional[str] = None,
                              user_id: Optional[str] = None, project_id: Optional[str] = None) -> Dict[str, Any]:
@@ -71,11 +72,24 @@ class AspectSuggestionService:
         # Step 2: Build prompt with sample
         prompt = self._build_aspect_suggestion_prompt(sample_comments)
         
-        # Step 3: Call LLM with constrained prompt
-        result, _usage = await generate_completions(
-            prompt, user_id=user_id, project_id=project_id, task_type="aspect_suggestion",
-        )
-        parsed_result = self._parse_llm_response(result)
+        # Step 3: Call LLM with constrained prompt. gpt-5-mini reasons before it
+        # answers; over a 300-comment sample the old 4000-token default could be
+        # spent entirely on reasoning (empty content), which silently pushed the
+        # upload onto a generic domain template. Retry once with a larger budget.
+        # generate_completions returns an error Response (not a tuple) on failure.
+        parsed_result = None
+        for attempt, max_tokens in enumerate(self.discovery_token_budgets, start=1):
+            out = await generate_completions(
+                prompt, max_tokens=max_tokens, user_id=user_id, project_id=project_id,
+                task_type="aspect_suggestion",
+            )
+            if isinstance(out, tuple):
+                parsed_result = self._parse_llm_response(out[0])
+                break
+            logger.warning("Aspect suggestion attempt %d/%d failed (max_tokens=%d)",
+                           attempt, len(self.discovery_token_budgets), max_tokens)
+        if parsed_result is None:
+            raise ConnectionError("Aspect suggestion LLM call failed")
 
         # Step 4: Validate and normalize response
         validated_result = self._validate_aspect_suggestions(parsed_result)

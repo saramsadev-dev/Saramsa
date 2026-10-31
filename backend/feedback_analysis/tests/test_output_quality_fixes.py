@@ -144,3 +144,57 @@ def test_template_is_only_a_fallback_when_discovery_fails():
          patch("feedback_analysis.services.domain_templates.get_template_aspects", return_value=["Rooms", "Staff"]):
         taxonomy, aspects = svc._resolve_taxonomy(["hotel room was clean"] * 10, "p1")
     assert aspects == ["Rooms", "Staff"] and taxonomy["source"] == "template"
+
+
+# ---------------------------------------------------------------- work-item themes
+
+def test_v2_discovery_prompt_reuses_dashboard_area_names():
+    from work_items.v2.clustering import discover_themes
+    from work_items.v2.schemas import EvidenceRecord
+
+    seen = {}
+
+    def llm(prompt, max_tokens):
+        seen["prompt"] = prompt
+        return json.dumps({"identified_domain": "ride hailing",
+                           "themes": [{"key": "cancellations", "label": "Cancellations", "description": "x"}]})
+
+    records = [EvidenceRecord(id=f"R{i}", text="driver cancelled again", metadata={}) for i in range(2)]
+    themes, _ = discover_themes(records, "Acme", llm,
+                                known_areas=[{"name": "Cancellations", "description": "rides cancelled"}])
+    assert "- Cancellations: rides cancelled" in seen["prompt"]
+    assert "EXACTLY" in seen["prompt"] and themes[0].label == "Cancellations"
+
+    discover_themes(records, "Acme", llm)
+    assert "dashboard already groups" not in seen["prompt"]
+
+
+def test_known_areas_reads_both_payload_shapes_and_skips_empty_features():
+    from work_items.services.devops_service import DevOpsService
+
+    feats = [{"name": "Refunds", "description": "money back", "comment_count": "12"},
+             {"name": "Ghost", "comment_count": 0}, {"name": ""}]
+    expected = [{"name": "Refunds", "description": "money back"}]
+    assert DevOpsService._known_areas({"features": feats}) == expected
+    assert DevOpsService._known_areas({"analysisData": {"features": feats}}) == expected
+    assert DevOpsService._known_areas(None) == []
+
+
+def test_discovery_retries_with_larger_budget_when_first_call_fails():
+    import asyncio
+
+    calls = []
+
+    async def fake(prompt, max_tokens=None, **kw):
+        calls.append(max_tokens)
+        if len(calls) == 1:
+            return object()  # handle_service_errors returns an error Response, not a tuple
+        aspects = [{"name": n, "description": "d"} for n in
+                   ["Refunds", "Delivery Time", "Packaging", "Rider Behaviour", "Promotions", "App Performance"]]
+        return json.dumps({"identified_domain": "food delivery", "aspects": aspects}), {}
+
+    svc = AspectSuggestionService()
+    with patch("feedback_analysis.services.aspect_suggestion_service.generate_completions", fake):
+        result = asyncio.run(svc.suggest_aspects(["late order"] * 20))
+    assert calls == list(svc.discovery_token_budgets)
+    assert "Refunds" in result["suggested_aspects"]
