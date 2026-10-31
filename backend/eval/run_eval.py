@@ -153,11 +153,17 @@ def token() -> str:
 
 # ============================================================ run
 
+def _fresh_token_hook(request: httpx.Request) -> None:
+    """Mint a new access token for every request: tokens live 1 hour and a
+    1000-comment dataset plus work-item generation can outlast one."""
+    request.headers["Authorization"] = f"Bearer {token()}"
+
+
 def run_dataset(base: str, tok: str, ds_dir: Path, labels: dict, db_url: str, dump_dir: Path) -> dict:
-    h = {"Authorization": f"Bearer {tok}"}
+    h: Dict[str, str] = {}
     out: Dict[str, Any] = {"dataset": ds_dir.name}
     path = ds_dir / labels["input_file"]
-    with httpx.Client(timeout=600) as c:
+    with httpx.Client(timeout=600, event_hooks={"request": [_fresh_token_hook]}) as c:
         r = c.post(f"{base}/api/integrations/projects/create/", headers=h,
                    json={"project_name": f"Eval {ds_dir.name} {int(time.time())}", "description": labels.get("domain", "")})
         r.raise_for_status()
@@ -358,6 +364,22 @@ def score(run: dict, labels: dict) -> dict:
         rc = tp / len(gold) if gold else 0
         f1s.append(2 * p * rc / (p + rc) if p + rc else 0)
     s["comment_aspect_f1"] = round(mean(f1s), 3) if f1s else None
+    # Multi-label-fair versions of purity: is each system assignment (comment,
+    # aspect) one of the comment's reference aspects (through the mapping), and
+    # is each reference (comment, aspect) found?
+    hit = tot_assign = found = tot_gold = 0
+    for i, r in matched.items():
+        gold = {a["aspect"] for a in items[i]["aspects"]}
+        mapped = {mapping.get(sa) for sa in r["aspects"] if sa != "UNMAPPED"}
+        for sa in r["aspects"]:
+            if sa == "UNMAPPED":
+                continue
+            tot_assign += 1
+            hit += int(mapping.get(sa) in gold)
+        tot_gold += len(gold)
+        found += len(gold & mapped)
+    s["aspect_assignment_precision"] = round(hit / tot_assign, 3) if tot_assign else None
+    s["aspect_assignment_recall"] = round(found / tot_gold, 3) if tot_gold else None
 
     # ---- sentiment
     pairs, mixed_pred = [], Counter()
@@ -448,6 +470,8 @@ SCORECARD = [
     ("extraction_recall", "Extraction recall", True),
     ("noise_units_processed", "Noise lines analysed", False),
     ("aspect_purity", "Aspect purity", True),
+    ("aspect_assignment_precision", "Aspect assignment precision", True),
+    ("aspect_assignment_recall", "Aspect assignment recall", True),
     ("aspect_coverage", "Aspect coverage", True),
     ("comment_aspect_f1", "Comment aspect F1", True),
     ("comment_sentiment_accuracy", "Comment sentiment acc.", True),
