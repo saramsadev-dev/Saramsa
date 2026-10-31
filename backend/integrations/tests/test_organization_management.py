@@ -1,16 +1,17 @@
-from django.test import TestCase
-
 from authentication.models import UserAccount
 from billing.models import BillingProfile, UsageRecord
-from integrations.models import Organization, OrganizationMembership, ProjectRole
+from integrations.models import Organization, OrganizationMembership, Project, ProjectRole
 from integrations.services.organization_service import OrganizationService
+from tests.base import DBTestCase
+from tests.factories import count, create, get
 
 
 def _make_user(user_id: str, email: str, active_org_id: str | None = None) -> UserAccount:
     profile = {"role": "user"}
     if active_org_id:
         profile["active_organization_id"] = active_org_id
-    return UserAccount.objects.create(
+    return create(
+        UserAccount,
         id=user_id,
         email=email,
         password="x",
@@ -21,26 +22,28 @@ def _make_user(user_id: str, email: str, active_org_id: str | None = None) -> Us
 
 
 def _make_org(org_id: str, name: str, owner: UserAccount) -> Organization:
-    return Organization.objects.create(
+    return create(
+        Organization,
         id=org_id,
         name=name,
         slug=name.lower(),
         description="",
-        created_by=owner,
+        created_by_id=owner.id,
     )
 
 
 def _make_membership(org: Organization, user: UserAccount, role: str) -> OrganizationMembership:
-    return OrganizationMembership.objects.create(
+    return create(
+        OrganizationMembership,
         id=f"mem-{org.id}-{user.id}",
-        organization=org,
-        user=user,
+        organization_id=org.id,
+        user_id=user.id,
         role=role,
         status="active",
     )
 
 
-class OrganizationManagementServiceTest(TestCase):
+class OrganizationManagementServiceTest(DBTestCase):
     def test_transfer_ownership_rolls_back_if_second_write_fails(self) -> None:
         owner = _make_user("u-owner", "owner@example.com")
         new_owner = _make_user("u-admin", "admin@example.com")
@@ -62,8 +65,8 @@ class OrganizationManagementServiceTest(TestCase):
         with self.assertRaises(RuntimeError):
             service.transfer_ownership(org.id, owner.id, new_owner.id)
 
-        owner_membership = OrganizationMembership.objects.get(organization=org, user=owner)
-        new_owner_membership = OrganizationMembership.objects.get(organization=org, user=new_owner)
+        owner_membership = get(OrganizationMembership, organization_id=org.id, user_id=owner.id)
+        new_owner_membership = get(OrganizationMembership, organization_id=org.id, user_id=new_owner.id)
         self.assertEqual(owner_membership.role, "owner")
         self.assertEqual(new_owner_membership.role, "admin")
 
@@ -77,12 +80,14 @@ class OrganizationManagementServiceTest(TestCase):
         _make_membership(doomed_org, owner, "owner")
         _make_membership(doomed_org, teammate, "member")
 
-        BillingProfile.objects.create(
+        create(
+            BillingProfile,
             user_id=owner.id,
             organization_id=doomed_org.id,
             subscription_status="active",
         )
-        UsageRecord.objects.create(
+        create(
+            UsageRecord,
             user_id=owner.id,
             organization_id=doomed_org.id,
             period="2026-05",
@@ -91,12 +96,12 @@ class OrganizationManagementServiceTest(TestCase):
 
         OrganizationService().delete_organization(doomed_org.id, owner.id)
 
-        self.assertFalse(Organization.objects.filter(id=doomed_org.id).exists())
-        self.assertFalse(BillingProfile.objects.filter(organization_id=doomed_org.id).exists())
-        self.assertFalse(UsageRecord.objects.filter(organization_id=doomed_org.id).exists())
+        self.assertEqual(count(Organization, id=doomed_org.id), 0)
+        self.assertEqual(count(BillingProfile, organization_id=doomed_org.id), 0)
+        self.assertEqual(count(UsageRecord, organization_id=doomed_org.id), 0)
 
-        owner.refresh_from_db()
-        teammate.refresh_from_db()
+        owner = get(UserAccount, id=owner.id)
+        teammate = get(UserAccount, id=teammate.id)
         self.assertIsNone(owner.profile.get("active_organization_id"))
         self.assertEqual(teammate.profile.get("active_organization_id"), fallback_org.id)
 
@@ -112,26 +117,27 @@ class OrganizationManagementServiceTest(TestCase):
         _make_membership(org, admin, "admin")
         _make_membership(org, member, "member")
 
-        from integrations.models import Project
-        project = Project.objects.create(
+        project = create(
+            Project,
             id="proj-rm",
-            user=owner,
-            organization=org,
+            user_id=owner.id,
+            organization_id=org.id,
             name="Project",
             description="",
             status="active",
             external_links=[],
         )
-        ProjectRole.objects.create(
+        create(
+            ProjectRole,
             id="project_role:proj-rm:u-member",
-            project=project,
-            user=member,
+            project_id=project.id,
+            user_id=member.id,
             role="viewer",
         )
 
         OrganizationService().remove_member(org.id, admin.id, member.id)
 
-        member.refresh_from_db()
-        self.assertIsNone(OrganizationMembership.objects.filter(organization=org, user=member).first())
-        self.assertIsNone(ProjectRole.objects.filter(project=project, user=member).first())
+        member = get(UserAccount, id=member.id)
+        self.assertIsNone(get(OrganizationMembership, organization_id=org.id, user_id=member.id))
+        self.assertIsNone(get(ProjectRole, project_id=project.id, user_id=member.id))
         self.assertEqual(member.profile.get("active_organization_id"), fallback_org.id)

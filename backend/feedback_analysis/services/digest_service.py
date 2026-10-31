@@ -11,9 +11,11 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from django.conf import settings
+from sqlalchemy import func, select
+
+from apis.config import settings
+from apis.db import session_scope
 from apis.infrastructure.email import EmailMultiAlternatives
-from django.db.models import Count, Q
 
 from authentication.models import UserAccount
 from feedback_analysis.models import Analysis, Insight, Upload
@@ -32,21 +34,21 @@ def _week_bounds(now: datetime | None = None):
 
 def gather_project_stats(project: Project, since: datetime, until: datetime) -> dict[str, Any]:
     """Collect activity stats for a single project in [since, until)."""
-    time_filter = Q(created_at__gte=since, created_at__lt=until)
+    def _count(model, *where):
+        return s.scalar(
+            select(func.count()).select_from(model).where(
+                model.project_id == project.id, *where
+            )
+        ) or 0
 
-    analyses = Analysis.objects.filter(project=project).filter(time_filter)
-    analyses_count = analyses.count()
-
-    insights_count = Insight.objects.filter(project=project).filter(time_filter).count()
-
-    uploads_count = Upload.objects.filter(project=project).filter(time_filter).count()
-
-    stories = UserStory.objects.filter(project=project).filter(time_filter)
-    stories_count = stories.count()
-    approved_count = stories.filter(status="approved").count()
-
-    sources = FeedbackSource.objects.filter(project=project, status="active")
-    active_sources = sources.count()
+    with session_scope() as s:
+        in_window = lambda m: (m.created_at >= since, m.created_at < until)  # noqa: E731
+        analyses_count = _count(Analysis, *in_window(Analysis))
+        insights_count = _count(Insight, *in_window(Insight))
+        uploads_count = _count(Upload, *in_window(Upload))
+        stories_count = _count(UserStory, *in_window(UserStory))
+        approved_count = _count(UserStory, *in_window(UserStory), UserStory.status == "approved")
+        active_sources = _count(FeedbackSource, FeedbackSource.status == "active")
 
     return {
         "project_id": project.id,
@@ -91,9 +93,14 @@ def gather_user_digest(user: UserAccount, since: datetime, until: datetime) -> d
             },
             "projects": [],
         }
-    projects = Project.objects.filter(
-        user=user, status="active", organization_id=active_org_id
-    )
+    with session_scope() as s:
+        projects = s.scalars(
+            select(Project).where(
+                Project.user_id == user.id,
+                Project.status == "active",
+                Project.organization_id == active_org_id,
+            )
+        ).all()
     project_stats = []
     totals = {
         "analyses_completed": 0,
@@ -283,7 +290,8 @@ def run_weekly_digest(now: datetime | None = None) -> dict[str, Any]:
     Called by the Celery beat task.
     """
     since, until = _week_bounds(now)
-    users = UserAccount.objects.filter(is_active=True)
+    with session_scope() as s:
+        users = s.scalars(select(UserAccount).where(UserAccount.is_active.is_(True))).all()
 
     sent = 0
     skipped = 0

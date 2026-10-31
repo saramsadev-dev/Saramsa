@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from unittest import mock
 
-from django.test import TestCase
+from unittest import TestCase
 
 from apis.observability import bootstrap
 
@@ -24,22 +24,22 @@ class IdempotencyTest(TestCase):
 
     def test_first_call_runs_and_reports_it(self):
         with mock.patch("apis.infrastructure.otel.setup_otel") as setup_otel:
-            self.assertTrue(bootstrap.setup_observability(django_setup=False))
+            self.assertTrue(bootstrap.setup_observability(configure_logs=False))
         setup_otel.assert_called_once()
 
     def test_second_call_is_a_no_op(self):
         # Celery fires worker_process_init per forked child. A process that
         # already has a pipeline must not build a second set of exporters.
         with mock.patch("apis.infrastructure.otel.setup_otel") as setup_otel:
-            bootstrap.setup_observability(django_setup=False)
-            self.assertFalse(bootstrap.setup_observability(django_setup=False))
-            self.assertFalse(bootstrap.setup_observability(django_setup=False))
+            bootstrap.setup_observability(configure_logs=False)
+            self.assertFalse(bootstrap.setup_observability(configure_logs=False))
+            self.assertFalse(bootstrap.setup_observability(configure_logs=False))
         setup_otel.assert_called_once()
 
     def test_is_initialised_reflects_state(self):
         self.assertFalse(bootstrap.is_initialised())
         with mock.patch("apis.infrastructure.otel.setup_otel"):
-            bootstrap.setup_observability(django_setup=False)
+            bootstrap.setup_observability(configure_logs=False)
         self.assertTrue(bootstrap.is_initialised())
 
     def test_a_failure_inside_setup_does_not_propagate(self):
@@ -47,18 +47,22 @@ class IdempotencyTest(TestCase):
         with mock.patch(
             "apis.infrastructure.otel.setup_otel", side_effect=RuntimeError("boom")
         ):
-            self.assertTrue(bootstrap.setup_observability(django_setup=False))
+            self.assertTrue(bootstrap.setup_observability(configure_logs=False))
 
-    def test_django_setup_runs_before_otel(self):
+    def test_logging_config_runs_before_otel(self):
         # LOGGING has to be applied before the log export handler is attached.
+        # (Was django.setup(), which applied LOGGING, in the Django era.)
         calls = []
-        with mock.patch("django.setup", side_effect=lambda: calls.append("django")):
+        with mock.patch(
+            "apis.logging_config.configure_logging",
+            side_effect=lambda *a, **k: calls.append("logging"),
+        ):
             with mock.patch(
                 "apis.infrastructure.otel.setup_otel",
                 side_effect=lambda: calls.append("otel"),
             ):
                 bootstrap.setup_observability()
-        self.assertEqual(calls, ["django", "otel"])
+        self.assertEqual(calls, ["logging", "otel"])
 
 
 class EntryPointCoverageTest(TestCase):
@@ -66,24 +70,29 @@ class EntryPointCoverageTest(TestCase):
     before constructing their application object.
 
     Read as source rather than imported: these modules build a real
-    application at import time, and apis/wsgi.py is already imported by the
-    test runner, so importing them again would not re-run the ordering.
+    application at import time, so importing them again would not re-run
+    the ordering.
     """
 
     def _read(self, relative):
         return (BACKEND_ROOT / relative).read_text(encoding="utf-8")
 
-    def test_wsgi_calls_bootstrap_before_building_the_app(self):
-        source = self._read("apis/wsgi.py")
-        setup = source.index("setup_observability()")
-        build = source.index("get_wsgi_application()", source.index("application ="))
-        self.assertLess(setup, build, "bootstrap must run before the handler is built")
+    def test_asgi_app_calls_bootstrap_before_building_the_app(self):
+        # apis/main.py replaced apis/wsgi.py + apis/asgi.py (Django). The
+        # production app object is built by build_asgi_app().
+        source = self._read("apis/main.py")
+        start = source.index("def build_asgi_app(")
+        setup = source.index("setup_observability()", start)
+        build = source.index("create_app()", start)
+        self.assertLess(setup, build, "bootstrap must run before the app is built")
+        self.assertIn("app = build_asgi_app()", source)
 
-    def test_asgi_calls_bootstrap_before_building_the_app(self):
+    def test_legacy_asgi_module_reuses_the_bootstrapped_app(self):
+        # apis.asgi:application is kept for old deployment commands; it must
+        # be the bootstrapped app, not a second un-instrumented create_app().
         source = self._read("apis/asgi.py")
-        setup = source.index("setup_observability()")
-        build = source.index("get_asgi_application()", source.index("application ="))
-        self.assertLess(setup, build)
+        self.assertIn("from apis.main import app", source)
+        self.assertNotIn("create_app()", source)
 
     def test_celery_worker_and_beat_both_call_bootstrap(self):
         source = self._read("apis/infrastructure/celery.py")
@@ -100,7 +109,7 @@ class EntryPointCoverageTest(TestCase):
     def test_no_entry_point_still_calls_setup_otel_directly(self):
         # setup_otel() bypasses the ordering and the idempotency guard.
         for path in (
-            "apis/wsgi.py",
+            "apis/main.py",
             "apis/asgi.py",
             "apis/infrastructure/celery.py",
             "start_celery.py",

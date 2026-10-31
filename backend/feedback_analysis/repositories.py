@@ -1,17 +1,23 @@
-"""Analysis and taxonomy repositories backed by Django ORM."""
+"""Analysis and taxonomy repositories backed by SQLAlchemy.
+
+(Ported from the Django ORM implementation; every public method keeps its
+signature and return shape. Each call is its own unit of work, or joins the
+enclosing ``apis.db.atomic()`` block.)
+"""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from django.db.models.fields.json import KeyTextTransform, KeyTransform
-from django.utils import timezone
+from sqlalchemy import cast, delete, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 
+from apis.db import session_scope, utcnow
 from feedback_analysis.models import Analysis, Insight, InsightReview, InsightRule, Taxonomy, Upload, UserData
 from integrations.models import Project
-from work_items.models import UserStory
+from work_items.models import UserStory, WorkItemCandidate
 
 logger = logging.getLogger(__name__)
 
@@ -20,16 +26,16 @@ EXCLUDED_ANALYSIS_HISTORY_TYPES = {"slack_feedback", "slack_feedback_item"}
 
 def _parse_dt(value: Any):
     if not value:
-        return timezone.now()
+        return utcnow()
     if isinstance(value, datetime):
         return value
     try:
         dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        if timezone.is_naive(dt):
-            dt = timezone.make_aware(dt, timezone.utc)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
         return dt
     except Exception:
-        return timezone.now()
+        return utcnow()
 
 
 def _merge_payload(base: Dict[str, Any], extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -37,6 +43,19 @@ def _merge_payload(base: Dict[str, Any], extra: Optional[Dict[str, Any]] = None)
     if extra:
         merged.update(extra)
     return merged
+
+
+def _update_or_create(s, model, filters: Dict[str, Any], defaults: Dict[str, Any]):
+    """Equivalent of Django's ``update_or_create`` (select, then update or insert)."""
+    obj = s.scalars(select(model).filter_by(**filters).limit(1)).first()
+    if obj is None:
+        obj = model(**filters, **defaults)
+        s.add(obj)
+    else:
+        for key, value in defaults.items():
+            setattr(obj, key, value)
+    s.flush()
+    return obj
 
 
 def _doc_from_analysis(obj: Analysis) -> Dict[str, Any]:
@@ -102,7 +121,12 @@ def _doc_from_taxonomy(obj: Taxonomy) -> Dict[str, Any]:
     return payload
 
 
-def _doc_from_user_story(obj: UserStory) -> Dict[str, Any]:
+def _doc_from_user_story(obj: UserStory, s) -> Dict[str, Any]:
+    candidates = s.scalars(
+        select(WorkItemCandidate)
+        .where(WorkItemCandidate.user_story_id == obj.id)
+        .order_by(WorkItemCandidate.created_at.desc())
+    ).all()
     payload = _merge_payload(
         obj.payload,
         {
@@ -114,7 +138,7 @@ def _doc_from_user_story(obj: UserStory) -> Dict[str, Any]:
             "title": obj.title,
             "description": obj.description,
             "generated_at": obj.generated_at.isoformat() if obj.generated_at else None,
-            "work_items": [c.to_dict() for c in obj.candidates.all().order_by("-created_at")],
+            "work_items": [c.to_dict() for c in candidates],
             "createdAt": obj.created_at.isoformat() if obj.created_at else None,
             "updatedAt": obj.updated_at.isoformat() if obj.updated_at else None,
         },
@@ -133,6 +157,10 @@ def _contains_comments(doc: Dict[str, Any]) -> bool:
         or result_data.get("original_comments")
         or result_data.get("feedback")
     )
+
+
+def _first_analysis(s, *where):
+    return s.scalars(select(Analysis).where(*where).limit(1)).first()
 
 
 class AnalysisRepository:
@@ -155,60 +183,83 @@ class AnalysisRepository:
             data = dict(data)
             data["type"] = self.entity_type
             item_id = str(data["id"])
-            obj, _ = Analysis.objects.update_or_create(
-                id=item_id,
-                defaults={
-                    "project_id": str(data.get("projectId")) if data.get("projectId") else None,
-                    "user_id": str(data.get("userId")) if data.get("userId") else None,
-                    "type": data.get("type", self.entity_type),
-                    "analysis_type": data.get("analysis_type") or data.get("analysisType", ""),
-                    "quarter": data.get("quarter", ""),
-                    "result": data.get("result") or data.get("analysisData") or {},
-                    "comments": data.get("comments") or [],
-                    "payload": data,
-                    "created_at": _parse_dt(data.get("createdAt")),
-                    "updated_at": _parse_dt(data.get("updatedAt")),
-                },
-            )
-            return _doc_from_analysis(obj)
+            with session_scope() as s:
+                obj = _update_or_create(
+                    s,
+                    Analysis,
+                    {"id": item_id},
+                    {
+                        "project_id": str(data.get("projectId")) if data.get("projectId") else None,
+                        "user_id": str(data.get("userId")) if data.get("userId") else None,
+                        "type": data.get("type", self.entity_type),
+                        "analysis_type": data.get("analysis_type") or data.get("analysisType", ""),
+                        "quarter": data.get("quarter", ""),
+                        "result": data.get("result") or data.get("analysisData") or {},
+                        "comments": data.get("comments") or [],
+                        "payload": data,
+                        "created_at": _parse_dt(data.get("createdAt")),
+                        "updated_at": _parse_dt(data.get("updatedAt")),
+                    },
+                )
+                return _doc_from_analysis(obj)
         except Exception as e:
             logger.error(f"Error creating analysis: {e}")
             raise
 
     def get_by_id(self, analysis_id: str) -> Optional[Dict[str, Any]]:
-        obj = Analysis.objects.filter(id=str(analysis_id)).first()
-        return _doc_from_analysis(obj) if obj else None
+        with session_scope() as s:
+            obj = s.get(Analysis, str(analysis_id))
+            return _doc_from_analysis(obj) if obj else None
 
     def get_latest_by_project(self, project_id: str) -> Optional[Dict[str, Any]]:
-        obj = Analysis.objects.filter(project_id=str(project_id)).order_by("-created_at").first()
-        return _doc_from_analysis(obj) if obj else None
+        with session_scope() as s:
+            obj = s.scalars(
+                select(Analysis).where(Analysis.project_id == str(project_id)).order_by(Analysis.created_at.desc()).limit(1)
+            ).first()
+            return _doc_from_analysis(obj) if obj else None
 
     def get_latest_personal_by_user(self, user_id: str) -> Optional[Dict[str, Any]]:
-        obj = Analysis.objects.filter(user_id=str(user_id), type=self.entity_type).order_by("-created_at").first()
-        return _doc_from_analysis(obj) if obj else None
+        with session_scope() as s:
+            obj = s.scalars(
+                select(Analysis)
+                .where(Analysis.user_id == str(user_id), Analysis.type == self.entity_type)
+                .order_by(Analysis.created_at.desc())
+                .limit(1)
+            ).first()
+            return _doc_from_analysis(obj) if obj else None
 
     def get_by_project(self, project_id: str, limit: int = 10) -> List[Dict[str, Any]]:
-        qs = (
-            Analysis.objects.filter(project_id=str(project_id))
-            .order_by("-created_at")[:limit]
-        )
-        return [_doc_from_analysis(row) for row in qs]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(Analysis).where(Analysis.project_id == str(project_id)).order_by(Analysis.created_at.desc()).limit(limit)
+            ).all()
+            return [_doc_from_analysis(row) for row in rows]
 
     def get_recent_by_project(self, project_id: str, limit: int = 20) -> List[Dict[str, Any]]:
-        qs = (
-            Analysis.objects.filter(project_id=str(project_id))
-            .exclude(type__in=EXCLUDED_ANALYSIS_HISTORY_TYPES)
-            .exclude(result={})
-            .order_by("-created_at")[:limit]
-        )
-        return [_doc_from_analysis(row) for row in qs]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(Analysis)
+                .where(
+                    Analysis.project_id == str(project_id),
+                    Analysis.type.not_in(EXCLUDED_ANALYSIS_HISTORY_TYPES),
+                    Analysis.result != cast({}, JSONB),
+                )
+                .order_by(Analysis.created_at.desc())
+                .limit(limit)
+            ).all()
+            return [_doc_from_analysis(row) for row in rows]
 
     def get_cumulative_data_by_user(self, user_id: str) -> Dict[str, Any]:
         try:
-            analyses = [
-                _doc_from_analysis(row)
-                for row in Analysis.objects.filter(user_id=str(user_id), type=self.entity_type).order_by("created_at")
-            ]
+            with session_scope() as s:
+                analyses = [
+                    _doc_from_analysis(row)
+                    for row in s.scalars(
+                        select(Analysis)
+                        .where(Analysis.user_id == str(user_id), Analysis.type == self.entity_type)
+                        .order_by(Analysis.created_at)
+                    )
+                ]
             if not analyses:
                 return {
                     "total_analyses": 0,
@@ -248,11 +299,12 @@ class AnalysisRepository:
     def get_analysis_by_id(self, analysis_id: str, user_id: str) -> Optional[Dict[str, Any]]:
         try:
             normalized = self._normalize_analysis_id(analysis_id)
-            obj = Analysis.objects.filter(id=normalized, user_id=str(user_id)).first()
-            if not obj and normalized != analysis_id:
-                obj = Analysis.objects.filter(id=str(analysis_id), user_id=str(user_id)).first()
-            if obj:
-                return _doc_from_analysis(obj)
+            with session_scope() as s:
+                obj = _first_analysis(s, Analysis.id == normalized, Analysis.user_id == str(user_id))
+                if not obj and normalized != analysis_id:
+                    obj = _first_analysis(s, Analysis.id == str(analysis_id), Analysis.user_id == str(user_id))
+                if obj:
+                    return _doc_from_analysis(obj)
             logger.warning(f"Analysis {analysis_id} not found for user {user_id}")
             return None
         except Exception as e:
@@ -263,9 +315,14 @@ class AnalysisRepository:
         """Delete an analysis by ID (owner-only)."""
         try:
             normalized = self._normalize_analysis_id(analysis_id)
-            deleted, _ = Analysis.objects.filter(id=normalized, user_id=str(user_id)).delete()
-            if not deleted and normalized != analysis_id:
-                deleted, _ = Analysis.objects.filter(id=str(analysis_id), user_id=str(user_id)).delete()
+            with session_scope() as s:
+                deleted = s.execute(
+                    delete(Analysis).where(Analysis.id == normalized, Analysis.user_id == str(user_id))
+                ).rowcount
+                if not deleted and normalized != analysis_id:
+                    deleted = s.execute(
+                        delete(Analysis).where(Analysis.id == str(analysis_id), Analysis.user_id == str(user_id))
+                    ).rowcount
             return deleted > 0
         except Exception as e:
             logger.error(f"Error deleting analysis {analysis_id}: {e}")
@@ -274,75 +331,108 @@ class AnalysisRepository:
     def get_analysis_by_id_any(self, analysis_id: str) -> Optional[Dict[str, Any]]:
         try:
             normalized = self._normalize_analysis_id(analysis_id)
-            obj = Analysis.objects.filter(id=normalized).first()
-            if not obj and normalized != analysis_id:
-                obj = Analysis.objects.filter(id=str(analysis_id)).first()
-            return _doc_from_analysis(obj) if obj else None
+            with session_scope() as s:
+                obj = s.get(Analysis, normalized)
+                if not obj and normalized != analysis_id:
+                    obj = s.get(Analysis, str(analysis_id))
+                return _doc_from_analysis(obj) if obj else None
         except Exception as e:
             logger.error(f"Error getting analysis by ID (any user): {e}")
             return None
 
     def get_all_insights(self) -> List[Dict[str, Any]]:
-        return [_doc_from_insight(row) for row in Insight.objects.filter(type="insight").order_by("-analysis_date", "-created_at")]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(Insight)
+                .where(Insight.type == "insight")
+                .order_by(Insight.analysis_date.desc().nulls_first(), Insight.created_at.desc())
+            )
+            return [_doc_from_insight(row) for row in rows]
 
     def get_insight_by_id(self, insight_id: str) -> Optional[Dict[str, Any]]:
-        obj = Insight.objects.filter(id=str(insight_id)).first()
-        return _doc_from_insight(obj) if obj else None
+        with session_scope() as s:
+            obj = s.get(Insight, str(insight_id))
+            return _doc_from_insight(obj) if obj else None
 
     def get_insights_by_type(self, analysis_type: str) -> List[Dict[str, Any]]:
-        qs = Insight.objects.filter(type="insight", analysis_type=analysis_type).order_by("-analysis_date", "-created_at")
-        return [_doc_from_insight(row) for row in qs]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(Insight)
+                .where(Insight.type == "insight", Insight.analysis_type == analysis_type)
+                .order_by(Insight.analysis_date.desc().nulls_first(), Insight.created_at.desc())
+            )
+            return [_doc_from_insight(row) for row in rows]
 
     def get_insight_rules_for_project(self, project_id: str) -> Optional[Dict[str, Any]]:
-        obj = InsightRule.objects.filter(project_id=str(project_id)).first()
-        if not obj:
-            return None
-        payload = _merge_payload(obj.payload, {"id": str(obj.id), "projectId": obj.project_id, "type": obj.type})
-        return payload
+        with session_scope() as s:
+            obj = s.scalars(select(InsightRule).where(InsightRule.project_id == str(project_id)).limit(1)).first()
+            if not obj:
+                return None
+            return _merge_payload(obj.payload, {"id": str(obj.id), "projectId": obj.project_id, "type": obj.type})
 
     def upsert_insight_rules_for_project(self, project_id: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         rule_id = str(data.get("id") or f"insight_rule:{project_id}")
-        obj, _ = InsightRule.objects.update_or_create(
-            project_id=str(project_id),
-            defaults={
-                "id": rule_id,
-                "type": data.get("type", "insight_rule"),
-                "payload": data,
-                "updated_at": timezone.now(),
-            },
-        )
-        return _merge_payload(obj.payload, {"id": str(obj.id), "projectId": obj.project_id, "type": obj.type})
+        with session_scope() as s:
+            obj = _update_or_create(
+                s,
+                InsightRule,
+                {"project_id": str(project_id)},
+                {
+                    "id": rule_id,
+                    "type": data.get("type", "insight_rule"),
+                    "payload": data,
+                    "updated_at": utcnow(),
+                },
+            )
+            return _merge_payload(obj.payload, {"id": str(obj.id), "projectId": obj.project_id, "type": obj.type})
 
     def get_insight_reviews_for_project(self, project_id: str) -> List[Dict[str, Any]]:
-        qs = InsightReview.objects.filter(project_id=str(project_id)).order_by("-updated_at")
-        return [_merge_payload(row.payload, {"id": str(row.id), "projectId": row.project_id, "status": row.status, "type": row.type}) for row in qs]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(InsightReview).where(InsightReview.project_id == str(project_id)).order_by(InsightReview.updated_at.desc())
+            )
+            return [
+                _merge_payload(row.payload, {"id": str(row.id), "projectId": row.project_id, "status": row.status, "type": row.type})
+                for row in rows
+            ]
 
     def upsert_insight_review(self, project_id: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         review_id = str(data.get("id") or f"insight_review:{project_id}:{data.get('insightId') or 'default'}")
-        obj, _ = InsightReview.objects.update_or_create(
-            id=review_id,
-            defaults={
-                "project_id": str(project_id),
-                "type": data.get("type", "insight_review"),
-                "status": data.get("status", ""),
-                "payload": data,
-                "updated_at": timezone.now(),
-            },
-        )
-        return _merge_payload(obj.payload, {"id": str(obj.id), "projectId": obj.project_id, "status": obj.status, "type": obj.type})
+        with session_scope() as s:
+            obj = _update_or_create(
+                s,
+                InsightReview,
+                {"id": review_id},
+                {
+                    "project_id": str(project_id),
+                    "type": data.get("type", "insight_review"),
+                    "status": data.get("status", ""),
+                    "payload": data,
+                    "updated_at": utcnow(),
+                },
+            )
+            return _merge_payload(obj.payload, {"id": str(obj.id), "projectId": obj.project_id, "status": obj.status, "type": obj.type})
 
     def get_work_items_by_project(self, project_id: str) -> Optional[List[Dict[str, Any]]]:
-        qs = UserStory.objects.filter(project_id=str(project_id)).order_by("-created_at")
-        return [_doc_from_user_story(row) for row in qs]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(UserStory).where(UserStory.project_id == str(project_id)).order_by(UserStory.created_at.desc())
+            ).all()
+            return [_doc_from_user_story(row, s) for row in rows]
 
     def get_deep_analysis_by_project(self, project_id: str) -> Optional[List[Dict[str, Any]]]:
-        qs = Analysis.objects.filter(project_id=str(project_id), analysis_type="deep_analysis").order_by("-created_at")
-        return [_doc_from_analysis(row) for row in qs]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(Analysis)
+                .where(Analysis.project_id == str(project_id), Analysis.analysis_type == "deep_analysis")
+                .order_by(Analysis.created_at.desc())
+            )
+            return [_doc_from_analysis(row) for row in rows]
 
     def save_analysis_data(self, analysis_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         try:
             item_id = self._normalize_analysis_id(
-                str(analysis_data.get("id") or f"insight_{timezone.now().timestamp()}")
+                str(analysis_data.get("id") or f"insight_{utcnow().timestamp()}")
             )
 
             # Build result dict from top-level keys if not already nested
@@ -356,24 +446,27 @@ class AnalysisRepository:
                     if key in analysis_data:
                         result_dict[key] = analysis_data[key]
 
-            obj, _ = Analysis.objects.update_or_create(
-                id=item_id,
-                defaults={
-                    "project_id": str(analysis_data.get("projectId")) if analysis_data.get("projectId") else None,
-                    "user_id": str(analysis_data.get("userId")) if analysis_data.get("userId") else None,
-                    "type": analysis_data.get("type", "analysis"),
-                    "analysis_type": analysis_data.get("analysis_type") or analysis_data.get("analysisType", ""),
-                    "quarter": analysis_data.get("quarter", ""),
-                    "result": result_dict,
-                    "comments": analysis_data.get("comments") or analysis_data.get("original_comments") or analysis_data.get("feedback") or [],
-                    "dimensions": analysis_data.get("dimensions") or [],
-                    "payload": analysis_data,
-                    "status": Analysis.STATUS_COMPLETED,
-                    "completed_at": timezone.now(),
-                    "updated_at": timezone.now(),
-                },
-            )
-            return _doc_from_analysis(obj)
+            with session_scope() as s:
+                obj = _update_or_create(
+                    s,
+                    Analysis,
+                    {"id": item_id},
+                    {
+                        "project_id": str(analysis_data.get("projectId")) if analysis_data.get("projectId") else None,
+                        "user_id": str(analysis_data.get("userId")) if analysis_data.get("userId") else None,
+                        "type": analysis_data.get("type", "analysis"),
+                        "analysis_type": analysis_data.get("analysis_type") or analysis_data.get("analysisType", ""),
+                        "quarter": analysis_data.get("quarter", ""),
+                        "result": result_dict,
+                        "comments": analysis_data.get("comments") or analysis_data.get("original_comments") or analysis_data.get("feedback") or [],
+                        "dimensions": analysis_data.get("dimensions") or [],
+                        "payload": analysis_data,
+                        "status": Analysis.STATUS_COMPLETED,
+                        "completed_at": utcnow(),
+                        "updated_at": utcnow(),
+                    },
+                )
+                return _doc_from_analysis(obj)
         except Exception as e:
             logger.error(f"Error saving analysis data: {e}")
             return None
@@ -402,7 +495,7 @@ class AnalysisRepository:
         inputs so a fully-failed analysis (which never reached save) can still be
         retriggered from its durable record.
         """
-        defaults: Dict[str, Any] = {"status": status, "updated_at": timezone.now()}
+        defaults: Dict[str, Any] = {"status": status, "updated_at": utcnow()}
         if task_id:
             defaults["task_id"] = str(task_id)
         if error is not None:
@@ -418,32 +511,32 @@ class AnalysisRepository:
         if payload is not None:
             defaults["payload"] = payload
         if status in Analysis.TERMINAL_STATUSES:
-            defaults["completed_at"] = timezone.now()
+            defaults["completed_at"] = utcnow()
         try:
             # Normalize so the status row is the SAME row the result saves under
             # (results are stored under the insight_-prefixed id).
-            Analysis.objects.update_or_create(
-                id=self._normalize_analysis_id(str(analysis_id)), defaults=defaults
-            )
+            with session_scope() as s:
+                _update_or_create(s, Analysis, {"id": self._normalize_analysis_id(str(analysis_id))}, defaults)
         except Exception as e:
             # Status tracking must never mask the real task outcome.
             logger.error(f"Error marking analysis {analysis_id} status={status}: {e}")
 
     def get_status_by_task_id(self, task_id: str) -> Optional[Dict[str, Any]]:
         """Durable lifecycle status for a Celery task id, or None if no row exists."""
-        obj = (
-            Analysis.objects.filter(task_id=str(task_id))
-            .only("id", "status", "error", "completed_at")
-            .order_by("-created_at")
-            .first()
-        )
-        if not obj:
+        with session_scope() as s:
+            row = s.execute(
+                select(Analysis.id, Analysis.status, Analysis.error, Analysis.completed_at)
+                .where(Analysis.task_id == str(task_id))
+                .order_by(Analysis.created_at.desc())
+                .limit(1)
+            ).first()
+        if not row:
             return None
         return {
-            "id": str(obj.id),
-            "status": obj.status,
-            "error": obj.error,
-            "completed_at": obj.completed_at.isoformat() if obj.completed_at else None,
+            "id": str(row.id),
+            "status": row.status,
+            "error": row.error,
+            "completed_at": row.completed_at.isoformat() if row.completed_at else None,
         }
 
     def analysis_has_result(self, analysis_id: str) -> bool:
@@ -454,15 +547,22 @@ class AnalysisRepository:
         lookup; fall back to the raw id for any legacy rows.
         """
         normalized = self._normalize_analysis_id(str(analysis_id))
-        obj = Analysis.objects.filter(id=normalized).only("result").first()
-        if not obj and normalized != str(analysis_id):
-            obj = Analysis.objects.filter(id=str(analysis_id)).only("result").first()
-        if not obj or not isinstance(obj.result, dict):
+        with session_scope() as s:
+            found = s.execute(select(Analysis.result).where(Analysis.id == normalized)).first()
+            if not found and normalized != str(analysis_id):
+                found = s.execute(select(Analysis.result).where(Analysis.id == str(analysis_id))).first()
+        if not found or not isinstance(found[0], dict):
             return False
-        return bool(obj.result.get("features") or obj.result.get("insights"))
+        result = found[0]
+        return bool(result.get("features") or result.get("insights"))
 
     def update_project_last_analysis(self, project_id: str, analysis_id: str) -> bool:
-        updated = Project.objects.filter(id=str(project_id)).update(last_analysis_id=str(analysis_id), updated_at=timezone.now())
+        with session_scope() as s:
+            updated = s.execute(
+                update(Project)
+                .where(Project.id == str(project_id))
+                .values(last_analysis_id=str(analysis_id), updated_at=utcnow())
+            ).rowcount
         return updated > 0
 
     def update_analysis(self, project_id: str, analysis_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -471,22 +571,25 @@ class AnalysisRepository:
                 return None
             payload = dict(analysis_data)
             payload["projectId"] = str(project_id)
-            obj, _ = Analysis.objects.update_or_create(
-                id=str(payload["id"]),
-                defaults={
-                    "project_id": str(project_id),
-                    "user_id": str(payload.get("userId")) if payload.get("userId") else None,
-                    "type": payload.get("type", "analysis"),
-                    "analysis_type": payload.get("analysis_type") or payload.get("analysisType", ""),
-                    "quarter": payload.get("quarter", ""),
-                    "result": payload.get("result") or payload.get("analysisData") or {},
-                    "comments": payload.get("comments") or [],
-                    "dimensions": payload.get("dimensions") or [],
-                    "payload": payload,
-                    "updated_at": timezone.now(),
-                },
-            )
-            return _doc_from_analysis(obj)
+            with session_scope() as s:
+                obj = _update_or_create(
+                    s,
+                    Analysis,
+                    {"id": str(payload["id"])},
+                    {
+                        "project_id": str(project_id),
+                        "user_id": str(payload.get("userId")) if payload.get("userId") else None,
+                        "type": payload.get("type", "analysis"),
+                        "analysis_type": payload.get("analysis_type") or payload.get("analysisType", ""),
+                        "quarter": payload.get("quarter", ""),
+                        "result": payload.get("result") or payload.get("analysisData") or {},
+                        "comments": payload.get("comments") or [],
+                        "dimensions": payload.get("dimensions") or [],
+                        "payload": payload,
+                        "updated_at": utcnow(),
+                    },
+                )
+                return _doc_from_analysis(obj)
         except Exception as e:
             logger.error(f"Error updating analysis {analysis_data.get('id') if analysis_data else None}: {e}")
             return None
@@ -498,12 +601,14 @@ class AnalysisRepository:
             project_id: The project ID to fetch history for
             limit: Maximum number of records to return (default 20, matches frontend MAX_HISTORY_RUNS)
         """
-        qs = (
-            Analysis.objects.filter(project_id=str(project_id))
-            .exclude(type__in=EXCLUDED_ANALYSIS_HISTORY_TYPES)
-            .order_by("-created_at")[:limit]  # CRITICAL: Limit to prevent loading 100+ records
-        )
-        return [_doc_from_analysis(row) for row in qs]
+        with session_scope() as s:
+            rows = s.scalars(
+                select(Analysis)
+                .where(Analysis.project_id == str(project_id), Analysis.type.not_in(EXCLUDED_ANALYSIS_HISTORY_TYPES))
+                .order_by(Analysis.created_at.desc())
+                .limit(limit)  # CRITICAL: Limit to prevent loading 100+ records
+            )
+            return [_doc_from_analysis(row) for row in rows]
 
     def get_analysis_history_list_lightweight(
         self, project_id: str, offset: int = 0, limit: int = 20
@@ -533,30 +638,27 @@ class AnalysisRepository:
         # Pull only the small `result.counts` sub-object server-side instead of
         # transferring the multi-MB `result` blob. Canonical shape (task_service):
         #   result.counts = {total, positive, negative, neutral, failed}
-        # The annotations add only these extracted scalars to the SELECT; `.only()`
-        # keeps result/comments/dimensions/payload deferred, so the 95% payload
-        # reduction holds while real counts are restored.
-        counts = KeyTransform("counts", "result")
-        qs = (
-            Analysis.objects.filter(project_id=str(project_id))
-            .exclude(type__in=EXCLUDED_ANALYSIS_HISTORY_TYPES)
-            .annotate(
-                _c_total=KeyTextTransform("total", counts),
-                _c_positive=KeyTextTransform("positive", counts),
-                _c_negative=KeyTextTransform("negative", counts),
-                _c_neutral=KeyTextTransform("neutral", counts),
-            )
-            .only(
-                "id",
-                "created_at",
-                "updated_at",
-                "status",          # durable lifecycle status (partial/failed/completed)
-                "display_number",  # permanent sequence number for UI
-                "task_id",         # useful for polling/reconciliation
-                "completed_at",
-            )
-            .order_by("-created_at")[offset : offset + limit]
-        )
+        counts = Analysis.result["counts"]
+        with session_scope() as s:
+            rows = s.execute(
+                select(
+                    Analysis.id,
+                    Analysis.created_at,
+                    Analysis.updated_at,
+                    Analysis.status,          # durable lifecycle status (partial/failed/completed)
+                    Analysis.display_number,  # permanent sequence number for UI
+                    Analysis.task_id,         # useful for polling/reconciliation
+                    Analysis.completed_at,
+                    counts["total"].astext.label("_c_total"),
+                    counts["positive"].astext.label("_c_positive"),
+                    counts["negative"].astext.label("_c_negative"),
+                    counts["neutral"].astext.label("_c_neutral"),
+                )
+                .where(Analysis.project_id == str(project_id), Analysis.type.not_in(EXCLUDED_ANALYSIS_HISTORY_TYPES))
+                .order_by(Analysis.created_at.desc())
+                .offset(offset)
+                .limit(limit)
+            ).all()
 
         def _as_int(value: Any) -> int:
             try:
@@ -566,7 +668,7 @@ class AnalysisRepository:
 
         # Build lightweight documents
         docs = []
-        for obj in qs:
+        for obj in rows:
             created_at = obj.created_at.isoformat() if obj.created_at else None
             total = _as_int(obj._c_total)
             positive = _as_int(obj._c_positive)
@@ -593,8 +695,14 @@ class AnalysisRepository:
         return docs
 
     def get_analysis_by_quarter(self, project_id: str, quarter: str) -> Optional[Dict[str, Any]]:
-        obj = Analysis.objects.filter(project_id=str(project_id), quarter=quarter).order_by("-created_at").first()
-        return _doc_from_analysis(obj) if obj else None
+        with session_scope() as s:
+            obj = s.scalars(
+                select(Analysis)
+                .where(Analysis.project_id == str(project_id), Analysis.quarter == quarter)
+                .order_by(Analysis.created_at.desc())
+                .limit(1)
+            ).first()
+            return _doc_from_analysis(obj) if obj else None
 
     def get_cumulative_analysis_for_project(self, project_id: str) -> Optional[Dict[str, Any]]:
         analyses = self.get_analysis_history_for_project(project_id)
@@ -612,10 +720,8 @@ class AnalysisRepository:
             "latest_analysis_id": analyses[0].get("id"),
         }
 
-    def get_latest_personal_user_data(self, user_id: str) -> Optional[Dict[str, Any]]:
-        obj = UserData.objects.filter(user_id=str(user_id)).order_by("-created_at").first()
-        if not obj:
-            return None
+    @staticmethod
+    def _doc_from_user_data(obj: UserData) -> Dict[str, Any]:
         return _merge_payload(
             obj.payload,
             {
@@ -628,32 +734,29 @@ class AnalysisRepository:
             },
         )
 
+    def get_latest_personal_user_data(self, user_id: str) -> Optional[Dict[str, Any]]:
+        with session_scope() as s:
+            obj = s.scalars(
+                select(UserData).where(UserData.user_id == str(user_id)).order_by(UserData.created_at.desc()).limit(1)
+            ).first()
+            return self._doc_from_user_data(obj) if obj else None
+
     def get_user_data_by_project(self, user_id: str, project_id: str) -> Optional[Dict[str, Any]]:
-        obj = UserData.objects.filter(user_id=str(user_id), project_id=str(project_id)).order_by("-created_at").first()
-        if not obj:
-            return None
-        return _merge_payload(
-            obj.payload,
-            {
-                "id": str(obj.id),
-                "userId": obj.user_id,
-                "projectId": obj.project_id,
-                "type": obj.type,
-                "createdAt": obj.created_at.isoformat() if obj.created_at else None,
-                "updatedAt": obj.updated_at.isoformat() if obj.updated_at else None,
-            },
-        )
+        with session_scope() as s:
+            obj = s.scalars(
+                select(UserData)
+                .where(UserData.user_id == str(user_id), UserData.project_id == str(project_id))
+                .order_by(UserData.created_at.desc())
+                .limit(1)
+            ).first()
+            return self._doc_from_user_data(obj) if obj else None
 
     def get_latest_analysis_by_project(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
         try:
             candidates: List[Dict[str, Any]] = []
 
-            analysis_rows = Analysis.objects.filter(project_id=str(project_id), user_id=str(user_id)).order_by("-created_at")[:50]
-            candidates.extend(_doc_from_analysis(row) for row in analysis_rows)
-
-            user_data_rows = UserData.objects.filter(project_id=str(project_id), user_id=str(user_id)).order_by("-created_at")[:50]
-            candidates.extend(
-                _merge_payload(
+            def _light(row) -> Dict[str, Any]:
+                return _merge_payload(
                     row.payload,
                     {
                         "id": str(row.id),
@@ -663,23 +766,31 @@ class AnalysisRepository:
                         "updatedAt": row.updated_at.isoformat() if row.updated_at else None,
                     },
                 )
-                for row in user_data_rows
-            )
 
-            upload_rows = Upload.objects.filter(project_id=str(project_id), user_id=str(user_id)).order_by("-created_at")[:50]
-            candidates.extend(
-                _merge_payload(
-                    row.payload,
-                    {
-                        "id": str(row.id),
-                        "projectId": row.project_id,
-                        "userId": row.user_id,
-                        "createdAt": row.created_at.isoformat() if row.created_at else None,
-                        "updatedAt": row.updated_at.isoformat() if row.updated_at else None,
-                    },
+            with session_scope() as s:
+                analysis_rows = s.scalars(
+                    select(Analysis)
+                    .where(Analysis.project_id == str(project_id), Analysis.user_id == str(user_id))
+                    .order_by(Analysis.created_at.desc())
+                    .limit(50)
                 )
-                for row in upload_rows
-            )
+                candidates.extend(_doc_from_analysis(row) for row in analysis_rows)
+
+                user_data_rows = s.scalars(
+                    select(UserData)
+                    .where(UserData.project_id == str(project_id), UserData.user_id == str(user_id))
+                    .order_by(UserData.created_at.desc())
+                    .limit(50)
+                )
+                candidates.extend(_light(row) for row in user_data_rows)
+
+                upload_rows = s.scalars(
+                    select(Upload)
+                    .where(Upload.project_id == str(project_id), Upload.user_id == str(user_id))
+                    .order_by(Upload.created_at.desc())
+                    .limit(50)
+                )
+                candidates.extend(_light(row) for row in upload_rows)
 
             candidates.sort(key=lambda x: x.get("createdAt") or x.get("analysis_date") or "", reverse=True)
             for doc in candidates:
@@ -692,16 +803,18 @@ class AnalysisRepository:
 
     def query_items(self, container_name: str, query: str, parameters: List[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         logger.warning("query_items called in ORM mode; query string is ignored")
-        if container_name == "analysis":
-            docs = [_doc_from_analysis(row) for row in Analysis.objects.all().order_by("-created_at")]
-        elif container_name == "insights":
-            docs = [_doc_from_insight(row) for row in Insight.objects.all().order_by("-created_at")]
-        elif container_name == "taxonomies":
-            docs = [_doc_from_taxonomy(row) for row in Taxonomy.objects.all().order_by("-created_at")]
-        elif container_name == "user_stories":
-            docs = [_doc_from_user_story(row) for row in UserStory.objects.all().order_by("-created_at")]
-        else:
-            return []
+        with session_scope() as s:
+            if container_name == "analysis":
+                docs = [_doc_from_analysis(row) for row in s.scalars(select(Analysis).order_by(Analysis.created_at.desc()))]
+            elif container_name == "insights":
+                docs = [_doc_from_insight(row) for row in s.scalars(select(Insight).order_by(Insight.created_at.desc()))]
+            elif container_name == "taxonomies":
+                docs = [_doc_from_taxonomy(row) for row in s.scalars(select(Taxonomy).order_by(Taxonomy.created_at.desc()))]
+            elif container_name == "user_stories":
+                rows = s.scalars(select(UserStory).order_by(UserStory.created_at.desc())).all()
+                docs = [_doc_from_user_story(row, s) for row in rows]
+            else:
+                return []
 
         if not parameters:
             return docs
@@ -722,21 +835,22 @@ class AnalysisRepository:
 
     def patch_user_story(self, user_story_id: str, partition_key: str, patch_operations: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         try:
-            obj = UserStory.objects.filter(id=str(user_story_id)).first()
-            if not obj:
-                return None
-            payload = dict(obj.payload or {})
-            for op in patch_operations or []:
-                if str(op.get("op", "")).lower() not in {"add", "replace", "set"}:
-                    continue
-                path = str(op.get("path", "")).strip("/")
-                if not path:
-                    continue
-                payload[path] = op.get("value")
-            obj.payload = payload
-            obj.updated_at = timezone.now()
-            obj.save(update_fields=["payload", "updated_at"])
-            return _doc_from_user_story(obj)
+            with session_scope() as s:
+                obj = s.get(UserStory, str(user_story_id))
+                if not obj:
+                    return None
+                payload = dict(obj.payload or {})
+                for op in patch_operations or []:
+                    if str(op.get("op", "")).lower() not in {"add", "replace", "set"}:
+                        continue
+                    path = str(op.get("path", "")).strip("/")
+                    if not path:
+                        continue
+                    payload[path] = op.get("value")
+                obj.payload = payload
+                obj.updated_at = utcnow()
+                s.flush()
+                return _doc_from_user_story(obj, s)
         except Exception as e:
             logger.error(f"Error patching user story {user_story_id}: {e}")
             return None
@@ -753,21 +867,24 @@ class ProjectTaxonomyRepository:
             payload = dict(data)
             payload["type"] = self.entity_type
             taxonomy_id = str(payload["id"])
-            obj, _ = Taxonomy.objects.update_or_create(
-                id=taxonomy_id,
-                defaults={
-                    "project_id": str(payload.get("projectId") or payload.get("project_id")) if (payload.get("projectId") or payload.get("project_id")) else None,
-                    "type": self.entity_type,
-                    "version": int(payload.get("version") or 1),
-                    "status": payload.get("status", "active"),
-                    "is_pinned": bool(payload.get("is_pinned", False)),
-                    "taxonomy": payload.get("taxonomy") or {"aspects": payload.get("aspects", [])},
-                    "payload": payload,
-                    "created_at": _parse_dt(payload.get("created_at") or payload.get("createdAt")),
-                    "updated_at": _parse_dt(payload.get("updated_at") or payload.get("updatedAt")),
-                },
-            )
-            return _doc_from_taxonomy(obj)
+            with session_scope() as s:
+                obj = _update_or_create(
+                    s,
+                    Taxonomy,
+                    {"id": taxonomy_id},
+                    {
+                        "project_id": str(payload.get("projectId") or payload.get("project_id")) if (payload.get("projectId") or payload.get("project_id")) else None,
+                        "type": self.entity_type,
+                        "version": int(payload.get("version") or 1),
+                        "status": payload.get("status", "active"),
+                        "is_pinned": bool(payload.get("is_pinned", False)),
+                        "taxonomy": payload.get("taxonomy") or {"aspects": payload.get("aspects", [])},
+                        "payload": payload,
+                        "created_at": _parse_dt(payload.get("created_at") or payload.get("createdAt")),
+                        "updated_at": _parse_dt(payload.get("updated_at") or payload.get("updatedAt")),
+                    },
+                )
+                return _doc_from_taxonomy(obj)
         except Exception as e:
             logger.error(f"Error creating taxonomy: {e}")
             raise
@@ -776,43 +893,73 @@ class ProjectTaxonomyRepository:
         try:
             payload = dict(data)
             payload["projectId"] = str(project_id)
-            obj, _ = Taxonomy.objects.update_or_create(
-                id=str(taxonomy_id),
-                defaults={
-                    "project_id": str(project_id),
-                    "type": payload.get("type", self.entity_type),
-                    "version": int(payload.get("version") or 1),
-                    "status": payload.get("status", "active"),
-                    "is_pinned": bool(payload.get("is_pinned", False)),
-                    "taxonomy": payload.get("taxonomy") or {"aspects": payload.get("aspects", [])},
-                    "payload": payload,
-                    "updated_at": timezone.now(),
-                },
-            )
-            return _doc_from_taxonomy(obj)
+            with session_scope() as s:
+                obj = _update_or_create(
+                    s,
+                    Taxonomy,
+                    {"id": str(taxonomy_id)},
+                    {
+                        "project_id": str(project_id),
+                        "type": payload.get("type", self.entity_type),
+                        "version": int(payload.get("version") or 1),
+                        "status": payload.get("status", "active"),
+                        "is_pinned": bool(payload.get("is_pinned", False)),
+                        "taxonomy": payload.get("taxonomy") or {"aspects": payload.get("aspects", [])},
+                        "payload": payload,
+                        "updated_at": utcnow(),
+                    },
+                )
+                return _doc_from_taxonomy(obj)
         except Exception as e:
             logger.error(f"Error updating taxonomy {taxonomy_id}: {e}")
             return None
 
     def get_by_id(self, taxonomy_id: str, project_id: str) -> Optional[Dict[str, Any]]:
-        obj = Taxonomy.objects.filter(id=str(taxonomy_id), project_id=str(project_id)).first()
-        return _doc_from_taxonomy(obj) if obj else None
+        with session_scope() as s:
+            obj = s.scalars(
+                select(Taxonomy).where(Taxonomy.id == str(taxonomy_id), Taxonomy.project_id == str(project_id)).limit(1)
+            ).first()
+            return _doc_from_taxonomy(obj) if obj else None
 
     def get_pinned_by_project(self, project_id: str) -> Optional[Dict[str, Any]]:
-        obj = Taxonomy.objects.filter(project_id=str(project_id), type=self.entity_type, is_pinned=True).order_by("-version", "-created_at").first()
-        return _doc_from_taxonomy(obj) if obj else None
+        with session_scope() as s:
+            obj = s.scalars(
+                select(Taxonomy)
+                .where(Taxonomy.project_id == str(project_id), Taxonomy.type == self.entity_type, Taxonomy.is_pinned.is_(True))
+                .order_by(Taxonomy.version.desc(), Taxonomy.created_at.desc())
+                .limit(1)
+            ).first()
+            return _doc_from_taxonomy(obj) if obj else None
 
     def get_active_by_project(self, project_id: str) -> Optional[Dict[str, Any]]:
-        obj = Taxonomy.objects.filter(project_id=str(project_id), type=self.entity_type, status="active").order_by("-version", "-created_at").first()
-        return _doc_from_taxonomy(obj) if obj else None
+        with session_scope() as s:
+            obj = s.scalars(
+                select(Taxonomy)
+                .where(Taxonomy.project_id == str(project_id), Taxonomy.type == self.entity_type, Taxonomy.status == "active")
+                .order_by(Taxonomy.version.desc(), Taxonomy.created_at.desc())
+                .limit(1)
+            ).first()
+            return _doc_from_taxonomy(obj) if obj else None
 
     def get_latest_version(self, project_id: str) -> int:
-        latest = Taxonomy.objects.filter(project_id=str(project_id), type=self.entity_type).order_by("-version").first()
-        return int(latest.version) if latest else 0
+        with session_scope() as s:
+            latest = s.scalars(
+                select(Taxonomy.version)
+                .where(Taxonomy.project_id == str(project_id), Taxonomy.type == self.entity_type)
+                .order_by(Taxonomy.version.desc())
+                .limit(1)
+            ).first()
+        return int(latest) if latest is not None else 0
 
     def archive_others_for_project(self, project_id: str, keep_taxonomy_id: str) -> None:
-        Taxonomy.objects.filter(project_id=str(project_id), type=self.entity_type, status="active").exclude(id=str(keep_taxonomy_id)).update(
-            status="archived",
-            is_pinned=False,
-            updated_at=timezone.now(),
-        )
+        with session_scope() as s:
+            s.execute(
+                update(Taxonomy)
+                .where(
+                    Taxonomy.project_id == str(project_id),
+                    Taxonomy.type == self.entity_type,
+                    Taxonomy.status == "active",
+                    Taxonomy.id != str(keep_taxonomy_id),
+                )
+                .values(status="archived", is_pinned=False, updated_at=utcnow())
+            )

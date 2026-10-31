@@ -11,36 +11,36 @@ pending, computed per query. These tests pin the three cases that matter and,
 critically, that the queue and the status counts agree.
 """
 
+import uuid
 from datetime import timedelta
 
-from django.test import TestCase
-from django.utils import timezone
+from sqlalchemy import select
 
+from apis.db import session_scope, utcnow
 from authentication.models import UserAccount
 from integrations.models import Organization, Project
+from tests.base import DBTestCase
+from tests.factories import create, get
 from work_items.models import WorkItemCandidate
 from work_items.repositories import WorkItemRepository
 
 
-class SnoozeReadFilterTest(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = UserAccount.objects.create(
-            id="u-snooze-1", email="snooze@example.com", is_active=True,
-        )
-        cls.org = Organization.objects.create(id="org-snooze-1", name="Snooze Co")
-        cls.project = Project.objects.create(
-            id="proj-snooze-1", name="Snooze Project",
-            user=cls.user, organization=cls.org, status="active",
-        )
-
+class SnoozeReadFilterTest(DBTestCase):
     def setUp(self):
+        super().setUp()
+        self.user = create(UserAccount, id="u-snooze-1", email="snooze@example.com", is_active=True)
+        self.org = create(Organization, id="org-snooze-1", name="Snooze Co")
+        self.project = create(
+            Project, id="proj-snooze-1", name="Snooze Project",
+            user_id=self.user.id, organization_id=self.org.id, status="active",
+        )
         self.repo = WorkItemRepository()
-        self.now = timezone.now()
+        self.now = utcnow()
 
     def _candidate(self, cid, status, snooze_until=None):
-        return WorkItemCandidate.objects.create(
-            id=cid, project=self.project, title=f"candidate {cid}",
+        return create(
+            WorkItemCandidate,
+            id=uuid.UUID(cid), project_id=self.project.id, title=f"candidate {cid}",
             status=status, snooze_until=snooze_until,
         )
 
@@ -56,8 +56,7 @@ class SnoozeReadFilterTest(TestCase):
         # No sweep ran. The row is still status='snoozed' in the column —
         # "pending" is a property of the query, not of the stored value.
         self.assertEqual(
-            WorkItemCandidate.objects.get(
-                id="11111111-1111-1111-1111-111111111111").status,
+            get(WorkItemCandidate, id=uuid.UUID("11111111-1111-1111-1111-111111111111")).status,
             "snoozed",
         )
 
@@ -122,9 +121,11 @@ class SnoozeReadFilterTest(TestCase):
     def test_boundary_exactly_now_counts_as_due(self):
         # snooze_until <= now. An item due this instant should surface rather
         # than wait for the next query.
-        moment = timezone.now()
+        moment = utcnow()
         self._candidate("99999999-9999-9999-9999-999999999999", "snoozed", moment)
 
         q = WorkItemRepository.effective_status_q("pending", now=moment)
 
-        self.assertTrue(WorkItemCandidate.objects.filter(q).exists())
+        with session_scope() as s:
+            exists = s.scalar(select(select(WorkItemCandidate.id).where(q).exists()))
+        self.assertTrue(exists)

@@ -104,11 +104,11 @@ def api_exception_response(exc: APIException, instance: Optional[str] = None):
             detail="One or more fields are invalid.", errors=errors or None, instance=instance
         )
     if isinstance(exc, (AuthenticationFailed, NotAuthenticated)):
-        response = StandardResponse.unauthorized(
+        # No WWW-Authenticate header: the old custom DRF handler built a fresh
+        # Response and so never sent one; the frontend doesn't rely on it.
+        return StandardResponse.unauthorized(
             detail="Authentication credentials were not provided or are invalid.", instance=instance
         )
-        response.headers["WWW-Authenticate"] = 'Bearer realm="api"'
-        return response
     if isinstance(exc, PermissionDenied):
         return StandardResponse.forbidden(
             detail="You do not have permission to perform this action.", instance=instance

@@ -340,7 +340,7 @@ def _apply_override(table: Dict[str, ModelPrice], model: str, spec: dict, origin
 
 def _overrides_from_settings() -> dict:
     try:
-        from django.conf import settings
+        from apis.config import settings
 
         return getattr(settings, "LLM_PRICING_OVERRIDES", None) or {}
     except Exception:  # settings not configured (standalone script import)

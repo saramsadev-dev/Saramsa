@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from unittest import TestCase as SimpleTestCase
 
 from feedback_analysis.services.taxonomy_service import TaxonomyService
 

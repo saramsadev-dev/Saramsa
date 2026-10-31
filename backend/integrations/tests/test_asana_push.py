@@ -6,8 +6,9 @@ Covers configure-target (custom-field bootstrapping) and push_insight
 
 from unittest.mock import MagicMock, patch
 
-from django.test import TestCase
-from rest_framework.test import APIRequestFactory, force_authenticate
+from sqlalchemy import delete
+
+from apis.db import session_scope
 
 from authentication.models import UserAccount
 from feedback_analysis.models import Insight
@@ -20,7 +21,8 @@ from integrations.models import (
 )
 from integrations.services.asana_service import AsanaService
 from integrations.services.encryption_service import get_encryption_service
-from integrations.views.asana_views import configure_asana_target, push_insight_to_asana
+from tests.base import DBTestCase
+from tests.factories import create, get, update
 
 
 def _resp(status: int, body: dict | None = None) -> MagicMock:
@@ -31,27 +33,28 @@ def _resp(status: int, body: dict | None = None) -> MagicMock:
     return r
 
 
-class AsanaPushTestBase(TestCase):
+class AsanaPushTestBase(DBTestCase):
     def setUp(self) -> None:
-        self.user = UserAccount.objects.create(
+        super().setUp()
+        self.user = create(UserAccount,
             id="u1",
             email="u@x.com",
             password="x",
             profile={"active_organization_id": "org1"},
         )
-        self.org = Organization.objects.create(id="org1", name="Acme", slug="acme")
-        OrganizationMembership.objects.create(
+        self.org = create(Organization,id="org1", name="Acme", slug="acme")
+        create(OrganizationMembership,
             id="m1",
-            organization=self.org,
-            user=self.user,
+            organization_id=self.org.id,
+            user_id=self.user.id,
             role="admin",
             status="active",
         )
         encrypted_pat = get_encryption_service().encrypt_token("pat-123")
-        self.integration = IntegrationAccount.objects.create(
+        self.integration = create(IntegrationAccount,
             id="ia-1",
-            organization=self.org,
-            user=self.user,
+            organization_id=self.org.id,
+            user_id=self.user.id,
             provider="asana",
             type="integration_account",
             credentials={"tokenEncrypted": encrypted_pat, "tokenType": "pat"},
@@ -61,16 +64,16 @@ class AsanaPushTestBase(TestCase):
             },
             is_active=True,
         )
-        self.project = Project.objects.create(
+        self.project = create(Project,
             id="proj1",
-            organization=self.org,
-            user=self.user,
+            organization_id=self.org.id,
+            user_id=self.user.id,
             name="My Project",
         )
-        self.insight = Insight.objects.create(
+        self.insight = create(Insight,
             id="ins-1",
-            project=self.project,
-            user=self.user,
+            project_id=self.project.id,
+            user_id=self.user.id,
             payload={"title": "High churn risk", "summary": "Users complain about pricing"},
         )
         self.svc = AsanaService()
@@ -78,28 +81,25 @@ class AsanaPushTestBase(TestCase):
 
 class AsanaConfigureTargetTest(AsanaPushTestBase):
     def test_configure_target_view_uses_project_organization_not_active_workspace(self):
-        other_org = Organization.objects.create(id="org2", name="Other", slug="other")
-        self.user.profile = {"active_organization_id": "org2"}
-        self.user.save(update_fields=["profile"])
-        OrganizationMembership.objects.create(
+        other_org = create(Organization,id="org2", name="Other", slug="other")
+        self.user = update(self.user, profile={"active_organization_id": "org2"})
+        create(OrganizationMembership,
             id="m2",
-            organization=other_org,
-            user=self.user,
+            organization_id=other_org.id,
+            user_id=self.user.id,
             role="admin",
             status="active",
         )
 
-        factory = APIRequestFactory()
-        request = factory.post(
-            "/api/integrations/asana/projects/proj1/target/",
-            {"asana_project_gid": "ap-1"},
-            format="json",
-        )
-        force_authenticate(request, user=self.user)
+        self.client.force_authenticate(self.user)
 
-        with patch("integrations.views.asana_views.get_asana_service") as svc_mock:
+        with patch("integrations.routers.get_asana_service") as svc_mock:
             svc_mock.return_value.configure_target.return_value = {"asana_project_gid": "ap-1"}
-            response = configure_asana_target(request, project_id="proj1")
+            response = self.client.post(
+                "/api/integrations/asana/projects/proj1/target/",
+                {"asana_project_gid": "ap-1"},
+                format="json",
+            )
 
         self.assertEqual(response.status_code, 200)
         svc_mock.return_value.configure_target.assert_called_once_with(
@@ -114,16 +114,14 @@ class AsanaConfigureTargetTest(AsanaPushTestBase):
         though the URL only carries `insight_id` (not `project_id`).
         Regression test for B-1: IsProjectEditor's
         _get_project_id_from_request must follow `insight_id`."""
-        factory = APIRequestFactory()
-        request = factory.post("/api/integrations/asana/insights/ins-1/push/")
-        force_authenticate(request, user=self.user)
+        self.client.force_authenticate(self.user)
 
-        with patch("integrations.views.asana_views.get_asana_service") as svc_mock:
+        with patch("integrations.routers.get_asana_service") as svc_mock:
             svc_mock.return_value.push_insight.return_value = {
                 "asana_task_gid": "task-1",
                 "action": "created",
             }
-            response = push_insight_to_asana(request, insight_id="ins-1")
+            response = self.client.post("/api/integrations/asana/insights/ins-1/push/")
 
         self.assertEqual(response.status_code, 200)
         svc_mock.return_value.push_insight.assert_called_once_with(insight_id="ins-1")
@@ -144,7 +142,7 @@ class AsanaConfigureTargetTest(AsanaPushTestBase):
         )
 
         self.assertEqual(result["custom_field_gids"]["saramsa_insight_id"], "cf-1")
-        self.integration.refresh_from_db()
+        self.integration = get(IntegrationAccount, id=self.integration.id)
         target = self.integration.config["asanaProjectTargets"]["proj1"]
         self.assertEqual(target["asana_project_gid"], "ap-1")
         self.assertEqual(target["custom_field_gids"]["saramsa_insight_id"], "cf-1")
@@ -171,14 +169,14 @@ class AsanaConfigureTargetTest(AsanaPushTestBase):
         )
 
         self.assertEqual(mock_request.call_count, 1)
-        self.integration.refresh_from_db()
+        self.integration = get(IntegrationAccount, id=self.integration.id)
         target = self.integration.config["asanaProjectTargets"]["proj1"]
         self.assertEqual(target["custom_field_gids"]["saramsa_insight_id"], "cf-existing")
 
 
 class AsanaPushInsightTest(AsanaPushTestBase):
     def _seed_target(self) -> None:
-        self.integration.config = {
+        self.integration = update(self.integration, config={
             **self.integration.config,
             "asanaProjectTargets": {
                 "proj1": {
@@ -186,8 +184,7 @@ class AsanaPushInsightTest(AsanaPushTestBase):
                     "custom_field_gids": {"saramsa_insight_id": "cf-1"},
                 }
             },
-        }
-        self.integration.save()
+        })
 
     @patch("integrations.services.asana_service.httpx.request")
     def test_push_insight_creates_new_task(self, mock_request):
@@ -203,7 +200,7 @@ class AsanaPushInsightTest(AsanaPushTestBase):
         result = self.svc.push_insight(insight_id="ins-1")
 
         self.assertEqual(result["asana_task_gid"], "task-1")
-        mapping = AsanaTaskMapping.objects.get(insight_id="ins-1")
+        mapping = get(AsanaTaskMapping, insight_id="ins-1")
         self.assertEqual(mapping.asana_task_gid, "task-1")
         self.assertEqual(mapping.asana_project_gid, "ap-1")
 
@@ -221,11 +218,11 @@ class AsanaPushInsightTest(AsanaPushTestBase):
     @patch("integrations.services.asana_service.httpx.request")
     def test_push_insight_is_idempotent_when_mapping_exists(self, mock_request):
         self._seed_target()
-        AsanaTaskMapping.objects.create(
+        create(AsanaTaskMapping,
             id="atm-1",
-            organization=self.org,
-            insight=self.insight,
-            integration=self.integration,
+            organization_id=self.org.id,
+            insight_id=self.insight.id,
+            integration_id=self.integration.id,
             asana_task_gid="task-1",
             asana_project_gid="ap-1",
         )
@@ -259,11 +256,11 @@ class AsanaPushInsightTest(AsanaPushTestBase):
     @patch("integrations.services.asana_service.httpx.request")
     def test_push_insight_recovers_from_deleted_asana_task(self, mock_request):
         self._seed_target()
-        AsanaTaskMapping.objects.create(
+        create(AsanaTaskMapping,
             id="atm-1",
-            organization=self.org,
-            insight=self.insight,
-            integration=self.integration,
+            organization_id=self.org.id,
+            insight_id=self.insight.id,
+            integration_id=self.integration.id,
             asana_task_gid="task-old",
             asana_project_gid="ap-1",
         )
@@ -276,7 +273,7 @@ class AsanaPushInsightTest(AsanaPushTestBase):
         result = self.svc.push_insight(insight_id="ins-1")
 
         self.assertEqual(result["asana_task_gid"], "task-new")
-        mapping = AsanaTaskMapping.objects.get(insight_id="ins-1")
+        mapping = get(AsanaTaskMapping, insight_id="ins-1")
         self.assertEqual(mapping.asana_task_gid, "task-new")
 
     @patch("integrations.services.asana_service.httpx.request")
@@ -305,7 +302,7 @@ class AsanaPushInsightTest(AsanaPushTestBase):
 
         self.assertEqual(result["asana_task_gid"], "task-existing")
         self.assertEqual(result["action"], "updated")
-        mapping = AsanaTaskMapping.objects.get(insight_id="ins-1")
+        mapping = get(AsanaTaskMapping, insight_id="ins-1")
         self.assertEqual(mapping.asana_task_gid, "task-existing")
 
         methods_and_urls = [
@@ -325,12 +322,13 @@ class AsanaPushInsightTest(AsanaPushTestBase):
         )
 
     def test_push_insight_raises_when_target_not_configured(self):
-        with self.assertRaisesMessage(ValueError, "No Asana target configured"):
+        with self.assertRaisesRegex(ValueError, "No Asana target configured"):
             self.svc.push_insight(insight_id="ins-1")
 
     def test_push_insight_raises_when_no_asana_integration(self):
         self._seed_target()
-        self.integration.delete()
+        with session_scope() as s:
+            s.execute(delete(IntegrationAccount).where(IntegrationAccount.id == self.integration.id))
 
-        with self.assertRaisesMessage(ValueError, "Asana integration"):
+        with self.assertRaisesRegex(ValueError, "Asana integration"):
             self.svc.push_insight(insight_id="ins-1")

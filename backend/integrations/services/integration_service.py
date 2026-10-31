@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 import uuid
 import logging
 
-from django.db import transaction
+from apis.db import atomic
 
 from ..repositories import IntegrationsRepository
 from .external_api_service import get_external_api_service
@@ -563,7 +563,7 @@ class IntegrationService:
             True if deleted successfully, False if not found
         """
         try:
-            with transaction.atomic():
+            with atomic():
                 account_org_id = self._require_account_admin(user_id, account_id)
                 if not account_org_id:
                     return False

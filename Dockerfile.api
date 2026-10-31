@@ -1,4 +1,4 @@
-# Saramsa Django API image.
+# Saramsa API image (FastAPI + SQLAlchemy, served by gunicorn + uvicorn workers).
 # Uses the pre-built base image (Dockerfile.api-base) for fast builds.
 # Rebuilt when application code changes (~2-3 min).
 
@@ -10,32 +10,30 @@ WORKDIR /app
 
 COPY backend/ ./
 
-# Collect static files at image build time so the runtime container is read-only.
-RUN python manage.py collectstatic --noinput || \
-    echo "collectstatic skipped (likely missing env at build time — Azure will retry on boot)"
-
 EXPOSE 8000
 
-# Run Django migrations on container startup, then exec gunicorn.
+# Apply database migrations on container startup, then exec gunicorn.
 #
 # Why this is here:
-#   Before this change, the deploy workflow built + pushed a Docker image
-#   and Azure App Service restarted the container. Django migrations were
-#   NEVER part of the deploy — they had to be applied manually, which was
-#   easy to forget. The auth-flow audit's 0006_hash_invite_tokens migration
-#   shipped with PR #44 but didn't apply for that reason, breaking invite
-#   acceptance in prod until someone manually ran `manage.py migrate`.
+#   Schema changes used to be applied manually and were easy to forget (the
+#   auth-flow audit's invite-token migration shipped with PR #44 but didn't
+#   apply, breaking invite acceptance in prod until someone ran it by hand).
 #
 #   Running migrations at container start makes the deploy self-contained:
 #   the image that ships the new code also applies the schema changes it
-#   needs. The container can't accept traffic until migrate finishes
+#   needs. The container can't accept traffic until the migration finishes
 #   (gunicorn doesn't bind to :8000 until then).
 #
 # Important properties:
-#   - `--noinput` skips the "are you sure?" prompt (no TTY in containers)
-#   - migrate is idempotent — re-running on a healthy DB is a fast no-op
-#   - if migrate fails, gunicorn never starts → Azure healthcheck fails →
-#     deploy is marked failed and the OLD container keeps serving. Safer
-#     than the old behavior where a broken migration silently shipped.
+#   - `migrate-safe` runs `alembic upgrade head` under a PostgreSQL advisory
+#     lock, so instances starting together serialise; it is idempotent - on an
+#     up-to-date DB it is a fast no-op
+#   - if it fails, gunicorn never starts -> Azure healthcheck fails -> deploy
+#     is marked failed and the OLD container keeps serving
 #   - we use `exec` so gunicorn becomes PID 1, receiving signals properly
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn --bind=0.0.0.0:8000 --timeout 600 --workers 2 --worker-class gthread --threads 8 --access-logfile - --error-logfile - --log-level info apis.wsgi:application"]
+#   - App Service runs `bash startup.sh` (appCommandLine), which does the same
+#     two steps; this CMD covers plain `docker run`
+#   - no collectstatic step: the API serves no static files any more
+#   - workers: see the comment in backend/startup.sh (threads don't apply to
+#     uvicorn workers; sync handlers use each worker's thread pool)
+CMD ["sh", "-c", "python -m apis.cli feedback-analysis migrate-safe && exec gunicorn apis.main:app -k uvicorn.workers.UvicornWorker --bind=0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-2} --timeout 600 --forwarded-allow-ips=* --access-logfile - --error-logfile - --log-level info"]

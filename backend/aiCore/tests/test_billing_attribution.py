@@ -9,7 +9,7 @@ behaves correctly across the legacy-records-assignment race window.
 
 from unittest.mock import patch
 
-from django.test import TestCase
+from unittest import TestCase
 
 from aiCore.services import completion_service
 

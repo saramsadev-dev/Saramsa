@@ -4,7 +4,7 @@ Verifies per-comment evidence flows into the per-feature buckets as {text}
 objects (no rationale), and the narration prompt receives plain comment
 strings. No DB/Azure — pure data-shape logic.
 """
-from django.test import SimpleTestCase
+from unittest import TestCase as SimpleTestCase
 
 from feedback_analysis.services.local_processing_service import (
     LocalProcessingService, AspectMatch, AspectSentiment,

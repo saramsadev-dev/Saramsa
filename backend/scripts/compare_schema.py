@@ -16,7 +16,8 @@ from sqlalchemy import create_engine, text
 
 COLUMNS = """
 select table_name, column_name, data_type, coalesce(character_maximum_length, 0), is_nullable,
-       coalesce(numeric_precision, 0), coalesce(numeric_scale, 0)
+       coalesce(numeric_precision, 0), coalesce(numeric_scale, 0),
+       coalesce(column_default, ''), is_identity, coalesce(identity_generation, '')
 from information_schema.columns where table_schema = 'public' and table_name <> 'alembic_version'
 """
 INDEXES = """

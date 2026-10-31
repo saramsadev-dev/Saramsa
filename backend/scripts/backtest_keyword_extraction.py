@@ -15,21 +15,17 @@ if sys.platform == 'win32':
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
 
-# Setup Django. This script lives in backend/scripts/, so backend/ has to go on
-# sys.path explicitly — importing `apis.settings` relies on it and cwd alone
-# no longer covers it.
+# This script lives in backend/scripts/, so backend/ has to go on sys.path
+# explicitly (settings load from backend/.env via apis.config on import).
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'apis.settings')
-import django
-django.setup()
+from sqlalchemy import select
 
-from feedback_analysis.services.task_service import process_feedback_task
-from django.contrib.auth import get_user_model
+from apis.db import session_scope
+from authentication.models import UserAccount as User
 from feedback_analysis.models import Analysis
-
-User = get_user_model()
+from feedback_analysis.services.task_service import process_feedback_task
 
 def trigger_and_wait(file_path, user, project_id, max_wait=600):
     """Trigger task and wait for completion"""
@@ -78,10 +74,12 @@ def trigger_and_wait(file_path, user, project_id, max_wait=600):
 
             # Get analysis result - find most recent analysis for this project/user
             # (Analysis model doesn't have celery_task_id field)
-            analysis = Analysis.objects.filter(
-                project_id=project_id,
-                user=user
-            ).order_by('-created_at').first()
+            with session_scope() as s:
+                analysis = s.scalars(
+                    select(Analysis)
+                    .where(Analysis.project_id == project_id, Analysis.user_id == user.id)
+                    .order_by(Analysis.created_at.desc())
+                ).first()
 
             if analysis:
                 data = analysis.result
@@ -132,9 +130,10 @@ def main():
     print("="*80)
 
     # Get user
-    user = User.objects.filter(email='lathiesh.mahendran@corvusapp.com').first()
-    if not user:
-        user = User.objects.first()
+    with session_scope() as s:
+        user = s.scalars(select(User).where(User.email == 'lathiesh.mahendran@corvusapp.com')).first()
+        if not user:
+            user = s.scalars(select(User)).first()
 
     print(f"User: {user.email}")
 

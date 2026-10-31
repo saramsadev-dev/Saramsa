@@ -6,8 +6,12 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
-from django.utils import timezone
+from unittest import TestCase
+
+from sqlalchemy import update
+
+from apis.config import settings
+from apis.db import session_scope, utcnow
 
 from billing.llm_usage import (
     UsageAccumulator,
@@ -17,6 +21,7 @@ from billing.llm_usage import (
 )
 from billing.models import LLMUsageRecord
 from billing.pricing import reset_pricing_cache
+from tests.factories import count, get
 
 
 def _completion(prompt=0, completion=0, total=None, reasoning=None, cached=None):
@@ -78,7 +83,7 @@ class RecordLLMUsageTests(PricingCacheMixin, TestCase):
             latency_ms=1234.6,
         )
         self.assertIsNotNone(record)
-        record.refresh_from_db()
+        record = get(LLMUsageRecord, id=record.id)
         self.assertEqual(record.input_tokens, 10_000)
         self.assertEqual(record.output_tokens, 5_000)
         self.assertEqual(record.total_tokens, 15_000)
@@ -139,7 +144,7 @@ class RecordLLMUsageTests(PricingCacheMixin, TestCase):
         with patch.dict("os.environ", {"LLM_USAGE_TRACKING_ENABLED": "false"}):
             self.assertFalse(tracking_enabled())
             self.assertIsNone(record_llm_usage(model="gpt-5-mini", input_tokens=1, output_tokens=1))
-        self.assertEqual(LLMUsageRecord.objects.count(), 0)
+        self.assertEqual(count(LLMUsageRecord), 0)
 
     def test_missing_attribution_is_stored_as_empty_string_not_null(self):
         record = record_llm_usage(model="gpt-5-mini", input_tokens=1, output_tokens=1)
@@ -153,7 +158,7 @@ class TrackingNeverBreaksTheCallerTests(PricingCacheMixin, TestCase):
 
     def test_db_failure_does_not_propagate(self):
         with patch(
-            "billing.models.LLMUsageRecord.objects.create",
+            "billing.llm_usage._insert_record",
             side_effect=RuntimeError("database on fire"),
         ):
             with self.assertLogs("billing.llm_usage", level="ERROR") as logs:
@@ -173,7 +178,7 @@ class TrackingNeverBreaksTheCallerTests(PricingCacheMixin, TestCase):
         acc.add(None)
         acc.add_completion(_completion(prompt=10, completion=10))
         with patch(
-            "billing.models.LLMUsageRecord.objects.create",
+            "billing.llm_usage._insert_record",
             side_effect=RuntimeError("boom"),
         ):
             with self.assertLogs("billing.llm_usage", level="ERROR"):
@@ -194,12 +199,12 @@ class TrackingNeverBreaksTheCallerTests(PricingCacheMixin, TestCase):
         """Mocked/short-circuited calls report no tokens; a row of zeros would
         be pure noise in the ledger. Failures are still recorded."""
         self.assertIsNone(record_llm_usage(model="gpt-5-mini", input_tokens=0, output_tokens=0))
-        self.assertEqual(LLMUsageRecord.objects.count(), 0)
+        self.assertEqual(count(LLMUsageRecord), 0)
         self.assertIsNotNone(
             record_llm_usage(model="gpt-5-mini", input_tokens=0, output_tokens=0,
                              success=False, error="timeout")
         )
-        self.assertEqual(LLMUsageRecord.objects.count(), 1)
+        self.assertEqual(count(LLMUsageRecord), 1)
 
 
 class UsageAccumulatorTests(PricingCacheMixin, TestCase):
@@ -214,7 +219,7 @@ class UsageAccumulatorTests(PricingCacheMixin, TestCase):
             acc.add_completion(_completion(prompt=1_000, completion=500, reasoning=200))
         record = acc.flush(latency_ms=8_000)
 
-        self.assertEqual(LLMUsageRecord.objects.count(), 1)
+        self.assertEqual(count(LLMUsageRecord), 1)
         self.assertEqual(record.call_count, 4)
         self.assertEqual(record.input_tokens, 4_000)
         self.assertEqual(record.output_tokens, 2_000)
@@ -223,19 +228,19 @@ class UsageAccumulatorTests(PricingCacheMixin, TestCase):
         # 4 * 0.00025 in + 2 * 0.002 out
         self.assertEqual(record.input_cost, Decimal("0.0010000000"))
         self.assertEqual(record.output_cost, Decimal("0.0040000000"))
-        self.assertTrue(record.metadata.get("aggregated"))
+        self.assertTrue(record.metadata_.get("aggregated"))
 
     def test_flush_with_nothing_recorded_writes_nothing(self):
         acc = UsageAccumulator(model="gpt-5-mini")
         self.assertIsNone(acc.flush())
-        self.assertEqual(LLMUsageRecord.objects.count(), 0)
+        self.assertEqual(count(LLMUsageRecord), 0)
 
     def test_flush_resets_so_a_second_flush_is_a_noop(self):
         acc = UsageAccumulator(model="gpt-5-mini")
         acc.add_completion(_completion(prompt=100, completion=100))
         acc.flush()
         self.assertIsNone(acc.flush())
-        self.assertEqual(LLMUsageRecord.objects.count(), 1)
+        self.assertEqual(count(LLMUsageRecord), 1)
 
     def test_concurrent_adds_are_counted_exactly(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -256,7 +261,7 @@ class UsageAccumulatorTests(PricingCacheMixin, TestCase):
         acc.add_completion(_completion(prompt=10, completion=10))
         acc.add_failure()
         record = acc.flush()
-        self.assertEqual(record.metadata.get("failed_calls"), 1)
+        self.assertEqual(record.metadata_.get("failed_calls"), 1)
 
 
 class AggregationHelperTests(PricingCacheMixin, TestCase):
@@ -265,7 +270,7 @@ class AggregationHelperTests(PricingCacheMixin, TestCase):
     @classmethod
     def _seed(cls):
         reset_pricing_cache()
-        now = timezone.now()
+        now = utcnow()
         rows = [
             # org-a / proj-1 / narration          10k in, 5k out  -> 0.0125
             dict(organization_id="org-a", project_id="proj-1", user_id="u1",
@@ -292,7 +297,9 @@ class AggregationHelperTests(PricingCacheMixin, TestCase):
             task_type="narration", model="gpt-5-mini",
             input_tokens=1_000_000, output_tokens=1_000_000,
         )
-        LLMUsageRecord.objects.filter(pk=stale.pk).update(created_at=now - timedelta(days=90))
+        with session_scope() as s:
+            s.execute(update(LLMUsageRecord).where(LLMUsageRecord.id == stale.id)
+                      .values(created_at=now - timedelta(days=90)))
         return now
 
     def setUp(self):
@@ -302,7 +309,7 @@ class AggregationHelperTests(PricingCacheMixin, TestCase):
         self.end = self.now + timedelta(days=1)
 
     def test_summary_totals_for_a_date_range(self):
-        totals = LLMUsageRecord.objects.summary(start=self.start, end=self.end)
+        totals = LLMUsageRecord.summary(start=self.start, end=self.end)
         self.assertEqual(totals["rows"], 4)
         self.assertEqual(totals["input_tokens"], 35_000)
         self.assertEqual(totals["output_tokens"], 17_000)
@@ -310,15 +317,15 @@ class AggregationHelperTests(PricingCacheMixin, TestCase):
         self.assertEqual(totals["calls"], 53)
 
     def test_date_range_excludes_older_rows(self):
-        windowed = LLMUsageRecord.objects.summary(start=self.start, end=self.end)
-        everything = LLMUsageRecord.objects.summary()
+        windowed = LLMUsageRecord.summary(start=self.start, end=self.end)
+        everything = LLMUsageRecord.summary()
         self.assertEqual(windowed["rows"], 4)
         self.assertEqual(everything["rows"], 5)
         self.assertLess(windowed["total_cost"], everything["total_cost"])
 
     def test_cost_by_org(self):
         rows = {r["organization_id"]: r
-                for r in LLMUsageRecord.objects.cost_by_org(start=self.start, end=self.end)}
+                for r in LLMUsageRecord.cost_by_org(start=self.start, end=self.end)}
         # org-a: 0.0125 (narration gpt-5-mini) + 0.025 (aspects) + 0.0125 (gpt-4o)
         self.assertEqual(rows["org-a"]["total_cost"], Decimal("0.0500000000"))
         # org-b: 4k in * 0.00025 + 1k out * 0.002 = 0.001 + 0.002
@@ -326,26 +333,26 @@ class AggregationHelperTests(PricingCacheMixin, TestCase):
 
     def test_cost_by_project(self):
         rows = {r["project_id"]: r
-                for r in LLMUsageRecord.objects.cost_by_project(start=self.start, end=self.end)}
+                for r in LLMUsageRecord.cost_by_project(start=self.start, end=self.end)}
         self.assertEqual(rows["proj-1"]["total_cost"], Decimal("0.0375000000"))
         self.assertEqual(rows["proj-2"]["total_cost"], Decimal("0.0125000000"))
         self.assertEqual(rows["proj-1"]["input_tokens"], 30_000)
 
     def test_cost_by_model(self):
         rows = {r["model"]: r
-                for r in LLMUsageRecord.objects.cost_by_model(start=self.start, end=self.end)}
+                for r in LLMUsageRecord.cost_by_model(start=self.start, end=self.end)}
         # gpt-4o at $0.0025/1k in and $0.01/1k out for 1k+1k
         self.assertEqual(rows["gpt-4o"]["total_cost"], Decimal("0.0125000000"))
         self.assertEqual(rows["gpt-5-mini"]["total_cost"], Decimal("0.0405000000"))
 
     def test_cost_by_task_type(self):
         rows = {r["task_type"]: r
-                for r in LLMUsageRecord.objects.cost_by_task_type(start=self.start, end=self.end)}
+                for r in LLMUsageRecord.cost_by_task_type(start=self.start, end=self.end)}
         self.assertEqual(rows["aspect_classification"]["total_cost"], Decimal("0.0250000000"))
         self.assertEqual(rows["narration"]["total_cost"], Decimal("0.0280000000"))
 
     def test_scoping_a_rollup_to_one_org(self):
-        rows = LLMUsageRecord.objects.cost_by_task_type(
+        rows = LLMUsageRecord.cost_by_task_type(
             start=self.start, end=self.end, organization_id="org-b"
         )
         self.assertEqual(len(rows), 1)
@@ -353,20 +360,20 @@ class AggregationHelperTests(PricingCacheMixin, TestCase):
         self.assertEqual(rows[0]["total_cost"], Decimal("0.0030000000"))
 
     def test_input_and_output_costs_stay_separable_in_rollups(self):
-        totals = LLMUsageRecord.objects.summary(start=self.start, end=self.end)
+        totals = LLMUsageRecord.summary(start=self.start, end=self.end)
         self.assertEqual(
             totals["input_cost"] + totals["output_cost"], totals["total_cost"]
         )
         self.assertNotEqual(totals["input_cost"], totals["output_cost"])
 
     def test_empty_result_returns_zeros_not_none(self):
-        totals = LLMUsageRecord.objects.summary(organization_id="org-does-not-exist")
+        totals = LLMUsageRecord.summary(organization_id="org-does-not-exist")
         self.assertEqual(totals["rows"], 0)
         self.assertEqual(totals["input_tokens"], 0)
         self.assertEqual(totals["total_cost"], Decimal("0"))
 
 
-@override_settings(LLM_PRICING_OVERRIDES={"gpt-5-mini": {"input_per_1k": "9.99"}})
+@patch.object(settings, "LLM_PRICING_OVERRIDES", {"gpt-5-mini": {"input_per_1k": "9.99"}})
 class QuotaSystemUntouchedTests(TestCase):
     """The new ledger must sit ALONGSIDE the quota counters, not replace them."""
 
@@ -376,6 +383,6 @@ class QuotaSystemUntouchedTests(TestCase):
 
         record_usage("quota-user", "llm_tokens", 1_000)
         self.assertEqual(
-            UsageRecord.objects.get(user_id="quota-user").llm_tokens_used, 1_000
+            get(UsageRecord, user_id="quota-user").llm_tokens_used, 1_000
         )
-        self.assertEqual(LLMUsageRecord.objects.count(), 0)
+        self.assertEqual(count(LLMUsageRecord), 0)

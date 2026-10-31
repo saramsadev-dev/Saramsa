@@ -2,13 +2,13 @@
 Encryption service for secure storage of integration credentials.
 
 This service handles encryption/decryption of sensitive tokens and credentials
-using AES-256-GCM encryption with a key derived from Django SECRET_KEY.
+using AES-256-GCM encryption with a key derived from settings.SECRET_KEY (unchanged from the old backend).
 """
 
 import base64
 import hashlib
 from cryptography.fernet import Fernet
-from django.conf import settings
+from apis.config import settings
 import logging
 
 logger = logging.getLogger(__name__)
@@ -18,7 +18,7 @@ class EncryptionService:
     """Service for encrypting and decrypting sensitive data."""
     
     def _get_encryption_key(self) -> bytes:
-        """Generate a consistent encryption key from Django SECRET_KEY."""
+        """Generate a consistent encryption key from settings.SECRET_KEY."""
         # Use PBKDF2 to derive a 32-byte key from SECRET_KEY
         key_material = settings.SECRET_KEY.encode('utf-8')
         salt = b'saramsa_integrations_salt'  # Fixed salt for consistency

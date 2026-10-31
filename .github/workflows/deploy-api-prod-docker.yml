@@ -17,6 +17,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Tests run against a real PostgreSQL (JSONB, partial unique indexes);
+    # conftest.py creates the test database and the schema from the models.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: saramsa
+          POSTGRES_PASSWORD: saramsa
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U saramsa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -60,23 +76,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.ci.txt
 
-      - name: Run Django tests
+      - name: Run backend tests (pytest)
         env:
-          DJANGO_SETTINGS_MODULE: apis.settings_test
-          SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          ALLOWED_HOSTS: ${{ vars.ALLOWED_HOSTS }}
-          AZURE_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
-          AZURE_ENDPOINT_URL: ${{ secrets.AZURE_OPENAI_ENDPOINT_URL }}
-          AZURE_DEPLOYMENT_NAME: ${{ secrets.AZURE_OPENAI_DEPLOYMENT_NAME }}
-          AZURE_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
-          AZURE_DEVOPS_ORGANIZATION: ${{ secrets.AZURE_DEVOPS_ORGANIZATION }}
-          AZURE_DEVOPS_PROJECT: ${{ secrets.AZURE_DEVOPS_PROJECT }}
-          AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+          TEST_DATABASE_URL: postgresql://saramsa:saramsa@localhost:5432/saramsa_test
         run: |
           source .venv/bin/activate
-          export SECRET_KEY="${SECRET_KEY:-ci-build-secret-key-not-for-prod}"
-          export ALLOWED_HOSTS="${ALLOWED_HOSTS:-localhost,127.0.0.1,testserver}"
-          python manage.py test
+          pip install pytest-asyncio==0.24.0
+          python -m pytest -q -p no:cacheprovider
 
   build-and-deploy:
     needs: test

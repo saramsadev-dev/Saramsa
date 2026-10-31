@@ -21,6 +21,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from sqlalchemy import select
+
+from apis.db import atomic, session_scope
+
 
 INVITE_TTL_DAYS = int(os.getenv("INVITE_TTL_DAYS", "7"))
 ALLOWED_ROLES = {"viewer", "member", "admin"}
@@ -51,14 +55,18 @@ class OrganizationInviteService:
 
         self.org_service = OrganizationService()
 
-    def _resolve_active_invite(self, organization_id: str, email: str):
+    def _resolve_active_invite(self, s, organization_id: str, email: str):
         from ..models import OrganizationInvite
 
-        return (
-            OrganizationInvite.objects
-            .filter(organization_id=organization_id, email=email, status="pending")
-            .first()
-        )
+        return s.scalars(
+            select(OrganizationInvite)
+            .where(
+                OrganizationInvite.organization_id == organization_id,
+                OrganizationInvite.email == email,
+                OrganizationInvite.status == "pending",
+            )
+            .limit(1)
+        ).first()
 
     def create_invite(
         self,
@@ -82,7 +90,8 @@ class OrganizationInviteService:
         if not normalised_email:
             raise ValueError("Email is required.")
 
-        organization = Organization.objects.filter(id=organization_id).first()
+        with session_scope() as s:
+            organization = s.get(Organization, organization_id)
         if not organization:
             raise ValueError("Workspace not found.")
 
@@ -103,34 +112,36 @@ class OrganizationInviteService:
         token_hash = _hash_token(token)
         expires_at = _now_utc() + timedelta(days=INVITE_TTL_DAYS)
 
-        existing = self._resolve_active_invite(organization_id, normalised_email)
-        if existing:
-            # Re-invite refreshes token + expiry + role + invited_by.
-            # We overwrite `token_hash` and explicitly set the legacy
-            # `token` column to None to keep the DB clean of plaintext.
-            existing.token = None
-            existing.token_hash = token_hash
-            existing.role = role
-            existing.expires_at = expires_at
-            existing.invited_by_id = str(actor_user_id)
-            existing.status = "pending"
-            existing.accepted_at = None
-            existing.accepted_by_id = None
-            existing.updated_at = _now_utc()
-            existing.save()
-            invite = existing
-        else:
-            invite = OrganizationInvite.objects.create(
-                id=f"inv_{uuid.uuid4().hex[:16]}",
-                organization=organization,
-                email=normalised_email,
-                role=role,
-                token=None,
-                token_hash=token_hash,
-                invited_by_id=str(actor_user_id),
-                status="pending",
-                expires_at=expires_at,
-            )
+        with session_scope() as s:
+            existing = self._resolve_active_invite(s, organization_id, normalised_email)
+            if existing:
+                # Re-invite refreshes token + expiry + role + invited_by.
+                # We overwrite `token_hash` and explicitly set the legacy
+                # `token` column to None to keep the DB clean of plaintext.
+                existing.token = None
+                existing.token_hash = token_hash
+                existing.role = role
+                existing.expires_at = expires_at
+                existing.invited_by_id = str(actor_user_id)
+                existing.status = "pending"
+                existing.accepted_at = None
+                existing.accepted_by_id = None
+                existing.updated_at = _now_utc()
+                invite = existing
+            else:
+                invite = OrganizationInvite(
+                    id=f"inv_{uuid.uuid4().hex[:16]}",
+                    organization_id=organization.id,
+                    email=normalised_email,
+                    role=role,
+                    token=None,
+                    token_hash=token_hash,
+                    invited_by_id=str(actor_user_id),
+                    status="pending",
+                    expires_at=expires_at,
+                )
+                s.add(invite)
+            s.flush()
 
         # Stash the plaintext token on the invite instance (not the DB row)
         # so _to_dict can include it in the response. The instance attr
@@ -145,17 +156,24 @@ class OrganizationInviteService:
         actor_membership = self.org_service.require_membership(organization_id, actor_user_id)
         if not self.org_service.has_min_role(actor_membership, "admin"):
             raise ValueError("Only workspace admins can view pending invites.")
-        return [
-            self._to_dict(inv)
-            for inv in OrganizationInvite.objects
-                .filter(organization_id=organization_id, status="pending")
-                .order_by("-created_at")
-        ]
+        with session_scope() as s:
+            invites = list(
+                s.scalars(
+                    select(OrganizationInvite)
+                    .where(
+                        OrganizationInvite.organization_id == organization_id,
+                        OrganizationInvite.status == "pending",
+                    )
+                    .order_by(OrganizationInvite.created_at.desc())
+                )
+            )
+        return [self._to_dict(inv) for inv in invites]
 
     def revoke_invite(self, invite_id: str, actor_user_id: str) -> Dict[str, Any]:
         from ..models import OrganizationInvite
 
-        invite = OrganizationInvite.objects.filter(id=invite_id).first()
+        with session_scope() as s:
+            invite = s.get(OrganizationInvite, invite_id)
         if not invite:
             raise ValueError("Invite not found.")
         actor_membership = self.org_service.require_membership(
@@ -165,9 +183,10 @@ class OrganizationInviteService:
             raise ValueError("Only workspace admins can revoke invites.")
         if invite.status != "pending":
             raise ValueError("Only pending invites can be revoked.")
-        invite.status = "revoked"
-        invite.updated_at = _now_utc()
-        invite.save(update_fields=["status", "updated_at"])
+        with session_scope() as s:
+            invite = s.get(OrganizationInvite, invite_id)
+            invite.status = "revoked"
+            invite.updated_at = _now_utc()
         return self._to_dict(invite)
 
     def get_by_token(self, token: str) -> Dict[str, Any]:
@@ -180,7 +199,11 @@ class OrganizationInviteService:
         """
         from ..models import Organization, OrganizationInvite
 
-        invite = OrganizationInvite.objects.filter(token_hash=_hash_token(token)).first()
+        with session_scope() as s:
+            invite = s.scalars(
+                select(OrganizationInvite).where(OrganizationInvite.token_hash == _hash_token(token)).limit(1)
+            ).first()
+            organization = s.get(Organization, invite.organization_id) if invite else None
         if not invite:
             raise ValueError("This invite link is invalid.")
         if invite.status == "accepted":
@@ -192,7 +215,6 @@ class OrganizationInviteService:
             # treated as expired, closing the zero-width window where an
             # invite at precisely its TTL would still validate.
             raise ValueError("This invite has expired.")
-        organization = Organization.objects.filter(id=invite.organization_id).first()
         return {
             "id": invite.id,
             "email": invite.email,
@@ -209,18 +231,17 @@ class OrganizationInviteService:
         """Add the user as a member of the inviting org and mark the
         invite consumed. Validates email lock + status + expiry inside
         an atomic block so concurrent accepts can't double-membership."""
-        from django.db import transaction
-
         from ..models import OrganizationInvite
 
         normalised_user_email = _normalise_email(user_email)
 
-        with transaction.atomic():
-            invite = (
-                OrganizationInvite.objects.select_for_update()
-                .filter(token_hash=_hash_token(token))
-                .first()
-            )
+        with atomic() as s:
+            invite = s.scalars(
+                select(OrganizationInvite)
+                .where(OrganizationInvite.token_hash == _hash_token(token))
+                .limit(1)
+                .with_for_update()
+            ).first()
             if not invite:
                 raise ValueError("This invite link is invalid.")
             if invite.status == "accepted":
@@ -248,9 +269,6 @@ class OrganizationInviteService:
             invite.accepted_at = _now_utc()
             invite.accepted_by_id = str(user_id)
             invite.updated_at = _now_utc()
-            invite.save(update_fields=[
-                "status", "accepted_at", "accepted_by_id", "updated_at",
-            ])
 
         return {
             "organization_id": str(invite.organization_id),
@@ -277,7 +295,9 @@ class OrganizationInviteService:
             data["token"] = plaintext
             if organization is None:
                 from ..models import Organization
-                organization = Organization.objects.filter(id=invite.organization_id).first()
+
+                with session_scope() as s:
+                    organization = s.get(Organization, invite.organization_id)
             if organization:
                 data["organization"] = {
                     "id": organization.id,

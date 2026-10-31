@@ -7,13 +7,19 @@ mock httpx at the module-level boundary inside external_api_service.
 
 from unittest.mock import MagicMock, patch
 
-from django.test import TestCase
+import unittest
+
+from sqlalchemy import update
+
+from apis.db import session_scope
 
 from authentication.models import UserAccount
 from integrations.models import IntegrationAccount, Organization, OrganizationMembership
 from integrations.services.encryption_service import get_encryption_service
 from integrations.services.external_api_service import ExternalApiService
 from integrations.services.integration_service import IntegrationService
+from tests.base import DBTestCase
+from tests.factories import count, create, get
 
 
 def _httpx_response(status_code: int, json_data: dict) -> MagicMock:
@@ -24,7 +30,7 @@ def _httpx_response(status_code: int, json_data: dict) -> MagicMock:
     return resp
 
 
-class AsanaConnectionTest(TestCase):
+class AsanaConnectionTest(unittest.TestCase):
     def setUp(self) -> None:
         self.svc = ExternalApiService()
 
@@ -108,19 +114,20 @@ class AsanaConnectionTest(TestCase):
         self.assertEqual(mock_get.call_args_list[1].kwargs["params"]["offset"], "abc")
 
 
-class AsanaIntegrationCreationTest(TestCase):
+class AsanaIntegrationCreationTest(DBTestCase):
     def setUp(self) -> None:
-        self.user = UserAccount.objects.create(
+        super().setUp()
+        self.user = create(UserAccount, 
             id="u1",
             email="u@x.com",
             password="x",
             profile={"active_organization_id": "org-asana"},
         )
-        self.org = Organization.objects.create(id="org-asana", name="Acme", slug="acme")
-        OrganizationMembership.objects.create(
+        self.org = create(Organization, id="org-asana", name="Acme", slug="acme")
+        create(OrganizationMembership, 
             id="mem-1",
-            organization=self.org,
-            user=self.user,
+            organization_id=self.org.id,
+            user_id=self.user.id,
             role="admin",
             status="active",
         )
@@ -141,7 +148,7 @@ class AsanaIntegrationCreationTest(TestCase):
         )
 
         self.assertEqual(account["provider"], "asana")
-        row = IntegrationAccount.objects.get(organization_id="org-asana", provider="asana")
+        row = get(IntegrationAccount, organization_id="org-asana", provider="asana")
         encrypted = row.credentials["tokenEncrypted"]
         self.assertNotEqual(encrypted, "pat-secret")
         self.assertEqual(get_encryption_service().decrypt_token(encrypted), "pat-secret")
@@ -152,7 +159,7 @@ class AsanaIntegrationCreationTest(TestCase):
             401, {"errors": [{"message": "Not Authorized"}]}
         )
 
-        with self.assertRaisesMessage(ValueError, "Connection test failed"):
+        with self.assertRaisesRegex(ValueError, "Connection test failed"):
             self.svc.create_asana_integration(
                 user_id="u1",
                 organization_id="org-asana",
@@ -161,16 +168,21 @@ class AsanaIntegrationCreationTest(TestCase):
                 workspace_name="Acme",
             )
 
-        self.assertFalse(IntegrationAccount.objects.filter(provider="asana").exists())
+        self.assertFalse(count(IntegrationAccount, provider="asana"))
 
     @patch("integrations.services.external_api_service.httpx.get")
     def test_create_asana_integration_requires_admin(self, mock_get):
-        OrganizationMembership.objects.filter(user=self.user).update(role="member")
+        with session_scope() as s:
+            s.execute(
+                update(OrganizationMembership)
+                .where(OrganizationMembership.user_id == self.user.id)
+                .values(role="member")
+            )
         mock_get.return_value = _httpx_response(
             200, {"data": {"gid": "u1", "name": "Test User"}}
         )
 
-        with self.assertRaisesMessage(ValueError, "Only workspace admins"):
+        with self.assertRaisesRegex(ValueError, "Only workspace admins"):
             self.svc.create_asana_integration(
                 user_id="u1",
                 organization_id="org-asana",

@@ -3,13 +3,16 @@ Lightweight serializer for analysis history list view.
 
 Optimized for sidebar display - returns only essential fields
 to minimize payload size and improve performance.
+
+(Formerly a DRF ``serializers.Serializer``; now a plain class producing the
+same output: fields in the same order, read-only, keys missing from the input
+skipped, ``None`` kept as ``None``.)
 """
 
-from rest_framework import serializers
-from typing import Dict, Any
+from typing import Any, Dict, Iterable, List, Optional
 
 
-class AnalysisListSerializer(serializers.Serializer):
+class AnalysisListSerializer:
     """
     Minimal serializer for analysis list items.
 
@@ -23,15 +26,35 @@ class AnalysisListSerializer(serializers.Serializer):
     Excludes heavy fields like comments, result, dimensions, full payload.
     """
 
-    id = serializers.CharField(read_only=True)
-    name = serializers.SerializerMethodField()
-    created_at = serializers.DateTimeField(read_only=True, source='createdAt')
-    status = serializers.SerializerMethodField()
-    comments_count = serializers.SerializerMethodField()
-    positive_pct = serializers.SerializerMethodField()
-    display_number = serializers.IntegerField(read_only=True, allow_null=True)
-    task_id = serializers.CharField(read_only=True, allow_blank=True)
-    completed_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    def __init__(self, instance: Any = None, many: bool = False):
+        self.instance = instance
+        self.many = many
+
+    @property
+    def data(self):
+        if self.many:
+            return [self.to_representation(obj) for obj in (self.instance or [])]
+        return self.to_representation(self.instance)
+
+    def to_representation(self, obj: Dict[str, Any]) -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        if "id" in obj:
+            out["id"] = None if obj["id"] is None else str(obj["id"])
+        out["name"] = self.get_name(obj)
+        if "createdAt" in obj:
+            out["created_at"] = obj["createdAt"]
+        out["status"] = self.get_status(obj)
+        out["comments_count"] = self.get_comments_count(obj)
+        out["positive_pct"] = self.get_positive_pct(obj)
+        if "display_number" in obj:
+            value = obj["display_number"]
+            out["display_number"] = None if value is None else int(value)
+        if "task_id" in obj:
+            value = obj["task_id"]
+            out["task_id"] = None if value is None else str(value)
+        if "completed_at" in obj:
+            out["completed_at"] = obj["completed_at"]
+        return out
 
     def get_name(self, obj: Dict[str, Any]) -> str:
         """Extract analysis name from various possible locations."""

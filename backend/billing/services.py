@@ -2,15 +2,34 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from django.conf import settings
-from django.utils import timezone as dj_timezone
+from sqlalchemy import select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from apis.config import settings
+from apis.db import atomic, session_scope, utcnow
 from authentication.models import UserAccount
 from .models import BillingProfile
 
 logger = logging.getLogger(__name__)
 
 ACTIVE_STATUSES = {"active", "trialing"}
+
+
+def _latest_profile(**filters) -> Optional[BillingProfile]:
+    """Most recently updated profile matching ``filters`` (or None)."""
+    with session_scope() as s:
+        return s.scalars(
+            select(BillingProfile).filter_by(**filters).order_by(BillingProfile.updated_at.desc())
+        ).first()
+
+
+def _save_fields(profile: BillingProfile, **fields) -> None:
+    """``profile.save(update_fields=[...])``: write only the given columns."""
+    for key, value in fields.items():
+        setattr(profile, key, value)
+    with session_scope() as s:
+        s.execute(update(BillingProfile).where(BillingProfile.id == profile.id).values(**fields)
+                  .execution_options(synchronize_session=False))
 
 
 def _to_dt(unix_ts: Optional[int]) -> Optional[datetime]:
@@ -39,7 +58,8 @@ class StripeBillingService:
         return stripe
 
     def _resolve_user(self, user_id: str) -> UserAccount:
-        user = UserAccount.objects.filter(id=str(user_id)).first()
+        with session_scope() as s:
+            user = s.get(UserAccount, str(user_id))
         if not user:
             raise ValueError("User not found.")
         return user
@@ -52,40 +72,53 @@ class StripeBillingService:
     def _get_profile_for_scope(self, user_id: str) -> Optional[BillingProfile]:
         user, active_org = self._resolve_scope(user_id)
         if active_org:
-            profile = BillingProfile.objects.filter(organization_id=active_org).order_by("-updated_at").first()
+            profile = _latest_profile(organization_id=active_org)
             if profile:
                 return profile
-            legacy = BillingProfile.objects.filter(user_id=str(user.id), organization_id="").order_by("-updated_at").first()
+            legacy = _latest_profile(user_id=str(user.id), organization_id="")
             if legacy:
-                legacy.organization_id = active_org
-                legacy.updated_at = dj_timezone.now()
-                legacy.save(update_fields=["organization_id", "updated_at"])
+                _save_fields(legacy, organization_id=active_org, updated_at=utcnow())
                 return legacy
             return None
-        return BillingProfile.objects.filter(user_id=str(user.id), organization_id="").order_by("-updated_at").first()
+        return _latest_profile(user_id=str(user.id), organization_id="")
 
     def _get_or_create_profile(self, user_id: str) -> BillingProfile:
         user, active_org = self._resolve_scope(user_id)
         if active_org:
-            profile = BillingProfile.objects.filter(organization_id=active_org).order_by("-updated_at").first()
+            profile = _latest_profile(organization_id=active_org)
             if profile:
                 return profile
-            legacy = BillingProfile.objects.filter(user_id=str(user.id), organization_id="").order_by("-updated_at").first()
+            legacy = _latest_profile(user_id=str(user.id), organization_id="")
             if legacy:
-                legacy.organization_id = active_org
-                legacy.updated_at = dj_timezone.now()
-                legacy.save(update_fields=["organization_id", "updated_at"])
+                _save_fields(legacy, organization_id=active_org, updated_at=utcnow())
                 return legacy
-            # Use get_or_create to avoid a race when two requests arrive
-            # simultaneously for the same workspace's first BillingProfile.
-            profile, _ = BillingProfile.objects.get_or_create(
-                organization_id=active_org,
-                defaults={"user_id": str(user.id)},
-            )
-            return profile
+            # INSERT ... ON CONFLICT DO NOTHING on uq_billing_profile_org avoids
+            # a race when two requests arrive simultaneously for the same
+            # workspace's first BillingProfile.
+            with session_scope() as s:
+                s.execute(
+                    pg_insert(BillingProfile)
+                    .values(organization_id=active_org, user_id=str(user.id))
+                    .on_conflict_do_nothing(
+                        index_elements=["organization_id"],
+                        index_where=text("(organization_id)::text > ''::text"),
+                    )
+                )
+                return s.scalars(
+                    select(BillingProfile).where(BillingProfile.organization_id == active_org)
+                ).one()
 
-        profile, _ = BillingProfile.objects.get_or_create(user_id=str(user.id), organization_id="")
-        return profile
+        # User-keyed legacy profile: no unique constraint covers it, so this
+        # stays a get_or_create (as it was in Django).
+        with atomic() as s:
+            profile = s.scalars(
+                select(BillingProfile).filter_by(user_id=str(user.id), organization_id="")
+            ).first()
+            if profile is None:
+                profile = BillingProfile(user_id=str(user.id), organization_id="")
+                s.add(profile)
+                s.flush()
+            return profile
 
     def _ensure_customer(self, user: UserAccount, profile: BillingProfile) -> str:
         self._ensure_configured()
@@ -102,9 +135,7 @@ class StripeBillingService:
                 "organization_id": profile.organization_id or "",
             },
         )
-        profile.stripe_customer_id = customer.id
-        profile.updated_at = dj_timezone.now()
-        profile.save(update_fields=["stripe_customer_id", "updated_at"])
+        _save_fields(profile, stripe_customer_id=customer.id, updated_at=utcnow())
         return customer.id
 
     def _default_urls(self) -> Dict[str, str]:
@@ -250,9 +281,13 @@ class StripeBillingService:
         user_id = str(metadata.get("user_id") or fallback_user_id or "")
         profile = None
         if organization_id:
-            profile = BillingProfile.objects.filter(organization_id=organization_id).order_by("-updated_at").first()
+            profile = _latest_profile(organization_id=organization_id)
         if not user_id and customer_id:
-            profile = profile or BillingProfile.objects.filter(stripe_customer_id=customer_id).first()
+            if profile is None:
+                with session_scope() as s:
+                    profile = s.scalars(
+                        select(BillingProfile).where(BillingProfile.stripe_customer_id == customer_id)
+                    ).first()
             user_id = profile.user_id if profile else ""
         if not user_id:
             logger.warning("Stripe subscription update skipped: user_id not resolvable (sub=%s)", sub_id)
@@ -276,12 +311,14 @@ class StripeBillingService:
         profile.cancel_at_period_end = bool(subscription.get("cancel_at_period_end"))
         profile.canceled_at = _to_dt(subscription.get("canceled_at"))
         profile.livemode = bool(subscription.get("livemode"))
-        profile.metadata = {
-            **(profile.metadata or {}),
+        profile.metadata_ = {
+            **(profile.metadata_ or {}),
             "last_subscription_event": str(subscription.get("status") or ""),
         }
-        profile.updated_at = dj_timezone.now()
-        profile.save()
+        profile.updated_at = utcnow()
+        # profile.save(): write every column of the (detached) profile.
+        with session_scope() as s:
+            s.merge(profile)
 
     def process_event(self, event: Dict[str, Any]) -> None:
         event_type = str(event.get("type") or "")

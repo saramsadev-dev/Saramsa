@@ -179,7 +179,7 @@ function Ensure-BackendDependencies {
         return
     }
 
-    $requiredModules = @("django", "celery", "celery_ops")
+    $requiredModules = @("fastapi", "sqlalchemy", "uvicorn", "celery", "celery_ops")
     $missing = @()
     foreach ($module in $requiredModules) {
         if (-not (Test-PythonModule -PythonExe $PythonExe -ModuleName $module)) {
@@ -257,9 +257,17 @@ function Ensure-BackendDependencies {
     if ($stillMissing.Count -gt 0) {
         Write-Host "[INFO] Repairing missing startup modules: $($stillMissing -join ', ')" -ForegroundColor Yellow
         try {
-            if ($stillMissing -contains "django") {
-                & $PythonExe -m pip install --disable-pip-version-check "Django==4.2.20"
-                if ($LASTEXITCODE -ne 0) { throw "failed to install Django" }
+            if ($stillMissing -contains "fastapi") {
+                & $PythonExe -m pip install --disable-pip-version-check "fastapi==0.128.0"
+                if ($LASTEXITCODE -ne 0) { throw "failed to install FastAPI" }
+            }
+            if ($stillMissing -contains "sqlalchemy") {
+                & $PythonExe -m pip install --disable-pip-version-check "SQLAlchemy==2.0.36" "alembic==1.14.0"
+                if ($LASTEXITCODE -ne 0) { throw "failed to install SQLAlchemy" }
+            }
+            if ($stillMissing -contains "uvicorn") {
+                & $PythonExe -m pip install --disable-pip-version-check "uvicorn==0.40.0"
+                if ($LASTEXITCODE -ne 0) { throw "failed to install uvicorn" }
             }
             if ($stillMissing -contains "celery") {
                 & $PythonExe -m pip install --disable-pip-version-check "celery==5.3.4"
@@ -414,7 +422,7 @@ function Write-HonchoLine {
 
     if (
         -not $script:StartupSummaryPrinted -and
-        $Line -match 'backend\.1\s+\|.*(django\.db\.utils\.OperationalError|psycopg2\.OperationalError|could not translate host name|could not connect to server|connection refused|timeout expired|timed out)'
+        $Line -match 'backend\.1\s+\|.*(sqlalchemy\.exc\.OperationalError|psycopg2\.OperationalError|could not translate host name|could not connect to server|connection refused|timeout expired|timed out)'
     ) {
         $script:StartupFailed = $true
         $script:StartupFailureReason = "Backend failed to connect to Neon PostgreSQL (DATABASE_URL)."

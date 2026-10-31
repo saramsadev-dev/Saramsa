@@ -11,16 +11,18 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from django.test import TestCase
-from rest_framework.test import APIClient
-
+from apis.db import utcnow
 from authentication.models import UserAccount
+from authentication.routers import _build_invite_url
 from integrations.models import Organization, OrganizationInvite, OrganizationMembership
-from authentication.views.organization_views import _build_invite_url
+from tests import factories
+from tests.base import DBTestCase
+from tests.factories import create
 
 
 def _make_user(uid: str = "admin-1", email: str = "admin@example.com", role: str = "admin") -> UserAccount:
-    return UserAccount.objects.create(
+    return create(
+        UserAccount,
         id=uid,
         email=email,
         password="x",
@@ -31,7 +33,8 @@ def _make_user(uid: str = "admin-1", email: str = "admin@example.com", role: str
 
 
 def _make_org(org_id: str = "org-1", name: str = "Acme") -> Organization:
-    return Organization.objects.create(
+    return create(
+        Organization,
         id=org_id,
         name=name,
         slug=name.lower().replace(" ", "-"),
@@ -40,10 +43,11 @@ def _make_org(org_id: str = "org-1", name: str = "Acme") -> Organization:
 
 
 def _make_membership(org: Organization, user: UserAccount, role: str = "admin") -> OrganizationMembership:
-    return OrganizationMembership.objects.create(
+    return create(
+        OrganizationMembership,
         id=f"mem-{uuid.uuid4().hex[:12]}",
-        organization=org,
-        user=user,
+        organization_id=org.id,
+        user_id=user.id,
         role=role,
         status="active",
     )
@@ -65,9 +69,10 @@ def _make_invite(
     """
     import hashlib
 
-    return OrganizationInvite.objects.create(
+    return create(
+        OrganizationInvite,
         id=f"inv-{uuid.uuid4().hex[:12]}",
-        organization=org,
+        organization_id=org.id,
         email=email.lower(),
         role=role,
         token=None,  # plaintext is never persisted
@@ -77,9 +82,9 @@ def _make_invite(
     )
 
 
-class RegisterInviteOnlyTest(TestCase):
+class RegisterInviteOnlyTest(DBTestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        super().setUp()
 
     def test_register_without_invite_token_returns_400(self) -> None:
         resp = self.client.post(
@@ -99,7 +104,7 @@ class RegisterInviteOnlyTest(TestCase):
         body = resp.json() if resp.content else {}
         message = str(body).lower()
         self.assertIn("invit", message)
-        self.assertFalse(UserAccount.objects.filter(email="new@example.com").exists())
+        self.assertEqual(factories.count(UserAccount, email="new@example.com"), 0)
 
     def test_register_with_invalid_invite_token_returns_400(self) -> None:
         resp = self.client.post(
@@ -113,7 +118,7 @@ class RegisterInviteOnlyTest(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 400)
-        self.assertFalse(UserAccount.objects.filter(email="new@example.com").exists())
+        self.assertEqual(factories.count(UserAccount, email="new@example.com"), 0)
 
     def test_register_with_email_mismatch_returns_400(self) -> None:
         admin = _make_user()
@@ -132,7 +137,7 @@ class RegisterInviteOnlyTest(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 400)
-        self.assertFalse(UserAccount.objects.filter(email="bob@example.com").exists())
+        self.assertEqual(factories.count(UserAccount, email="bob@example.com"), 0)
 
     def test_register_with_valid_invite_creates_user_and_membership(self) -> None:
         admin = _make_user()
@@ -153,10 +158,11 @@ class RegisterInviteOnlyTest(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 201)
-        new_user = UserAccount.objects.get(email="invitee@example.com")
-        membership = OrganizationMembership.objects.filter(
-            organization=org, user=new_user
-        ).first()
+        new_user = factories.get(UserAccount, email="invitee@example.com")
+        self.assertIsNotNone(new_user)
+        membership = factories.get(
+            OrganizationMembership, organization_id=org.id, user_id=new_user.id
+        )
         self.assertIsNotNone(membership)
         self.assertEqual(membership.role, "member")
         self.assertEqual(new_user.profile.get("active_organization_id"), org.id)
@@ -167,7 +173,7 @@ class RegisterInviteOnlyTest(TestCase):
         _make_membership(org, admin)
         _make_invite(org, email="invitee2@example.com", token="tok-inv-no-bootstrap")
 
-        orgs_before = Organization.objects.count()
+        orgs_before = factories.count(Organization)
 
         resp = self.client.post(
             "/api/auth/register/",
@@ -180,7 +186,7 @@ class RegisterInviteOnlyTest(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 201)
-        self.assertEqual(Organization.objects.count(), orgs_before)
+        self.assertEqual(factories.count(Organization), orgs_before)
 
     def test_register_otp_request_endpoint_removed(self) -> None:
         # 404 (not 405) — the URL pattern itself must be unrouted, not just
@@ -206,8 +212,7 @@ class RegisterInviteOnlyTest(TestCase):
         original_accept = get_organization_invite_service().accept_invite
 
         def _flip_to_revoked_then_accept(*args, **kwargs):
-            invite.status = "revoked"
-            invite.save(update_fields=["status", "updated_at"])
+            factories.update(invite, status="revoked", updated_at=utcnow())
             return original_accept(*args, **kwargs)
 
         get_organization_invite_service().accept_invite = _flip_to_revoked_then_accept
@@ -226,8 +231,8 @@ class RegisterInviteOnlyTest(TestCase):
             get_organization_invite_service().accept_invite = original_accept
 
         self.assertEqual(resp.status_code, 400)
-        self.assertFalse(UserAccount.objects.filter(email="racer@example.com").exists())
-        self.assertEqual(OrganizationMembership.objects.filter(organization=org).count(), 1)
+        self.assertEqual(factories.count(UserAccount, email="racer@example.com"), 0)
+        self.assertEqual(factories.count(OrganizationMembership, organization_id=org.id), 1)
 
     def test_register_without_invite_returns_invite_required_error(self) -> None:
         """Pin the error shape so the assertion isn't fooled by a
@@ -306,6 +311,7 @@ class RegisterInviteOnlyTest(TestCase):
         )
 
         self.assertEqual(resp.status_code, 201)
-        new_user = UserAccount.objects.get(email="attacker@example.com")
+        new_user = factories.get(UserAccount, email="attacker@example.com")
+        self.assertIsNotNone(new_user)
         self.assertNotEqual(new_user.profile.get("role"), "admin")
         self.assertEqual(new_user.profile.get("role"), "user")

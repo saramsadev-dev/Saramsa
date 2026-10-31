@@ -12,7 +12,7 @@ import time
 import random
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from unittest import TestCase as SimpleTestCase
 
 from aiCore.services import llm_aspect_service as mod
 from aiCore.services.llm_aspect_service import LLMAspectService

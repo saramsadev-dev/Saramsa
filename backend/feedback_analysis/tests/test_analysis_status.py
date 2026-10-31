@@ -1,16 +1,19 @@
 from unittest.mock import MagicMock, patch
 
-from django.test import TestCase
-from rest_framework.test import APIRequestFactory, force_authenticate
+from sqlalchemy import select
 
+from apis.db import session_scope
 from authentication.models import UserAccount
 from feedback_analysis.models import Analysis
 from feedback_analysis.repositories import AnalysisRepository
-from feedback_analysis.views.task_status_views import TaskStatusView, RetriggerAnalysisView
+from feedback_analysis.routers import TaskStatusView
+from tests import factories
+from tests.base import DBTestCase as TestCase
 
 
 class AnalysisStatusRepoTest(TestCase):
     def setUp(self):
+        super().setUp()
         self.repo = AnalysisRepository()
 
     def test_mark_failed_creates_durable_stub_when_no_row_exists(self):
@@ -31,9 +34,10 @@ class AnalysisStatusRepoTest(TestCase):
         self.repo.mark_analysis_status(analysis_id, Analysis.STATUS_IN_PROGRESS, task_id="task-2")
         self.repo.save_analysis_data({"id": f"insight_{analysis_id}", "features": [{"x": 1}]})
 
-        rows = Analysis.objects.filter(id__in=[analysis_id, f"insight_{analysis_id}"])
-        self.assertEqual(rows.count(), 1)                       # one row, not two
-        row = rows.first()
+        with session_scope() as s:
+            rows = s.scalars(select(Analysis).where(Analysis.id.in_([analysis_id, f"insight_{analysis_id}"]))).all()
+        self.assertEqual(len(rows), 1)                          # one row, not two
+        row = rows[0]
         self.assertEqual(row.id, f"insight_{analysis_id}")      # canonical id
         self.assertEqual(row.status, "completed")               # save marked it done
         self.assertEqual(row.task_id, "task-2")                 # task_id preserved
@@ -66,8 +70,8 @@ class StuckBannerFallbackTest(TestCase):
         fake_res.ready.return_value = False
         empty_cache = MagicMock()
         empty_cache.get.return_value = None  # no cache entries either
-        with patch("feedback_analysis.views.task_status_views.AsyncResult", return_value=fake_res), \
-             patch("feedback_analysis.views.task_status_views.get_cache_service", return_value=empty_cache):
+        with patch("feedback_analysis.routers.AsyncResult", return_value=fake_res), \
+             patch("feedback_analysis.routers.get_cache_service", return_value=empty_cache):
             return view._build_status(task_id)
 
     def test_failed_analysis_resolves_to_failed_not_running(self):
@@ -102,11 +106,12 @@ class StuckBannerFallbackTest(TestCase):
 class RetriggerViewTest(TestCase):
     def setUp(self):
         from integrations.models import Organization, Project
-        self.user = UserAccount.objects.create(id="u-r", email="r@x.com", password="x", profile={"role": "user"})
-        self.user.is_authenticated = True
-        Organization.objects.create(id="org-r", name="Acme", slug="acme-r")
-        Project.objects.create(
-            id="proj-r", user=self.user, organization_id="org-r",
+        super().setUp()
+        self.user = factories.create(UserAccount, id="u-r", email="r@x.com", password="x", profile={"role": "user"})
+        factories.create(Organization, id="org-r", name="Acme", slug="acme-r")
+        factories.create(
+            Project,
+            id="proj-r", user_id=self.user.id, organization_id="org-r",
             name="P", description="", status="active", external_links=[],
         )
         self.repo = AnalysisRepository()
@@ -122,9 +127,8 @@ class RetriggerViewTest(TestCase):
         })
 
     def _post(self, analysis_id):
-        req = APIRequestFactory().post(f"/api/insights/analyses/{analysis_id}/retrigger/")
-        force_authenticate(req, user=self.user)
-        return RetriggerAnalysisView.as_view()(req, analysis_id=analysis_id)
+        self.client.force_authenticate(self.user)
+        return self.client.post(f"/api/insights/analyses/{analysis_id}/retrigger/")
 
     def test_retrigger_enqueues_forced_rerun_and_marks_in_progress(self):
         with patch("feedback_analysis.services.task_service.process_feedback_task") as mock_task:
@@ -148,11 +152,9 @@ class RetriggerViewTest(TestCase):
         self.assertEqual(self._post("nope").status_code, 404)
 
     def test_retrigger_other_users_analysis_returns_404(self):
-        other = UserAccount.objects.create(id="u-x", email="x@x.com", password="x", profile={"role": "user"})
-        other.is_authenticated = True
-        req = APIRequestFactory().post("/api/insights/analyses/run1/retrigger/")
-        force_authenticate(req, user=other)
-        self.assertEqual(RetriggerAnalysisView.as_view()(req, analysis_id="run1").status_code, 404)
+        other = factories.create(UserAccount, id="u-x", email="x@x.com", password="x", profile={"role": "user"})
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.post("/api/insights/analyses/run1/retrigger/").status_code, 404)
 
     def test_mark_failed_with_input_is_retriggerable(self):
         # A fully-failed run (failed before save) persists its inputs so it can be
@@ -162,7 +164,7 @@ class RetriggerViewTest(TestCase):
             comments=["a", "b"], dimensions=[],
             payload={"analysis_id": "run2", "company_name": "X", "projectId": "proj-r"},
         )
-        obj = Analysis.objects.get(id="insight_run2")
+        obj = factories.get(Analysis, id="insight_run2")
         self.assertEqual(obj.status, "failed")
         self.assertEqual(obj.comments, ["a", "b"])
         self.assertEqual(obj.payload.get("analysis_id"), "run2")

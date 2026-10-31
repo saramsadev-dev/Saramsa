@@ -5,7 +5,7 @@
 # trigger is a safety net that catches issues if something else goes wrong
 # (admin merge bypassing review, branch-rule misconfiguration, etc.).
 #
-# Two jobs run in parallel — frontend (vitest) and backend (Django).
+# Two jobs run in parallel — frontend (vitest) and backend (pytest, FastAPI).
 # Either failure marks the PR red. Once branch protection is configured
 # to require these checks, the Merge button greys out until both pass.
 name: Tests
@@ -74,14 +74,32 @@ jobs:
           retention-days: 14
 
   # ──────────────────────────────────────────────────────────────────
-  # Backend tests (Django + apis.settings_test)
+  # Backend tests (pytest)
   #
-  # Uses an in-memory SQLite via settings_test so the suite doesn't need
-  # Postgres or Redis. ~70 seconds locally; should be similar on Actions.
+  # Runs against a PostgreSQL service container (conftest.py creates the
+  # test database and the schema from the SQLAlchemy models, and truncates
+  # every table after each test). Redis is replaced by the in-memory cache
+  # and Celery runs eagerly, so no other services are needed.
   # ──────────────────────────────────────────────────────────────────
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    # Tests run against a real PostgreSQL (JSONB, partial unique indexes);
+    # conftest.py creates the test database and the schema from the models.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: saramsa
+          POSTGRES_PASSWORD: saramsa
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U saramsa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -107,12 +125,11 @@ jobs:
           pip install -r requirements.txt
           pip install -r requirements.test.txt
 
-      - name: Run Django tests with coverage
-        # `coverage run` wraps the manage.py test invocation; the test
-        # runner uses apis.settings_test which switches to in-memory
-        # SQLite and disables Azure-only services.
+      - name: Run backend tests with coverage
+        env:
+          TEST_DATABASE_URL: postgresql://saramsa:saramsa@localhost:5432/saramsa_test
         run: |
-          coverage run --source=. manage.py test --settings=apis.settings_test
+          coverage run --source=. -m pytest -q -p no:cacheprovider
           coverage report
           coverage html
 

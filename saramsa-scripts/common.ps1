@@ -26,13 +26,13 @@ $CeleryOpsErrLog = Join-Path $RuntimeLogDir ".saramsa-celery-ops.err.log"
 $CeleryOpsBuildLog = Join-Path $RuntimeLogDir ".saramsa-celery-ops.build.log"
 $CeleryOpsBuildErrLog = Join-Path $RuntimeLogDir ".saramsa-celery-ops.build.err.log"
 
-# Django writes its own RotatingFileHandler logs independently of honcho's
+# The backend writes its own RotatingFileHandler logs independently of honcho's
 # stdout-pipe capture. The honcho pipe occasionally goes silent on Windows
 # (child stays alive but its stdout stops draining), leaving the .saramsa-*.log
 # stale. These direct files are the reliable source of truth for backend
 # / celery activity, so the log subcommand follows them by default.
-$BackendDjangoLog = Join-Path $BackendDir "logs\api.log"
-$CeleryDjangoLog  = Join-Path $BackendDir "logs\celery.log"
+$BackendDirectLog = Join-Path $BackendDir "logs\api.log"
+$CeleryDirectLog  = Join-Path $BackendDir "logs\celery.log"
 
 function Watch-MultiLogs {
     # Live-tail multiple files at once, prefixing each line with its source name.
@@ -166,7 +166,7 @@ function Test-SaramsaProcessForPort { param([int]$Port, [string]$CommandLine)
     $cmd = $CommandLine.ToLowerInvariant()
 
     switch ($Port) {
-        8000 { return $cmd.Contains("manage.py runserver 127.0.0.1:8000") }
+        8000 { return $cmd.Contains("uvicorn apis.main:app") -and $cmd.Contains("--port 8000") }
         3001 {
             # Next.js on Windows may show either the npm command or node start-server.js.
             return $cmd.Contains("next dev -p 3001") `

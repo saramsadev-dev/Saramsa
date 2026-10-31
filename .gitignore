@@ -149,3 +149,5 @@ prod-logs-new/
 login-before.png
 login-after.png
 backend/.venv/
+backend/parity_report.json
+backend/logs/

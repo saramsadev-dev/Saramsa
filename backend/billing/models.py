@@ -5,13 +5,15 @@ index and constraint names), then hand-maintained.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, List, Optional
 
-from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Double, ForeignKey,
-                        Index, Integer, Numeric, String, Text, UniqueConstraint, Uuid, text)
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Double, ForeignKey, Identity,
+                        Index, Integer, Numeric, Select, String, Text, UniqueConstraint, Uuid, func,
+                        select, text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -21,7 +23,7 @@ from apis.db import Base, utcnow
 class BillingProfile(Base):
     __tablename__ = "billing_profiles"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     user_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
@@ -86,7 +88,7 @@ class BillingWebhookEvent(Base):
 class UsageRecord(Base):
     __tablename__ = "billing_usage_records"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     organization_id: Mapped[str] = mapped_column(String(64), nullable=False, default='')
@@ -112,6 +114,15 @@ class UsageRecord(Base):
         CheckConstraint('(llm_tokens_used >= 0)', name='billing_usage_records_llm_tokens_used_check'),
         CheckConstraint('(work_item_gen_count >= 0)', name='billing_usage_records_work_item_gen_count_check'),
     )
+
+    # Defaults — override per plan via BillingProfile.metadata or env vars
+    @staticmethod
+    def default_limits():
+        return {
+            "analysis_limit": int(os.getenv("QUOTA_ANALYSIS_PER_MONTH", "50")),
+            "work_item_gen_limit": int(os.getenv("QUOTA_WORK_ITEMS_PER_MONTH", "100")),
+            "llm_token_limit": int(os.getenv("QUOTA_LLM_TOKENS_PER_MONTH", "500000")),
+        }
 
 
 class LLMUsageRecord(Base):
@@ -181,3 +192,174 @@ class LLMUsageRecord(Base):
         CheckConstraint('(reasoning_tokens >= 0)', name='billing_llm_usage_records_reasoning_tokens_check'),
         CheckConstraint('(total_tokens >= 0)', name='billing_llm_usage_records_total_tokens_check'),
     )
+
+    def __str__(self) -> str:  # pragma: no cover - debug convenience
+        return (
+            f"{self.model} {self.task_type or '-'} "
+            f"in={self.input_tokens} out={self.output_tokens} "
+            f"cost={self.total_cost if self.total_cost is not None else 'n/a'} {self.currency}"
+        )
+
+    # -- Reporting entry points (were LLMUsageRecordManager) ---------------
+    # All helpers take an optional half-open ``[start, end)`` date range plus
+    # the same scoping filters, so e.g. "what did org X spend on narration in
+    # July, broken down by model" is one call::
+    #
+    #     LLMUsageRecord.cost_by_model(
+    #         start=jul1, end=aug1, organization_id=org, task_type="narration")
+
+    @classmethod
+    def query(cls) -> "LLMUsageRecordQuery":
+        return LLMUsageRecordQuery()
+
+    @classmethod
+    def _base(cls, start=None, end=None, **scope) -> "LLMUsageRecordQuery":
+        return LLMUsageRecordQuery().in_range(start, end).scoped(**scope)
+
+    @classmethod
+    def summary(cls, start=None, end=None, **scope) -> dict:
+        """Grand totals for the given window/scope."""
+        return cls._base(start, end, **scope).totals()
+
+    @classmethod
+    def cost_by_org(cls, start=None, end=None, **scope) -> list:
+        return cls._base(start, end, **scope).rollup("organization_id")
+
+    @classmethod
+    def cost_by_project(cls, start=None, end=None, **scope) -> list:
+        return cls._base(start, end, **scope).rollup("organization_id", "project_id")
+
+    @classmethod
+    def cost_by_model(cls, start=None, end=None, **scope) -> list:
+        return cls._base(start, end, **scope).rollup("provider", "model")
+
+    @classmethod
+    def cost_by_task_type(cls, start=None, end=None, **scope) -> list:
+        return cls._base(start, end, **scope).rollup("task_type")
+
+    @classmethod
+    def cost_by_user(cls, start=None, end=None, **scope) -> list:
+        return cls._base(start, end, **scope).rollup("user_id")
+
+
+# ---------------------------------------------------------------------------
+# LLM usage ledger query helpers (were LLMUsageRecordQuerySet)
+# ---------------------------------------------------------------------------
+
+def _llm_rollup_aggregates() -> dict:
+    """Aggregations reused by every rollup helper. ``calls`` counts LLM API
+    calls (not rows) because fan-out call sites batch many calls into one row."""
+    r = LLMUsageRecord
+    return {
+        "rows": func.count(r.id),
+        "calls": func.sum(r.call_count),
+        "input_tokens": func.sum(r.input_tokens),
+        "output_tokens": func.sum(r.output_tokens),
+        "reasoning_tokens": func.sum(r.reasoning_tokens),
+        "cached_input_tokens": func.sum(r.cached_input_tokens),
+        "total_tokens": func.sum(r.total_tokens),
+        "input_cost": func.sum(r.input_cost),
+        "output_cost": func.sum(r.output_cost),
+        "total_cost": func.sum(r.total_cost),
+    }
+
+
+# Integer aggregates. PostgreSQL returns SUM(bigint) as numeric; Django cast
+# them back to int (the field's type), so we do too.
+_LLM_COUNT_KEYS = ("rows", "calls", "input_tokens", "output_tokens",
+                   "reasoning_tokens", "cached_input_tokens", "total_tokens")
+_LLM_COST_KEYS = ("input_cost", "output_cost", "total_cost")
+
+
+class LLMUsageRecordQuery:
+    """Chainable, immutable filter over the LLM usage ledger (the old Django
+    queryset): ``in_range`` / ``scoped`` / ``successful`` narrow it;
+    ``totals`` / ``rollup`` / ``all`` / ``count`` execute it."""
+
+    def __init__(self, criteria: tuple = ()):
+        self._criteria = tuple(criteria)
+
+    def _with(self, *more) -> "LLMUsageRecordQuery":
+        return LLMUsageRecordQuery(self._criteria + tuple(more))
+
+    def in_range(self, start=None, end=None) -> "LLMUsageRecordQuery":
+        """Filter to ``start <= created_at < end``. Both bounds optional."""
+        q = self
+        if start is not None:
+            q = q._with(LLMUsageRecord.created_at >= start)
+        if end is not None:
+            q = q._with(LLMUsageRecord.created_at < end)
+        return q
+
+    def scoped(self, organization_id=None, project_id=None, user_id=None,
+               model=None, task_type=None, provider=None) -> "LLMUsageRecordQuery":
+        q = self
+        for column, value in (
+            (LLMUsageRecord.organization_id, organization_id),
+            (LLMUsageRecord.project_id, project_id),
+            (LLMUsageRecord.user_id, user_id),
+            (LLMUsageRecord.model, model),
+            (LLMUsageRecord.task_type, task_type),
+            (LLMUsageRecord.provider, provider),
+        ):
+            if value is not None:
+                q = q._with(column == str(value))
+        return q
+
+    def successful(self) -> "LLMUsageRecordQuery":
+        return self._with(LLMUsageRecord.success.is_(True))
+
+    def statement(self) -> Select:
+        """``SELECT`` of the matching rows, newest first (old ``Meta.ordering``)."""
+        return select(LLMUsageRecord).where(*self._criteria).order_by(LLMUsageRecord.created_at.desc())
+
+    def all(self) -> List["LLMUsageRecord"]:
+        from apis.db import session_scope
+
+        with session_scope() as s:
+            return list(s.scalars(self.statement()))
+
+    def count(self) -> int:
+        from apis.db import session_scope
+
+        with session_scope() as s:
+            return s.scalar(select(func.count(LLMUsageRecord.id)).where(*self._criteria)) or 0
+
+    def totals(self) -> dict:
+        """Single-row summary dict. Missing sums come back as 0 / Decimal 0."""
+        from apis.db import session_scope
+
+        aggregates = _llm_rollup_aggregates()
+        stmt = select(*(expr.label(name) for name, expr in aggregates.items())).where(*self._criteria)
+        with session_scope() as s:
+            raw = dict(s.execute(stmt).one()._mapping)
+        zero = Decimal("0")
+        for key in _LLM_COUNT_KEYS:
+            raw[key] = int(raw.get(key) or 0)
+        for key in _LLM_COST_KEYS:
+            raw[key] = raw.get(key) if raw.get(key) is not None else zero
+        return raw
+
+    def rollup(self, *group_by: str) -> list:
+        """``values(*group_by).annotate(<all aggregates>)`` ordered by cost desc."""
+        from apis.db import session_scope
+
+        if not group_by:
+            return [self.totals()]
+        group_cols = [getattr(LLMUsageRecord, name) for name in group_by]
+        aggregates = _llm_rollup_aggregates()
+        stmt = (
+            select(*(col.label(name) for col, name in zip(group_cols, group_by)),
+                   *(expr.label(name) for name, expr in aggregates.items()))
+            .where(*self._criteria)
+            .group_by(*group_cols)
+            # Django's order_by("-total_cost") on PostgreSQL sorts NULLs first.
+            .order_by(aggregates["total_cost"].desc().nulls_first())
+        )
+        with session_scope() as s:
+            rows = [dict(r._mapping) for r in s.execute(stmt)]
+        for row in rows:
+            for key in _LLM_COUNT_KEYS:
+                if row.get(key) is not None:
+                    row[key] = int(row[key])
+        return rows

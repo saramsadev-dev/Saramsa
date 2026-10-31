@@ -1,4 +1,4 @@
-from django.test import SimpleTestCase
+from unittest import TestCase as SimpleTestCase
 
 from aiCore.services.circuit_breaker import CircuitBreaker, CLOSED, OPEN, HALF_OPEN
 

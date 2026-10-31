@@ -4,32 +4,28 @@ import json
 from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
-from rest_framework.test import APIClient
-
 from billing.models import UsageRecord
 from billing.quota import _current_period as current_period
 from billing.tests.helpers import make_admin_user
-from feedback_analysis.views.file_upload_views import FeedbackFileUploadView
+from tests.base import DBTestCase as TestCase
+from tests.factories import create, get
 
 
 def _json_file():
     payload = json.dumps({"comments": ["nice product", "could be better"]}).encode()
-    return SimpleUploadedFile(
-        "feedback.json", payload, content_type="application/json"
-    )
+    f = BytesIO(payload)
+    f.name = "feedback.json"
+    return f
 
 
 class FileUploadQuotaTest(TestCase):
     def setUp(self):
         self.user = make_admin_user("upload-user")
-        self.client = APIClient()
+        super().setUp()
         self.client.force_authenticate(user=self.user)
 
     def test_returns_429_when_analysis_quota_exhausted_and_skips_processing(self):
-        UsageRecord.objects.create(
-            user_id=self.user.id, period=current_period(), analysis_count=50
+        create(UsageRecord, user_id=self.user.id, period=current_period(), analysis_count=50
         )
         # Project context is resolved before the quota check (so the charge can
         # land on the project's owning org, not the user's active org). Mock it
@@ -39,7 +35,7 @@ class FileUploadQuotaTest(TestCase):
         with patch(
             "feedback_analysis.services.task_service.process_feedback_task.delay"
         ) as task_delay, patch(
-            "feedback_analysis.views.file_upload_views.get_analysis_service"
+            "feedback_analysis.routers.get_analysis_service"
         ) as analysis_factory:
             analysis_factory.return_value = MagicMock(
                 ensure_project_context=MagicMock(
@@ -56,6 +52,8 @@ class FileUploadQuotaTest(TestCase):
         task_delay.assert_not_called()
 
     def test_under_quota_increments_analysis_count(self):
+        from feedback_analysis.routers import FeedbackFileUploadView
+
         # Stub taxonomy resolution and Celery dispatch; gate runs for real.
         # The view now returns 202 with a task_id when the analysis is queued.
         with patch.object(
@@ -65,7 +63,7 @@ class FileUploadQuotaTest(TestCase):
         ), patch(
             "feedback_analysis.services.task_service.process_feedback_task.delay"
         ) as task_delay, patch(
-            "feedback_analysis.views.file_upload_views.get_analysis_service"
+            "feedback_analysis.routers.get_analysis_service"
         ) as analysis_factory:
             task_delay.return_value = MagicMock(id="fake-task-123")
             analysis_factory.return_value = MagicMock(
@@ -80,9 +78,9 @@ class FileUploadQuotaTest(TestCase):
                 format="multipart",
             )
 
-        self.assertEqual(resp.status_code, 202, resp.content)
+        self.assertEqual(resp.status_code, 202, resp.data)
         task_delay.assert_called_once()
-        rec = UsageRecord.objects.get(
+        rec = get(UsageRecord, 
             user_id=self.user.id, period=current_period()
         )
         self.assertEqual(rec.analysis_count, 1)

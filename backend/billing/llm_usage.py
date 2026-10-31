@@ -226,9 +226,7 @@ def record_llm_usage(
         except (TypeError, ValueError):
             latency = None
 
-        from .models import LLMUsageRecord
-
-        return LLMUsageRecord.objects.create(
+        return _insert_record(
             organization_id=_clean_id(organization_id),
             project_id=_clean_id(project_id),
             user_id=_clean_id(user_id),
@@ -255,7 +253,7 @@ def record_llm_usage(
             latency_ms=latency,
             success=bool(success),
             error=(str(error)[:4000] if error else None),
-            metadata=metadata or {},
+            metadata_=metadata or {},
         )
     except Exception:
         # Tracking must never break the caller. Log loudly, return None.
@@ -266,19 +264,32 @@ def record_llm_usage(
         return None
 
 
-async def arecord_llm_usage(**kwargs):
-    """Async wrapper for :func:`record_llm_usage` (it touches the ORM).
+def _insert_record(**values):
+    """Persist one ledger row and return it (detached, attributes loaded)."""
+    from apis.db import session_scope
 
-    ``thread_sensitive=True`` (the default) deliberately: it reuses the single
-    shared sync executor thread, so the ledger write shares one DB connection
-    instead of opening — and leaking — a fresh connection per LLM call in a
-    long-lived Celery worker. Matches how ``billing.quota.record_usage`` is
-    already invoked from this path.
+    from .models import LLMUsageRecord
+
+    with session_scope() as s:
+        record = LLMUsageRecord(**values)
+        s.add(record)
+        s.flush()
+        return record
+
+
+async def arecord_llm_usage(**kwargs):
+    """Async wrapper for :func:`record_llm_usage` (it touches the DB).
+
+    Runs the synchronous write in a worker thread so the event loop is not
+    blocked. The session it opens borrows a connection from the shared
+    SQLAlchemy pool and returns it when the write commits, so a long-lived
+    Celery worker does not accumulate connections (the reason the Django
+    version pinned the write to one thread).
     """
     try:
-        from asgiref.sync import sync_to_async
+        import asyncio
 
-        return await sync_to_async(record_llm_usage)(**kwargs)
+        return await asyncio.to_thread(lambda: record_llm_usage(**kwargs))
     except Exception:
         logger.exception("Failed to record LLM usage (async)")
         return None
@@ -292,8 +303,8 @@ class UsageAccumulator:
     ``call_count`` set to the number of LLM calls observed. Aggregating rather
     than writing a row per call keeps the analysis path's DB writes bounded.
 
-    Also aggregates DB writes away from worker threads, which matters because
-    Django opens (and must close) a connection per thread.
+    Also aggregates DB writes away from worker threads, so a fan-out does not
+    check out one pooled DB connection per thread.
     """
 
     def __init__(

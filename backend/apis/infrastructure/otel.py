@@ -129,7 +129,6 @@ def setup_otel():
         # Azure-only: these exporters need the connection string. With console
         # mode alone there is nothing to attach them to, so they are skipped.
         if not has_azure:
-            _instrument_django()
             _instrument_psycopg2()
             _instrument_requests()
             _instrument_celery()
@@ -210,7 +209,6 @@ def setup_otel():
             logger.warning(f"Logs pipeline setup failed: {e}")
 
         # ── Auto-instrumentation ──
-        _instrument_django()
         _instrument_psycopg2()
         _instrument_requests()
         _instrument_celery()
@@ -224,10 +222,10 @@ def setup_otel():
 
 # ── Auto-instrumentors (isolated so one failure doesn't block others) ──
 
-def _instrument_django():
-    """Kept as a no-op hook: HTTP spans now come from the ASGI middleware that
-    ``instrument_asgi_app`` installs on the FastAPI app."""
-    return None
+# HTTP request spans come from the ASGI middleware that instrument_asgi_app()
+# installs on the FastAPI app (there is no framework auto-instrumentor).
+
+DEFAULT_EXCLUDED_URLS = r"://[^/]+/$"
 
 
 def instrument_asgi_app(app):
@@ -243,7 +241,7 @@ def instrument_asgi_app(app):
     try:
         from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 
-        excluded = os.environ.get("OTEL_PYTHON_FASTAPI_EXCLUDED_URLS", r"://[^/]+/$")
+        excluded = os.environ.get("OTEL_PYTHON_FASTAPI_EXCLUDED_URLS", DEFAULT_EXCLUDED_URLS)
         return OpenTelemetryMiddleware(app, excluded_urls=excluded)
     except Exception as e:
         logger.warning(f"ASGI instrumentation failed: {e}")

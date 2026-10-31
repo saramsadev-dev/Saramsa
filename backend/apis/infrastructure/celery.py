@@ -43,6 +43,10 @@ def _configure_celery_logging(**_kwargs):
 
 
 app = Celery('saramsa', include=['feedback_analysis.tasks', 'feedback_analysis.services.task_service'])
+# Make this the default app in every thread, not only the importing one: sync
+# route handlers run in a thread pool, and there `@shared_task` would otherwise
+# bind to Celery's unconfigured fallback app (broker amqp://localhost).
+app.set_default()
 
 logger = logging.getLogger(__name__)
 

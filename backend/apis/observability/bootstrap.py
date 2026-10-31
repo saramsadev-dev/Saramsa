@@ -25,15 +25,15 @@ _lock = threading.Lock()
 _initialised = False
 
 
-def setup_observability(*, django_setup: bool = True, configure_logs: bool | None = None) -> bool:
+def setup_observability(*, configure_logs: bool = True) -> bool:
     """Start telemetry for this process. Returns True if it ran, False if
     already initialised.
 
     Parameters
     ----------
-    django_setup:
-        Apply the LOGGING config first (the name is kept from the Django era).
-        Pass False only from a caller that has already configured logging.
+    configure_logs:
+        Apply the LOGGING config first. Pass False only from a caller that has
+        already configured logging.
     """
     global _initialised
 
@@ -43,7 +43,7 @@ def setup_observability(*, django_setup: bool = True, configure_logs: bool | Non
             return False
         _initialised = True
 
-    if configure_logs if configure_logs is not None else django_setup:
+    if configure_logs:
         try:
             from apis.logging_config import configure_logging
 

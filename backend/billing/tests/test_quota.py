@@ -1,6 +1,6 @@
 """Tests for billing.quota — the credit-limit enforcement primitives."""
 
-from django.test import TestCase
+from unittest import TestCase
 
 from billing.models import BillingProfile, UsageRecord
 from billing.quota import (
@@ -9,6 +9,7 @@ from billing.quota import (
     check_quota,
     record_usage,
 )
+from tests.factories import count, create, get
 
 
 class CheckQuotaTest(TestCase):
@@ -16,8 +17,7 @@ class CheckQuotaTest(TestCase):
         check_quota("u1", "analysis")
 
     def test_at_limit_raises_with_correct_used_and_limit(self):
-        UsageRecord.objects.create(
-            user_id="u1", period=current_period(), analysis_count=50
+        create(UsageRecord, user_id="u1", period=current_period(), analysis_count=50
         )
         with self.assertRaises(QuotaExceeded) as ctx:
             check_quota("u1", "analysis")
@@ -26,8 +26,7 @@ class CheckQuotaTest(TestCase):
         self.assertEqual(ctx.exception.limit, 50)
 
     def test_above_limit_raises(self):
-        UsageRecord.objects.create(
-            user_id="u1", period=current_period(), analysis_count=999
+        create(UsageRecord, user_id="u1", period=current_period(), analysis_count=999
         )
         with self.assertRaises(QuotaExceeded):
             check_quota("u1", "analysis")
@@ -36,12 +35,10 @@ class CheckQuotaTest(TestCase):
         check_quota("u1", "made-up-resource")
 
     def test_uses_billing_profile_overrides_when_present(self):
-        BillingProfile.objects.create(
-            user_id="u1",
-            metadata={"quota_overrides": {"analysis_limit": 3}},
+        create(BillingProfile, user_id="u1",
+            metadata_={"quota_overrides": {"analysis_limit": 3}},
         )
-        UsageRecord.objects.create(
-            user_id="u1", period=current_period(), analysis_count=3
+        create(UsageRecord, user_id="u1", period=current_period(), analysis_count=3
         )
         with self.assertRaises(QuotaExceeded) as ctx:
             check_quota("u1", "analysis")
@@ -50,14 +47,11 @@ class CheckQuotaTest(TestCase):
     def test_creates_record_for_new_user_in_period(self):
         check_quota("brand-new-user", "analysis")
         self.assertTrue(
-            UsageRecord.objects.filter(
-                user_id="brand-new-user", period=current_period()
-            ).exists()
+            count(UsageRecord, user_id="brand-new-user", period=current_period()) > 0
         )
 
     def test_work_item_gen_resource_uses_separate_counter(self):
-        UsageRecord.objects.create(
-            user_id="u1",
+        create(UsageRecord, user_id="u1",
             period=current_period(),
             analysis_count=999,
             work_item_gen_count=0,
@@ -67,34 +61,31 @@ class CheckQuotaTest(TestCase):
 
 class RecordUsageTest(TestCase):
     def test_increments_field(self):
-        UsageRecord.objects.create(
-            user_id="u2", period=current_period(), analysis_count=3
+        create(UsageRecord, user_id="u2", period=current_period(), analysis_count=3
         )
         record_usage("u2", "analysis")
         record_usage("u2", "analysis")
-        rec = UsageRecord.objects.get(user_id="u2", period=current_period())
+        rec = get(UsageRecord, user_id="u2", period=current_period())
         self.assertEqual(rec.analysis_count, 5)
 
     def test_increments_work_item_gen_counter(self):
-        UsageRecord.objects.create(
-            user_id="u2", period=current_period(), work_item_gen_count=10
+        create(UsageRecord, user_id="u2", period=current_period(), work_item_gen_count=10
         )
         record_usage("u2", "work_item_gen", amount=2)
-        rec = UsageRecord.objects.get(user_id="u2", period=current_period())
+        rec = get(UsageRecord, user_id="u2", period=current_period())
         self.assertEqual(rec.work_item_gen_count, 12)
 
     def test_unknown_resource_is_noop(self):
-        UsageRecord.objects.create(
-            user_id="u2", period=current_period(), analysis_count=0
+        create(UsageRecord, user_id="u2", period=current_period(), analysis_count=0
         )
         record_usage("u2", "made-up")
-        rec = UsageRecord.objects.get(user_id="u2")
+        rec = get(UsageRecord, user_id="u2")
         self.assertEqual(rec.analysis_count, 0)
 
     def test_creates_record_if_none_exists(self):
         """record_usage must upsert; .update() on an empty queryset silently no-ops."""
         record_usage("u3-fresh", "analysis")
-        rec = UsageRecord.objects.get(
+        rec = get(UsageRecord, 
             user_id="u3-fresh", period=current_period()
         )
         self.assertEqual(rec.analysis_count, 1)
@@ -115,14 +106,13 @@ class AtomicQuotaEnforcementTest(TestCase):
     """
 
     def test_record_usage_denies_charge_that_would_exceed_limit(self):
-        BillingProfile.objects.create(
-            user_id="atomic-u",
-            metadata={"quota_overrides": {"analysis_limit": 3}},
+        create(BillingProfile, user_id="atomic-u",
+            metadata_={"quota_overrides": {"analysis_limit": 3}},
         )
         # Exhaust the quota exactly to the limit.
         for _ in range(3):
             record_usage("atomic-u", "analysis")
-        rec = UsageRecord.objects.get(user_id="atomic-u", period=current_period())
+        rec = get(UsageRecord, user_id="atomic-u", period=current_period())
         self.assertEqual(rec.analysis_count, 3)
 
         # The next charge must be denied and must NOT move the counter.
@@ -130,15 +120,14 @@ class AtomicQuotaEnforcementTest(TestCase):
             record_usage("atomic-u", "analysis")
         self.assertEqual(ctx.exception.limit, 3)
         self.assertEqual(ctx.exception.used, 3)
-        rec.refresh_from_db()
+        rec = get(UsageRecord, id=rec.id)
         self.assertEqual(rec.analysis_count, 3)
 
     def test_record_usage_caps_counter_at_limit_under_repeated_charges(self):
         """Even if callers (which swallow record_usage errors) keep charging
         after the limit, the counter never exceeds the limit."""
-        BillingProfile.objects.create(
-            user_id="atomic-cap",
-            metadata={"quota_overrides": {"analysis_limit": 5}},
+        create(BillingProfile, user_id="atomic-cap",
+            metadata_={"quota_overrides": {"analysis_limit": 5}},
         )
         denied = 0
         for _ in range(20):
@@ -146,24 +135,23 @@ class AtomicQuotaEnforcementTest(TestCase):
                 record_usage("atomic-cap", "analysis")
             except QuotaExceeded:
                 denied += 1
-        rec = UsageRecord.objects.get(user_id="atomic-cap", period=current_period())
+        rec = get(UsageRecord, user_id="atomic-cap", period=current_period())
         self.assertEqual(rec.analysis_count, 5)
         self.assertEqual(denied, 15)
 
     def test_record_usage_rejects_amount_larger_than_remaining(self):
-        BillingProfile.objects.create(
-            user_id="atomic-amt",
-            metadata={"quota_overrides": {"analysis_limit": 10}},
+        create(BillingProfile, user_id="atomic-amt",
+            metadata_={"quota_overrides": {"analysis_limit": 10}},
         )
         record_usage("atomic-amt", "analysis", amount=8)
         # 8 + 5 = 13 > 10, so this must be denied and leave the counter at 8.
         with self.assertRaises(QuotaExceeded):
             record_usage("atomic-amt", "analysis", amount=5)
-        rec = UsageRecord.objects.get(user_id="atomic-amt", period=current_period())
+        rec = get(UsageRecord, user_id="atomic-amt", period=current_period())
         self.assertEqual(rec.analysis_count, 8)
         # A charge that exactly fits the remaining headroom succeeds.
         record_usage("atomic-amt", "analysis", amount=2)
-        rec.refresh_from_db()
+        rec = get(UsageRecord, id=rec.id)
         self.assertEqual(rec.analysis_count, 10)
 
 
@@ -175,8 +163,7 @@ class MissingLimitFailsClosedTest(TestCase):
         from unittest import mock
         import billing.quota as quota_mod
 
-        UsageRecord.objects.create(
-            user_id="fc-user", period=current_period(), analysis_count=0,
+        create(UsageRecord, user_id="fc-user", period=current_period(), analysis_count=0,
         )
         # Simulate a resolved-limits dict that is missing the analysis key.
         with mock.patch.object(quota_mod, "_get_limits", return_value={}):

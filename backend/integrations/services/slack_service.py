@@ -16,7 +16,7 @@ import requests
 from typing import Dict, List, Optional, Any, Set
 from datetime import datetime, timedelta, timezone
 
-from django.conf import settings
+from apis.config import settings
 from ..repositories import IntegrationsRepository
 from .encryption_service import get_encryption_service
 

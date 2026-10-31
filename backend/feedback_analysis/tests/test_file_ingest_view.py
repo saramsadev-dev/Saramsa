@@ -9,7 +9,8 @@ Covers:
 * Anonymous requests are rejected.
 
 The Celery broker, project storage and cache service are mocked so this test
-does not need Redis or PostgreSQL.
+does not need Redis. (Requests go through the FastAPI test client; the JWT
+user is a real row, so the database is used for authentication only.)
 """
 
 from __future__ import annotations
@@ -18,41 +19,42 @@ import io
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
-from rest_framework.test import APIRequestFactory, force_authenticate
+from authentication.models import UserAccount
+from tests import factories
+from tests.base import DBTestCase as TestCase
 
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
 
 
 def _admin_user():
-    user = MagicMock()
-    user.id = "test-user"
-    user.username = "tester"
-    user.is_authenticated = True
-    user.profile = {"role": "admin"}  # bypasses ProjectRolePermission
-    return user
+    return factories.create(
+        UserAccount,
+        id="test-user",
+        email="tester@example.com",
+        profile={"role": "admin"},  # bypasses ProjectRolePermission
+    )
 
 
-def _uploaded_file(path: Path, content_type: str) -> SimpleUploadedFile:
+def SimpleUploadedFile(name: str, content: bytes, content_type: str = "") -> io.BytesIO:
+    """Stand-in for Django's SimpleUploadedFile: a named in-memory file."""
+    f = io.BytesIO(content)
+    f.name = name
+    f.content_type = content_type
+    return f
+
+
+def _uploaded_file(path: Path, content_type: str) -> io.BytesIO:
     return SimpleUploadedFile(path.name, path.read_bytes(), content_type=content_type)
 
 
 class IngestEndpointTests(TestCase):
     def setUp(self):
-        from feedback_analysis.views.file_ingest_views import FeedbackFileIngestView
-        self.factory = APIRequestFactory()
-        self.view = FeedbackFileIngestView.as_view()
+        super().setUp()
         self.user = _admin_user()
 
     def _post(self, data):
-        request = self.factory.post(
-            "/api/insights/ingest/",
-            data,
-            format="multipart",
-        )
-        force_authenticate(request, user=self.user)
-        return self.view(request)
+        self.client.force_authenticate(self.user)
+        return self.client.post("/api/insights/ingest/", data, format="multipart")
 
     def _stub_seams(self, mock_analysis_svc, mock_task_factory, mock_cache):
         mock_analysis_svc.return_value.ensure_project_context.return_value = (
@@ -65,9 +67,9 @@ class IngestEndpointTests(TestCase):
         mock_cache.return_value = MagicMock()
         return task
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_pdf_upload_enqueues_task_with_extracted_comments(
         self, mock_analysis_svc, mock_task_factory, mock_cache
     ):
@@ -97,9 +99,9 @@ class IngestEndpointTests(TestCase):
         ]
         assert positional[3] == "proj-1"
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_txt_upload_enqueues_task_with_extracted_lines(
         self, mock_analysis_svc, mock_task_factory, mock_cache
     ):
@@ -118,9 +120,9 @@ class IngestEndpointTests(TestCase):
             "மூன்றாவது கருத்து",
         ]
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_docx_upload_enqueues_task_with_extracted_paragraphs(
         self, mock_analysis_svc, mock_task_factory, mock_cache
     ):
@@ -142,9 +144,9 @@ class IngestEndpointTests(TestCase):
             "I would love to see better keyboard shortcuts for the comment review queue.",
         ]
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_encrypted_pdf_returns_validation_error(
         self, mock_analysis_svc, mock_task_factory, mock_cache
     ):
@@ -160,9 +162,9 @@ class IngestEndpointTests(TestCase):
         body = str(response.data).lower()
         assert "encrypt" in body or "decrypt" in body
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_image_only_pdf_returns_validation_error(
         self, mock_analysis_svc, mock_task_factory, mock_cache
     ):
@@ -176,9 +178,9 @@ class IngestEndpointTests(TestCase):
         assert response.status_code == 400
         assert task.delay.call_count == 0
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_corrupt_docx_returns_validation_error(
         self, mock_analysis_svc, mock_task_factory, mock_cache
     ):
@@ -196,9 +198,9 @@ class IngestEndpointTests(TestCase):
         body = str(response.data).lower()
         assert "docx" in body
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_unsupported_extension_rejected(
         self, mock_analysis_svc, mock_task_factory, mock_cache
     ):
@@ -220,9 +222,9 @@ class IngestEndpointTests(TestCase):
         response = self._post({"project_id": "proj-1"})
         assert response.status_code == 400
 
-    @patch("feedback_analysis.views.file_ingest_views.get_cache_service")
-    @patch("feedback_analysis.views.file_ingest_views.get_process_feedback_task")
-    @patch("feedback_analysis.views.file_ingest_views.get_analysis_service")
+    @patch("feedback_analysis.routers.get_cache_service")
+    @patch("feedback_analysis.routers.get_process_feedback_task")
+    @patch("feedback_analysis.routers.get_analysis_service")
     def test_missing_project_id_returns_400(self, mock_analysis_svc, mock_task_factory, mock_cache):
         mock_cache.return_value = MagicMock()
         response = self._post({
@@ -231,9 +233,8 @@ class IngestEndpointTests(TestCase):
         assert response.status_code == 400
 
     def test_anonymous_request_rejected(self):
-        from feedback_analysis.views.file_ingest_views import FeedbackFileIngestView
-        view = FeedbackFileIngestView.as_view()
-        request = self.factory.post(
+        # No force_authenticate — request.user.is_authenticated is False.
+        response = self.client.post(
             "/api/insights/ingest/",
             {
                 "file": _uploaded_file(FIXTURES / "mock_feedback.txt", "text/plain"),
@@ -241,6 +242,4 @@ class IngestEndpointTests(TestCase):
             },
             format="multipart",
         )
-        # No force_authenticate — request.user.is_authenticated is False.
-        response = view(request)
         assert response.status_code in (401, 403)

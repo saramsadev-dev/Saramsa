@@ -12,7 +12,9 @@ from datetime import datetime, timezone
 import uuid
 import logging
 
-from django.db import transaction
+from sqlalchemy import select
+
+from apis.db import atomic, session_scope
 
 from ..repositories import ProjectTaxonomyRepository
 from ..models import Taxonomy
@@ -82,9 +84,8 @@ class TaxonomyService:
         # Create the new active row and archive prior actives inside ONE
         # transaction, taking a row lock on the project's existing taxonomies so
         # concurrent uploads for the same project can't interleave and leave two
-        # status="active" rows. select_for_update() is a no-op on sqlite (tests)
-        # but serializes on Postgres, which is where the race actually bites.
-        with transaction.atomic():
+        # status="active" rows (SELECT ... FOR UPDATE inside apis.db.atomic()).
+        with atomic():
             self._lock_project_taxonomies(project_id)
             next_version = max(1, self.taxonomy_repo.get_latest_version(project_id) + 1)
             taxonomy_doc = self._build_taxonomy_doc(
@@ -106,15 +107,15 @@ class TaxonomyService:
     def _lock_project_taxonomies(project_id: str) -> None:
         """Take a row lock on the project's taxonomies to serialize resolve-or-create.
 
-        Must be called inside a transaction.atomic() block. Evaluating the
-        queryset forces the SELECT ... FOR UPDATE. No-op on sqlite.
+        Must be called inside an apis.db.atomic() block (the session joins it);
+        the rows are locked with SELECT ... FOR UPDATE until that block ends.
         """
-        list(
-            Taxonomy.objects
-            .select_for_update()
-            .filter(project_id=project_id, type="taxonomy")
-            .values_list("id", flat=True)
-        )
+        with session_scope() as s:
+            s.scalars(
+                select(Taxonomy.id)
+                .where(Taxonomy.project_id == project_id, Taxonomy.type == "taxonomy")
+                .with_for_update()
+            ).all()
 
     @staticmethod
     def _build_taxonomy_doc(*, taxonomy_id, project_id, aspects, source, domain,
@@ -355,7 +356,7 @@ class TaxonomyService:
         # concurrent uploads for the same project can't clobber each other's
         # increment (the persisted value is authoritative, not the in-memory
         # copy the caller happened to be holding).
-        with transaction.atomic():
+        with atomic():
             self._lock_project_taxonomies(project_id)
             persisted = self.taxonomy_repo.get_by_id(taxonomy.get("id"), project_id)
             base = int((persisted or taxonomy).get("uploads_since_regen") or 0)

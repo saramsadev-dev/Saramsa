@@ -70,14 +70,13 @@ def main():
 
     email = args.email or env.get("TEST_USER_EMAIL") or "test.user@saramsa.local"
     password = args.password or env.get("TEST_USER_PASSWORD") or _generate_password()
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "apis.settings")
     if PROJECT_ROOT not in sys.path:
         sys.path.insert(0, PROJECT_ROOT)
     try:
-        import django
-        django.setup()
+        # Settings (apis.config) load backend/.env and validate on import.
+        import apis.config  # noqa: F401
     except Exception as e:
-        raise SystemExit(f"Failed to initialize Django: {e}")
+        raise SystemExit(f"Failed to load settings: {e}")
 
     from authentication.services import get_authentication_service
 

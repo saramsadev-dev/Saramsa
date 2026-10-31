@@ -1,3 +1,16 @@
+"""Sync api-registry.json with the API's OpenAPI schema.
+
+By default the schema is generated in-process from the FastAPI app
+(``create_app().openapi()``), so no running server is needed and it works even
+where the ``/api/schema/`` route is disabled (production serves it only with
+``ENABLE_OPENAPI_SCHEMA=true``). Pass ``--remote`` (or set
+``API_SCHEMA_SOURCE=remote``) to fetch ``<API_BASE_URL>/api/schema/`` from a
+deployed server instead.
+
+    python scripts/sync_api_registry_from_swagger.py            # in-process
+    python scripts/sync_api_registry_from_swagger.py --remote   # from API_BASE_URL
+"""
+
 import hashlib
 import json
 import os
@@ -6,6 +19,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRY_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "api-registry.json")
 DOTENV_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env")
 
@@ -61,6 +75,31 @@ def _fetch_schema(base_url):
         print(f"ERROR: Unexpected error fetching Swagger schema: {e}")
         print(f"  URL: {url}")
         sys.exit(1)
+
+
+def _local_schema():
+    """Build the OpenAPI document from the FastAPI app without serving it.
+
+    Importing the app needs settings, but generating the schema never touches
+    the database, Redis or Azure, so placeholders are fine for anything the
+    environment doesn't already provide.
+    """
+    if BACKEND_DIR not in sys.path:
+        sys.path.insert(0, BACKEND_DIR)
+    for key, value in {
+        "DEBUG": "True",
+        "SARAMSA_TESTING": "True",
+        "SECRET_KEY": "openapi-schema-export",
+        "ALLOWED_HOSTS": "localhost",
+        "DATABASE_URL": "postgresql://schema:schema@localhost:5432/schema",
+        "DB_SSL_REQUIRE": "false",
+        "ALLOW_IN_MEMORY_CACHE": "true",
+    }.items():
+        os.environ.setdefault(key, value)
+    print("Generating OpenAPI schema in-process (apis.main.create_app().openapi())")
+    from apis.main import create_app
+
+    return create_app().openapi()
 
 
 def _load_registry():
@@ -137,17 +176,22 @@ def _schema_hash(meta):
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
-def main():
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
     _load_dotenv(DOTENV_PATH)
-    base_url = os.getenv("API_BASE_URL", "").strip()
-    if not base_url:
-        # Only fall back to localhost when running locally (not in CI)
-        if os.getenv("CI") or os.getenv("GITHUB_ACTIONS"):
-            print("ERROR: API_BASE_URL is not set. Required in CI.")
-            return 1
-        base_url = "http://127.0.0.1:8000"
-        print(f"API_BASE_URL not set, using local fallback: {base_url}")
-    schema = _fetch_schema(base_url)
+    remote = "--remote" in argv or os.getenv("API_SCHEMA_SOURCE", "").strip().lower() == "remote"
+    if remote:
+        base_url = os.getenv("API_BASE_URL", "").strip()
+        if not base_url:
+            # Only fall back to localhost when running locally (not in CI)
+            if os.getenv("CI") or os.getenv("GITHUB_ACTIONS"):
+                print("ERROR: API_BASE_URL is not set. Required in CI with --remote.")
+                return 1
+            base_url = "http://127.0.0.1:8000"
+            print(f"API_BASE_URL not set, using local fallback: {base_url}")
+        schema = _fetch_schema(base_url)
+    else:
+        schema = _local_schema()
     registry = _load_registry()
 
     existing = {}
@@ -222,7 +266,7 @@ def main():
             print(f"  ~ {ep['method']} {ep['path']}  ({ep.get('name', '')})")
         print(
             "\nThe API contract changed for the endpoints above. For each one:\n"
-            "  1. Check the Django view — did the request/response shape change?\n"
+            "  1. Check the route handler — did the request/response shape change?\n"
             "  2. Update \"expected_status\", \"expect_json_keys\", and \"body\" in api-registry.json if needed\n"
             "  3. Remove the \"schema_changed\" flag once verified\n"
         )

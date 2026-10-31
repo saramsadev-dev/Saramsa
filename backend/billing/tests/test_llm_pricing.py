@@ -8,7 +8,9 @@ rather than "roughly right" floats.
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import SimpleTestCase, override_settings
+from unittest import TestCase as SimpleTestCase
+
+from apis.config import settings
 
 from billing import pricing
 from billing.pricing import (
@@ -121,7 +123,7 @@ class ReasoningTokenTests(PricingCacheMixin, SimpleTestCase):
         )
         self.assertEqual(cost.output_cost, Decimal("0.00020000"))
 
-    @override_settings(LLM_PRICING_OVERRIDES={
+    @patch.object(settings, "LLM_PRICING_OVERRIDES", {
         "reasoning-billed-separately": {
             "input_per_1k": "0.001",
             "output_per_1k": "0.004",
@@ -156,7 +158,7 @@ class CachedInputTests(PricingCacheMixin, SimpleTestCase):
         )
         self.assertLess(cached.input_cost, uncached.input_cost)
 
-    @override_settings(LLM_PRICING_OVERRIDES={
+    @patch.object(settings, "LLM_PRICING_OVERRIDES", {
         "no-cache-rate": {"input_per_1k": "0.001", "output_per_1k": "0.002"}
     })
     def test_no_cached_rate_falls_back_to_full_input_price(self):
@@ -186,7 +188,7 @@ class UnknownModelTests(PricingCacheMixin, SimpleTestCase):
 
 
 class OverrideTests(PricingCacheMixin, SimpleTestCase):
-    @override_settings(LLM_PRICING_OVERRIDES={"gpt-5-mini": {"input_per_1k": "0.999"}})
+    @patch.object(settings, "LLM_PRICING_OVERRIDES", {"gpt-5-mini": {"input_per_1k": "0.999"}})
     def test_settings_override_replaces_only_the_given_field(self):
         reset_pricing_cache()
         price = get_model_price("gpt-5-mini")

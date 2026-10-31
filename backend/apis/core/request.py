@@ -70,6 +70,9 @@ class UploadedFile:
     def tell(self) -> int:
         return self.file.tell()
 
+    def seekable(self) -> bool:  # zipfile / pypdf probe this (SpooledTemporaryFile lacks it on 3.10)
+        return True
+
     def chunks(self, chunk_size: int = 64 * 1024) -> Iterator[bytes]:
         self.file.seek(0)
         while True:
@@ -99,7 +102,7 @@ class ApiRequest:
         self.headers = raw.headers
         self.query_params = QueryDict(raw.query_params.multi_items())
         self.GET = self.query_params
-        self.data = data
+        self._data = data
         self.FILES = _Files(files, file_lists)
         self.COOKIES = dict(raw.cookies)
         self.user: Any = AnonymousUser()
@@ -113,6 +116,18 @@ class ApiRequest:
         if "content-type" in raw.headers:
             meta["CONTENT_TYPE"] = raw.headers["content-type"]
         self.META = meta
+
+    @property
+    def data(self) -> Any:
+        """Parsed body. JSON is parsed on first access, like DRF: a malformed
+        body only fails (400) for handlers or permissions that read it."""
+        if isinstance(self._data, _LazyJSON):
+            self._data = self._data.parse()
+        return self._data
+
+    @data.setter
+    def data(self, value: Any) -> None:
+        self._data = value
 
     def build_absolute_uri(self, location: Optional[str] = None) -> str:
         base = str(self.raw.base_url).rstrip("/")
@@ -134,6 +149,20 @@ class _Files(dict):
 
     def getlist(self, key: str) -> List[UploadedFile]:
         return list(self._lists.get(key, []))
+
+
+class _LazyJSON:
+    def __init__(self, body: bytes, content_type: str):
+        self.body = body
+        self.content_type = content_type
+
+    def parse(self) -> Any:
+        try:
+            return json.loads(self.body)
+        except ValueError as exc:
+            if self.content_type == "":
+                return {}
+            raise ParseError(f"JSON parse error - {exc}") from exc
 
 
 class AnonymousUser:
@@ -170,12 +199,7 @@ async def _parse_body(raw: Request):
     if len(body) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
         raise ParseError("Request body exceeded settings.DATA_UPLOAD_MAX_MEMORY_SIZE.")
     if content_type in ("application/json", "") or content_type.endswith("+json"):
-        try:
-            return json.loads(body), {}, {}
-        except ValueError as exc:
-            if content_type == "":
-                return {}, {}, {}
-            raise ParseError(f"JSON parse error - {exc}") from exc
+        return _LazyJSON(body, content_type), {}, {}
     return {}, {}, {}
 
 

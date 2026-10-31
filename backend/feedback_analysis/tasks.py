@@ -289,13 +289,17 @@ def _sync_one_source(source, slack_service, source_service, analysis_repo):
 def _get_existing_source_ids(analysis_repo, project_id):
     """Query existing source_ids for a project where source=slack."""
     try:
+        from sqlalchemy import select
+
+        from apis.db import session_scope
         from integrations.models import SlackFeedbackItem
 
-        return set(
-            SlackFeedbackItem.objects.filter(
-                project_id=project_id,
-            ).values_list("source_id", flat=True)
-        )
+        with session_scope() as s:
+            return set(
+                s.scalars(
+                    select(SlackFeedbackItem.source_id).where(SlackFeedbackItem.project_id == project_id)
+                ).all()
+            )
     except Exception:
         return set()
 
@@ -303,11 +307,13 @@ def _get_existing_source_ids(analysis_repo, project_id):
 def _store_feedback(analysis_repo, project_id, user_id, feedback_items):
     """Persist normalised feedback items into the database."""
     import uuid
+    from apis.db import session_scope
     from integrations.models import SlackFeedbackItem
 
     for item in feedback_items:
         try:
-            SlackFeedbackItem.objects.create(
+            with session_scope() as s:
+                s.add(SlackFeedbackItem(
                 id=f"sf_{uuid.uuid4().hex[:10]}",
                 project_id=project_id,
                 user_id=user_id,
@@ -316,7 +322,7 @@ def _store_feedback(analysis_repo, project_id, user_id, feedback_items):
                 source_channel=item["source_channel"],
                 author=item["author"],
                 feedback_created_at=item["created_at"],
-            )
+                ))
         except Exception as e:
             logger.warning(f"Failed to store feedback item: {e}")
 

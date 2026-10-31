@@ -1,6 +1,6 @@
 # Saramsa
 
-Saramsa is a full-stack application with a Next.js frontend, Django backend, Celery workers, and a Celery Ops dashboard.
+Saramsa is a full-stack application with a Next.js frontend, FastAPI + SQLAlchemy backend, Celery workers, and a Celery Ops dashboard.
 
 ## Prerequisites
 
@@ -68,7 +68,7 @@ Saramsa/
 ├── Procfile                 # Service definitions for honcho
 ├── saramsa-scripts/         # Start, kill, log, help scripts
 ├── saramsa-ai/              # Next.js frontend
-├── backend/                 # Django backend + Celery
+├── backend/                 # FastAPI backend (apis.main:app) + Celery
 │   └── venv/                # Python virtual environment
 └── celery_ops/              # Celery Ops dashboard
 ```

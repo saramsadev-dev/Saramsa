@@ -1,4 +1,4 @@
-# Base image for the Saramsa Django API — contains all Python dependencies.
+# Base image for the Saramsa API (FastAPI) — contains all Python dependencies.
 # Rebuilt only when requirements.txt changes (rare).
 # Tag with hash of requirements.txt for cache-busting.
 #

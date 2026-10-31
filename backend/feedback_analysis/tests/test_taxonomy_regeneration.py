@@ -20,7 +20,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from django.test import TestCase
+from tests import factories
+from tests.base import DBTestCase as TestCase
 
 from feedback_analysis.models import Taxonomy
 from feedback_analysis.services.taxonomy_service import TaxonomyService
@@ -31,9 +32,10 @@ class _RepoBackedTaxonomyTests(TestCase):
     project_id = "proj-regen-1"
 
     def setUp(self):
+        super().setUp()
         self.svc = TaxonomyService()
         # Satisfy the Taxonomy.project FK constraint.
-        Project.objects.create(id=self.project_id, name="Regen Test Project")
+        factories.create(Project, id=self.project_id, name="Regen Test Project")
 
     def _create(self, aspects, source="gpt", domain=None):
         return self.svc.create_initial_taxonomy(
@@ -116,10 +118,8 @@ class CreateArchiveAtomicityTests(_RepoBackedTaxonomyTests):
         self._create(["A"], source="gpt")
         self._create(["B"], source="auto_regenerate")
         latest = self._create(["C"], source="auto_regenerate")
-        actives = list(
-            Taxonomy.objects.filter(
-                project_id=self.project_id, type="taxonomy", status="active"
-            )
+        actives = factories.filter_(
+            Taxonomy, project_id=self.project_id, type="taxonomy", status="active"
         )
         self.assertEqual(len(actives), 1)
         self.assertEqual(actives[0].id, latest.get("id"))

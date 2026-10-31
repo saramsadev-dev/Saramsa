@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from apis.config import settings
 from apis.core.exceptions import register_exception_handlers
+from apis.core.routing import use_django_route_matching
 from apis.observability.bootstrap import setup_observability
 
 
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     )
     register_exception_handlers(app)
     _include_routers(app)
+    use_django_route_matching(app)
 
     from apis.infrastructure.middleware import (
         AzureHostValidationMiddleware,

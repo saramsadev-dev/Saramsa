@@ -36,12 +36,13 @@ class DevOpsService:
         WORKITEMS_V2_ENABLED=false to force the legacy V1 path.
 
         The test suite always uses V1 unless explicitly overridden, so
-        `manage.py test` never fires real LLM calls through the V2 path."""
+        the tests never fire real LLM calls through the V2 path."""
         import sys
+        from apis.config import settings
         override = os.getenv("WORKITEMS_V2_ENABLED")
         if override is not None:
             return override.strip().lower() in ("1", "true", "yes", "on")
-        if "test" in sys.argv:
+        if "test" in sys.argv or getattr(settings, "TESTING", False):
             return False
         return True
 
@@ -72,7 +73,7 @@ class DevOpsService:
                            process_template: str, company_name: Optional[str],
                            comments: Optional[List[Any]], user_id: Optional[str]) -> Optional[Dict[str, Any]]:
         """Run the V2 pipeline and adapt its result to the V1 response shape."""
-        from asgiref.sync import sync_to_async
+        from starlette.concurrency import run_in_threadpool
         from work_items.v2.pipeline import run_v2_pipeline
         from work_items.v2.adapter import pipeline_result_to_v1_response
 
@@ -86,9 +87,10 @@ class DevOpsService:
         if isinstance(analysis_data, dict):
             analysis_id = analysis_data.get("analysis_id") or analysis_data.get("id")
 
-        # thread_sensitive=False runs the sync pipeline off the event loop; the
+        # Run the sync pipeline off the event loop (worker thread); the
         # pipeline's LLM client then takes its no-running-loop fast path.
-        result = await sync_to_async(run_v2_pipeline, thread_sensitive=False)(
+        result = await run_in_threadpool(
+            run_v2_pipeline,
             rows,
             company_name=company_name or "Company",
             user_id=user_id,

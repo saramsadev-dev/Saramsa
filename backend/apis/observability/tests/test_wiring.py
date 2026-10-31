@@ -15,8 +15,9 @@ telemetry behaviour: no exporter runs and no connection string is needed.
 import importlib
 from unittest import mock
 
-from django.conf import settings
-from django.test import TestCase
+from unittest import TestCase
+
+from apis.logging_config import LOGGING
 
 from apis.observability.genai import log_token_usage
 
@@ -79,19 +80,19 @@ class DeferredImportTest(TestCase):
 
 
 class LoggingConfigTest(TestCase):
-    """settings.LOGGING names the correlation filter by dotted string."""
+    """apis.logging_config.LOGGING names the correlation filter by dotted string."""
 
     def test_correlation_filter_path_resolves(self):
         # A string path is invisible to import-time checks and to every
         # refactoring tool — a bad one surfaces as unformattable log records
         # at runtime, not as an ImportError at startup.
-        path = settings.LOGGING["filters"]["correlation"]["()"]
+        path = LOGGING["filters"]["correlation"]["()"]
         module_path, _, attr = path.rpartition(".")
 
         module = importlib.import_module(module_path)
         self.assertTrue(
             hasattr(module, attr),
-            f"settings.LOGGING points at {path}, which does not exist",
+            f"LOGGING points at {path}, which does not exist",
         )
 
     def test_filter_stamps_every_field_the_formatter_reads(self):

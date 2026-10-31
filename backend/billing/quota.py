@@ -19,7 +19,10 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional, Tuple
 
-from django.db import models as _  # noqa — ensure app registry is ready
+from sqlalchemy import select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from apis.db import session_scope
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +39,13 @@ def _resolve_active_org_id(user_id: str) -> Optional[str]:
     invisible behind quota fallback."""
     from authentication.models import UserAccount
     try:
-        user = UserAccount.objects.filter(id=str(user_id)).first()
-        if not user:
+        with session_scope() as s:
+            user_profile = s.scalar(select(UserAccount.profile).where(UserAccount.id == str(user_id)))
+            found = user_profile is not None
+        if not found:
             logger.warning("User not found; quota will use user-keyed fallback", extra={"user_id": user_id})
             return None
-        profile = user.profile or {}
+        profile = user_profile or {}
         org_id = profile.get("active_organization_id")
         if not org_id:
             logger.warning(
@@ -93,18 +98,38 @@ def _record_lookup_keys(user_id: str, organization_id: Optional[str] = None) -> 
     )
 
 
-def _get_or_create_record(user_id: str, organization_id: Optional[str] = None):
+def _get_or_create_by_keys(filter_kwargs: dict, defaults: dict):
+    """Race-safe get_or_create for UsageRecord.
+
+    ``INSERT ... ON CONFLICT DO NOTHING`` against the partial unique index that
+    covers the row (``uq_usage_org_period`` for org-keyed rows,
+    ``uq_usage_user_period`` for user-keyed ones), then read the row back. Two
+    concurrent first-creations therefore never produce duplicate rows.
+    """
     from .models import UsageRecord
+
+    if filter_kwargs.get("organization_id"):
+        conflict = dict(index_elements=["organization_id", "period"],
+                        index_where=text("(organization_id)::text > ''::text"))
+    else:
+        conflict = dict(index_elements=["user_id", "period"],
+                        index_where=text("(organization_id)::text = ''::text"))
+    values = {"user_id": "", **defaults, **filter_kwargs}
+    with session_scope() as s:
+        s.execute(pg_insert(UsageRecord).values(**values)
+                  .on_conflict_do_nothing(**conflict))
+        return s.scalars(select(UsageRecord).filter_by(**filter_kwargs)).one()
+
+
+def _get_or_create_record(user_id: str, organization_id: Optional[str] = None):
     filter_kwargs, defaults = _record_lookup_keys(user_id, organization_id)
-    record, _ = UsageRecord.objects.get_or_create(defaults=defaults, **filter_kwargs)
-    return record
+    return _get_or_create_by_keys(filter_kwargs, defaults)
 
 
 def get_or_create_record_for_org(user_id: str, org_id: Optional[str]):
     """Like _get_or_create_record but takes an ALREADY-resolved org (which may
     legitimately be None). Lets a caller needing both the record and the limits
     resolve the org once instead of twice."""
-    from .models import UsageRecord
     period = _current_period()
     if org_id:
         filter_kwargs = {"organization_id": str(org_id), "period": period}
@@ -112,8 +137,7 @@ def get_or_create_record_for_org(user_id: str, org_id: Optional[str]):
     else:
         filter_kwargs = {"organization_id": "", "user_id": str(user_id), "period": period}
         defaults = {}
-    record, _ = UsageRecord.objects.get_or_create(defaults=defaults, **filter_kwargs)
-    return record
+    return _get_or_create_by_keys(filter_kwargs, defaults)
 
 
 def get_limits_for_org(user_id: str, org_id: Optional[str]) -> dict:
@@ -139,12 +163,13 @@ def _limits_for_resolved_org(user_id: str, org_id: Optional[str]) -> dict:
     defaults = UsageRecord.default_limits()
     try:
         profile = None
-        if org_id:
-            profile = BillingProfile.objects.filter(organization_id=org_id).first()
-        if profile is None:
-            profile = BillingProfile.objects.filter(user_id=str(user_id)).first()
-        if profile and isinstance(profile.metadata, dict):
-            overrides = profile.metadata.get("quota_overrides") or {}
+        with session_scope() as s:
+            if org_id:
+                profile = s.scalars(select(BillingProfile).where(BillingProfile.organization_id == org_id)).first()
+            if profile is None:
+                profile = s.scalars(select(BillingProfile).where(BillingProfile.user_id == str(user_id))).first()
+        if profile and isinstance(profile.metadata_, dict):
+            overrides = profile.metadata_.get("quota_overrides") or {}
             for key in defaults:
                 if key in overrides:
                     defaults[key] = int(overrides[key])
@@ -238,7 +263,6 @@ def record_usage(user_id: str, resource: str, amount: int = 1, organization_id: 
     Pass `organization_id` to charge a specific workspace; omit it to fall back
     to the user's active org.
     """
-    from django.db.models import F
     from .models import UsageRecord
 
     if resource not in _RESOURCE_FIELDS:
@@ -256,13 +280,19 @@ def record_usage(user_id: str, resource: str, amount: int = 1, organization_id: 
     # Atomic conditional increment: the DB only applies the bump when the new
     # total stays within the limit, so check-and-increment happens in one
     # statement with no read-then-write race. 0 rows affected => over quota.
-    updated = (
-        UsageRecord.objects.filter(**{**filter_kwargs, f"{field}__lte": limit - amount})
-        .update(**{field: F(field) + amount})
-    )
+    column = getattr(UsageRecord, field)
+    with session_scope() as s:
+        updated = s.execute(
+            update(UsageRecord)
+            .filter_by(**filter_kwargs)
+            .where(column <= limit - amount)
+            .values({field: column + amount})
+            .execution_options(synchronize_session=False)
+        ).rowcount
     if not updated:
         # Re-read the current count for an accurate error; the row exists
         # because we just get_or_create'd it.
-        record = UsageRecord.objects.filter(**filter_kwargs).first()
+        with session_scope() as s:
+            record = s.scalars(select(UsageRecord).filter_by(**filter_kwargs)).first()
         used = getattr(record, field, limit) if record else limit
         raise QuotaExceeded(resource, limit, used)

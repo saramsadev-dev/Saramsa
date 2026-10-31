@@ -1,8 +1,6 @@
 from datetime import timedelta
 
-from django.test import TestCase
-from django.utils import timezone
-
+from apis.db import utcnow
 from authentication.models import UserAccount
 from integrations.models import (
     Organization,
@@ -11,30 +9,36 @@ from integrations.models import (
     ProjectLastViewed,
 )
 from integrations.services.project_service import ProjectService
+from tests.base import DBTestCase
+from tests.factories import count, create
 
 
-class ProjectLastViewedOrderingTest(TestCase):
+class ProjectLastViewedOrderingTest(DBTestCase):
     def setUp(self) -> None:
-        self.user = UserAccount.objects.create(
+        super().setUp()
+        self.user = create(
+            UserAccount,
             id="u-owner",
             email="owner@example.com",
             password="x",
             profile={"role": "user", "active_organization_id": "org-1"},
         )
-        self.user.is_authenticated = True
-        Organization.objects.create(id="org-1", name="Acme", slug="acme")
-        OrganizationMembership.objects.create(
-            id="mem-owner", organization_id="org-1", user=self.user, role="owner", status="active"
+        create(Organization, id="org-1", name="Acme", slug="acme")
+        create(
+            OrganizationMembership,
+            id="mem-owner", organization_id="org-1", user_id=self.user.id, role="owner", status="active",
         )
 
-        now = timezone.now()
-        self.old = Project.objects.create(
-            id="proj-old", user=self.user, organization_id="org-1",
+        now = utcnow()
+        self.old = create(
+            Project,
+            id="proj-old", user_id=self.user.id, organization_id="org-1",
             name="Old", description="", status="active", external_links=[],
             created_at=now - timedelta(days=2),
         )
-        self.new = Project.objects.create(
-            id="proj-new", user=self.user, organization_id="org-1",
+        self.new = create(
+            Project,
+            id="proj-new", user_id=self.user.id, organization_id="org-1",
             name="New", description="", status="active", external_links=[],
             created_at=now - timedelta(days=1),
         )
@@ -52,11 +56,13 @@ class ProjectLastViewedOrderingTest(TestCase):
         self.assertIsNotNone(projects[0]["lastViewedAt"])
 
     def test_most_recently_viewed_wins(self) -> None:
-        ProjectLastViewed.objects.create(
-            project=self.old, user=self.user, viewed_at=timezone.now() - timedelta(hours=1)
+        create(
+            ProjectLastViewed,
+            project_id=self.old.id, user_id=self.user.id, viewed_at=utcnow() - timedelta(hours=1),
         )
-        ProjectLastViewed.objects.create(
-            project=self.new, user=self.user, viewed_at=timezone.now(),
+        create(
+            ProjectLastViewed,
+            project_id=self.new.id, user_id=self.user.id, viewed_at=utcnow(),
         )
         projects = self.service.get_projects_by_user(self.user.id, organization_id="org-1")
         self.assertEqual([p["id"] for p in projects], ["proj-new", "proj-old"])
@@ -65,15 +71,16 @@ class ProjectLastViewedOrderingTest(TestCase):
         self.assertTrue(self.service.mark_project_viewed("proj-old", self.user.id))
         self.assertTrue(self.service.mark_project_viewed("proj-old", self.user.id))
         self.assertEqual(
-            ProjectLastViewed.objects.filter(user=self.user, project_id="proj-old").count(), 1
+            count(ProjectLastViewed, user_id=self.user.id, project_id="proj-old"), 1
         )
 
     def test_mark_viewed_denies_inaccessible_project(self) -> None:
-        stranger = UserAccount.objects.create(
+        stranger = create(
+            UserAccount,
             id="u-stranger", email="s@example.com", password="x",
             profile={"role": "user", "active_organization_id": "org-2"},
         )
         self.assertFalse(self.service.mark_project_viewed("proj-old", stranger.id))
-        self.assertFalse(
-            ProjectLastViewed.objects.filter(user=stranger, project_id="proj-old").exists()
+        self.assertEqual(
+            count(ProjectLastViewed, user_id=stranger.id, project_id="proj-old"), 0
         )

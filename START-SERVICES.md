@@ -37,7 +37,7 @@ saramsa start
 ## Services Started
 
 1. **Frontend (Next.js)** - http://localhost:3001
-2. **Backend (Django)** - http://127.0.0.1:8000
+2. **Backend (FastAPI, uvicorn)** - http://127.0.0.1:8000
 3. **Celery Worker** - Background task processing
 4. **Celery Ops (Monitoring UI)** - http://localhost:9800
 
@@ -61,7 +61,7 @@ If you see a warning about venv, make sure:
 
 If a port is already in use:
 - **3001**: Frontend - Stop other Next.js apps
-- **8000**: Backend - Stop other Django servers
+- **8000**: Backend - Stop other API servers (uvicorn)
 - **9800**: Celery Ops - Stop other instances
 
 If the existing listeners are from Saramsa itself, run:
@@ -154,7 +154,8 @@ If the script does not work, start services manually:
 # Terminal 1: Backend
 cd backend
 .\venv\Scripts\Activate.ps1
-python manage.py runserver
+python -m apis.cli feedback-analysis migrate-safe   # apply DB migrations (Alembic)
+python -m uvicorn apis.main:app --reload --host 127.0.0.1 --port 8000
 
 # Terminal 2: Celery Worker
 cd backend

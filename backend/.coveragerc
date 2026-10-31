@@ -1,6 +1,6 @@
 # Coverage.py config for the backend test suite.
 #
-# `coverage run --source=. manage.py test ...` will instrument every
+# `coverage run --source=. -m pytest ...` will instrument every
 # Python file under backend/ unless we tell it to skip things. Without
 # this scoping, vendored celery beats, OpenTelemetry shims, and the
 # legacy ML-pipeline code (zero tests) would tank the average and
@@ -25,6 +25,7 @@ omit =
 
     # Migrations — generated code, not application logic
     */migrations/*
+    alembic/*
 
     # Vendored / third-party / virtualenv
     venv/*
@@ -33,10 +34,9 @@ omit =
 
     # Settings / infrastructure boilerplate — exercised via integration
     # tests but coverage on import-time module code is misleading
-    apis/settings*.py
-    apis/wsgi.py
+    apis/config.py
     apis/asgi.py
-    manage.py
+    apis/cli.py
 
     # ML pipeline / heavy services — no unit tests today (Phase 6+)
     aiCore/*

@@ -5,12 +5,13 @@ Each extractor returns ``list[str]`` and raises ``ValueError`` with a
 user-friendly message when the file cannot be turned into comments. The
 caller (``FeedbackFileIngestView``) translates that into an HTTP 400.
 
-These are pure functions and intentionally have no Django dependency so they
-can be unit-tested without bootstrapping the wider feedback-analysis stack.
+These are pure functions and intentionally have no web-framework dependency so
+they can be unit-tested without bootstrapping the wider feedback-analysis stack.
 """
 
 from __future__ import annotations
 
+import io
 import logging
 import zipfile
 from typing import IO, List
@@ -27,6 +28,23 @@ logger = logging.getLogger(__name__)
 # explodes into gigabytes of XML once python-docx + lxml parse it.
 _DOCX_MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MB
 _DOCX_STREAM_CHUNK_BYTES = 64 * 1024
+
+
+def _binary_stream(file_obj):
+    """Return a fully seekable binary stream for zipfile/pypdf/python-docx.
+
+    The request layer's ``UploadedFile`` wrapper (``apis.core.request``) exposes
+    read/seek/tell but not the full IO protocol (``seekable`` ...) that Django's
+    UploadedFile proxied, and on Python 3.10 its underlying
+    ``SpooledTemporaryFile`` lacks ``seekable`` too. Such objects are copied
+    into memory (uploads are size-capped upstream)."""
+    if hasattr(file_obj, "seekable"):
+        return file_obj
+    try:
+        file_obj.seek(0)
+    except Exception:
+        pass
+    return io.BytesIO(file_obj.read())
 
 
 def _enforce_docx_size_cap(file_obj: IO[bytes]) -> None:
@@ -105,7 +123,7 @@ def extract_comments_from_text(file_obj: IO[bytes]) -> List[str]:
 def extract_comments_from_pdf(file_obj: IO[bytes]) -> List[str]:
     """Read a PDF upload and return one comment per non-empty extracted line."""
     try:
-        reader = PdfReader(file_obj)
+        reader = PdfReader(_binary_stream(file_obj))
     except PdfReadError as exc:
         raise ValueError(f"PDF could not be read: {exc}") from exc
 
@@ -176,6 +194,7 @@ def extract_comments_from_docx(file_obj: IO[bytes]) -> List[str]:
     # ZipInfo.file_size — a zip-bomb crafts the central directory to claim
     # a tiny size while the actual stream expands to gigabytes. The only
     # safe defense is to bound the bytes we actually decompress.
+    file_obj = _binary_stream(file_obj)
     _enforce_docx_size_cap(file_obj)
 
     try:

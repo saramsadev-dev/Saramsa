@@ -12,9 +12,9 @@ $follow = $Mode -eq "-f" -or $Mode -eq "--follow"
 
 $logMap = @{
     "frontend"        = $FrontendLog
-    "backend"         = $BackendDjangoLog
+    "backend"         = $BackendDirectLog
     "backend-honcho"  = $BackendLog
-    "celery"          = $CeleryDjangoLog
+    "celery"          = $CeleryDirectLog
     "celery-honcho"   = $CeleryLog
     "celery-ops"      = $CeleryOpsLog
     "system"          = $SystemLog
@@ -23,12 +23,12 @@ $logMap = @{
 
 # 'all' is synthesized live from multiple reliable sources rather than the
 # honcho-fanned .saramsa-all.log (which goes silent when honcho's stdout
-# pipe to a child breaks — common with Django on Windows). 'all-honcho'
+# pipe to a child breaks — common with Python children on Windows). 'all-honcho'
 # is kept as an escape hatch for the original combined-prefix view.
 if ($serviceKey -eq "all") {
     $sources = [ordered]@{
-        "backend"    = $BackendDjangoLog
-        "celery"     = $CeleryDjangoLog
+        "backend"    = $BackendDirectLog
+        "celery"     = $CeleryDirectLog
         "frontend"   = $FrontendLog
         "celery-ops" = $CeleryOpsLog
         "system"     = $SystemLog
@@ -61,7 +61,7 @@ $target = $logMap[$serviceKey]
 if (-not (Test-Path $target)) {
     Write-Host "[ERROR] Log file not found yet: $target" -ForegroundColor Red
     if ($serviceKey -in @("backend","celery")) {
-        Write-Host "These follow Django's direct logs at backend\logs\. Start the stack and send one request to create the file." -ForegroundColor Yellow
+        Write-Host "These follow the backend's direct logs at backend\logs\. Start the stack and send one request to create the file." -ForegroundColor Yellow
     } else {
         Write-Host "Run 'saramsa start' first to generate logs." -ForegroundColor Yellow
     }

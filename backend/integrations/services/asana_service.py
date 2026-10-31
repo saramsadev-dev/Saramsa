@@ -24,8 +24,10 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import httpx
-from django.db import transaction
-from django.utils import timezone as dj_timezone
+from sqlalchemy import delete, select
+from sqlalchemy.orm import selectinload
+
+from apis.db import atomic, session_scope, utcnow
 
 from feedback_analysis.models import Insight
 from ..models import AsanaTaskMapping, IntegrationAccount, Project
@@ -78,9 +80,11 @@ class AsanaService:
         })
         targets[saramsa_project_id] = existing_target
         config["asanaProjectTargets"] = targets
+        with session_scope() as s:
+            row = s.get(IntegrationAccount, integration_row.id)
+            row.config = config
+            row.updated_at = utcnow()
         integration_row.config = config
-        integration_row.updated_at = dj_timezone.now()
-        integration_row.save(update_fields=["config", "updated_at"])
 
         return targets[saramsa_project_id]
 
@@ -100,14 +104,16 @@ class AsanaService:
         is held across the Asana HTTP round-trips; contention is per-insight
         and negligible at this scale.
         """
-        with transaction.atomic():
-            # Lock only the insight row (of=("self",)); the join to project is
-            # not locked. select_for_update is a no-op on sqlite (tests).
-            Insight.objects.select_for_update(of=("self",)).filter(id=insight_id).first()
+        with atomic() as s:
+            # Lock only the insight row; the project is not locked.
+            s.scalars(select(Insight.id).where(Insight.id == insight_id).with_for_update()).first()
             return self._push_insight_locked(insight_id=insight_id)
 
     def _push_insight_locked(self, *, insight_id: str) -> Dict[str, Any]:
-        insight = Insight.objects.select_related("project").filter(id=insight_id).first()
+        with session_scope() as s:
+            insight = s.scalars(
+                select(Insight).options(selectinload(Insight.project)).where(Insight.id == insight_id)
+            ).first()
         if not insight:
             raise ValueError(f"Insight {insight_id} not found")
         if not insight.project:
@@ -122,7 +128,10 @@ class AsanaService:
         asana_project_gid = target["asana_project_gid"]
         insight_field_gid = target["custom_field_gids"][SARAMSA_INSIGHT_FIELD_NAME]
 
-        existing_mapping = AsanaTaskMapping.objects.filter(insight=insight).first()
+        with session_scope() as s:
+            existing_mapping = s.scalars(
+                select(AsanaTaskMapping).where(AsanaTaskMapping.insight_id == insight.id).limit(1)
+            ).first()
         body = self._task_body_for_insight(insight, asana_project_gid, insight_field_gid)
 
         if existing_mapping:
@@ -134,7 +143,8 @@ class AsanaService:
                     current_task=current,
                     desired_body=body,
                 )
-            existing_mapping.delete()
+            with session_scope() as s:
+                s.execute(delete(AsanaTaskMapping).where(AsanaTaskMapping.id == existing_mapping.id))
 
         adopted = self._search_by_insight_id(
             pat_token=pat_token,
@@ -250,17 +260,21 @@ class AsanaService:
     def _load_integration_for_project(
         self, saramsa_project_id: str
     ) -> tuple[IntegrationAccount, str]:
-        project = Project.objects.filter(id=saramsa_project_id).first()
+        with session_scope() as s:
+            project = s.get(Project, saramsa_project_id)
         if not project or not project.organization_id:
             raise ValueError(f"Project {saramsa_project_id} not found or has no organization")
         return self._load_integration(project.organization_id)
 
     def _load_integration(self, organization_id: str) -> tuple[IntegrationAccount, str]:
-        row = IntegrationAccount.objects.filter(
-            organization_id=str(organization_id),
-            provider="asana",
-            is_active=True,
-        ).first()
+        with session_scope() as s:
+            row = s.scalars(
+                select(IntegrationAccount).where(
+                    IntegrationAccount.organization_id == str(organization_id),
+                    IntegrationAccount.provider == "asana",
+                    IntegrationAccount.is_active.is_(True),
+                ).limit(1)
+            ).first()
         if not row:
             raise ValueError(f"Asana integration not configured for organization {organization_id}")
         encrypted = (row.credentials or {}).get("tokenEncrypted")
@@ -516,9 +530,13 @@ class AsanaService:
                 }
             },
         )
+        now = utcnow()
+        with session_scope() as s:
+            row = s.get(AsanaTaskMapping, mapping.id)
+            row.last_known_state_hash = new_hash
+            row.last_synced_at = now
         mapping.last_known_state_hash = new_hash
-        mapping.last_synced_at = dj_timezone.now()
-        mapping.save(update_fields=["last_known_state_hash", "last_synced_at", "updated_at"])
+        mapping.last_synced_at = now
         return {
             "asana_task_gid": mapping.asana_task_gid,
             "permalink_url": current_task.get("permalink_url", ""),
@@ -534,15 +552,18 @@ class AsanaService:
         asana_task_gid: str,
         asana_project_gid: str,
     ) -> AsanaTaskMapping:
-        mapping = AsanaTaskMapping.objects.create(
-            id=f"atm_{uuid.uuid4().hex[:12]}",
-            organization_id=insight.project.organization_id,
-            insight=insight,
-            integration=integration_row,
-            asana_task_gid=asana_task_gid,
-            asana_project_gid=asana_project_gid,
-            last_synced_at=dj_timezone.now(),
-        )
+        with session_scope() as s:
+            mapping = AsanaTaskMapping(
+                id=f"atm_{uuid.uuid4().hex[:12]}",
+                organization_id=insight.project.organization_id,
+                insight_id=insight.id,
+                integration_id=integration_row.id,
+                asana_task_gid=asana_task_gid,
+                asana_project_gid=asana_project_gid,
+                last_synced_at=utcnow(),
+            )
+            s.add(mapping)
+            s.flush()
         return mapping
 
     def _state_hash(self, body: Dict[str, Any]) -> str:

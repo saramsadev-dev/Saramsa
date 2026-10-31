@@ -22,7 +22,6 @@ if os.path.isdir(celery_ops_dir) and celery_ops_dir not in sys.path:
 # Initialize OpenTelemetry for the celery_ops uvicorn process. The worker and
 # beat subprocesses are separate processes and initialize their own pipelines
 # via Celery signals.
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "apis.settings")
 sys.path.insert(0, workdir)
 try:
     from apis.observability.bootstrap import setup_observability

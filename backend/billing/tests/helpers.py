@@ -2,15 +2,17 @@
 
 from authentication.authentication import AppUser
 from authentication.models import UserAccount
+from tests.factories import create
 
 
 def make_admin_user(uid="test-admin"):
-    """Create a UserAccount + return an AppUser wrapper recognised by DRF auth.
+    """Create a UserAccount + return an AppUser wrapper recognised by the auth layer.
 
     The wrapper carries `is_authenticated = True` and a profile.role of "admin"
     so it bypasses ProjectRolePermission checks.
     """
-    UserAccount.objects.create(
+    create(
+        UserAccount,
         id=uid,
         email=f"{uid}@test.local",
         password="h",

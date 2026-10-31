@@ -2,7 +2,9 @@ import re
 import uuid
 from typing import Any, Dict, List, Optional
 
-from django.db import transaction
+from sqlalchemy import delete, select
+
+from apis.db import atomic, session_scope
 
 from ..repositories import IntegrationsRepository
 from authentication.repositories import UserRepository
@@ -179,20 +181,10 @@ class OrganizationService:
             raise ValueError("Owner membership cannot be removed.")
         if str(target_user_id) == str(actor_user_id):
             raise ValueError("Use another admin account to remove yourself from the workspace.")
-        from authentication.models import UserAccount
-
-        with transaction.atomic():
+        with atomic():
             self.repo.delete_project_roles_for_user_in_organization(organization_id, target_user_id)
             self.repo.delete_organization_membership(organization_id, target_user_id)
-
-            user = UserAccount.objects.filter(id=str(target_user_id)).first()
-            if user:
-                profile = user.profile or {}
-                if profile.get("active_organization_id") == organization_id:
-                    remaining = self.list_organizations_for_user(str(target_user_id))
-                    profile["active_organization_id"] = remaining[0]["id"] if remaining else None
-                    user.profile = profile
-                    user.save(update_fields=["profile", "updated_at"])
+            self._reassign_active_organization(str(target_user_id), organization_id)
         return self.list_members(organization_id, actor_user_id)
 
     def update_organization(
@@ -241,7 +233,7 @@ class OrganizationService:
         if not target_membership:
             raise ValueError("Target user is not a member of this workspace.")
 
-        with transaction.atomic():
+        with atomic():
             # Demote current owner first so the upsert below doesn't see two
             # owner rows in transit, but keep both writes in one transaction
             # so a failure can't strand the workspace without an owner.
@@ -253,14 +245,33 @@ class OrganizationService:
             )
         return self.list_members(organization_id, str(actor_user_id))
 
+    def _reassign_active_organization(self, user_id: str, organization_id: str) -> None:
+        """If ``user_id``'s active workspace is ``organization_id``, point it at
+        one of their remaining workspaces (or clear it)."""
+        from authentication.models import UserAccount
+
+        with session_scope() as s:
+            user = s.get(UserAccount, str(user_id))
+            if not user:
+                return
+            profile = dict(user.profile or {})
+            if profile.get("active_organization_id") == organization_id:
+                remaining = self.list_organizations_for_user(str(user_id))
+                profile["active_organization_id"] = remaining[0]["id"] if remaining else None
+                user.profile = profile
+
     def _cleanup_billing_for_organization(self, organization_id: str) -> None:
         from billing.models import BillingProfile, UsageRecord
-        from billing.services import StripeBillingService
 
-        profiles = list(BillingProfile.objects.filter(organization_id=str(organization_id)))
-        if not profiles:
-            UsageRecord.objects.filter(organization_id=str(organization_id)).delete()
-            return
+        with session_scope() as s:
+            profiles = list(
+                s.scalars(select(BillingProfile).where(BillingProfile.organization_id == str(organization_id)))
+            )
+            if not profiles:
+                s.execute(delete(UsageRecord).where(UsageRecord.organization_id == str(organization_id)))
+                return
+
+        from billing.services import StripeBillingService
 
         billing_service = StripeBillingService()
         stripe_client = None
@@ -285,8 +296,9 @@ class OrganizationService:
                         "Failed to cancel the workspace Stripe subscription. Resolve billing before deleting the workspace."
                     ) from exc
 
-        BillingProfile.objects.filter(organization_id=str(organization_id)).delete()
-        UsageRecord.objects.filter(organization_id=str(organization_id)).delete()
+        with session_scope() as s:
+            s.execute(delete(BillingProfile).where(BillingProfile.organization_id == str(organization_id)))
+            s.execute(delete(UsageRecord).where(UsageRecord.organization_id == str(organization_id)))
 
     def delete_organization(self, organization_id: str, actor_user_id: str) -> Dict[str, Any]:
         """Hard-delete a workspace. Cascades to memberships, prompt
@@ -300,32 +312,25 @@ class OrganizationService:
 
         from ..models import Organization
 
-        organization = Organization.objects.filter(id=organization_id).first()
-        if not organization:
+        with session_scope() as s:
+            exists = s.get(Organization, organization_id) is not None
+        if not exists:
             raise ValueError("Workspace not found.")
 
         # Reassign every user whose active org was this one to one of
         # their remaining workspaces (or clear it). This avoids the
         # frontend showing "no workspace" with a broken state.
-        from authentication.models import UserAccount
-
         memberships = self.repo.list_organization_memberships(organization_id)
         affected_user_ids = [m["userId"] for m in memberships]
 
-        with transaction.atomic():
+        with atomic() as s:
             self._cleanup_billing_for_organization(organization_id)
-            organization.delete()
+            # FK ON DELETE CASCADE removes memberships, projects, etc.
+            s.execute(delete(Organization).where(Organization.id == organization_id))
+            s.flush()
 
             for uid in affected_user_ids:
-                user = UserAccount.objects.filter(id=uid).first()
-                if not user:
-                    continue
-                profile = user.profile or {}
-                if profile.get("active_organization_id") == organization_id:
-                    remaining = self.list_organizations_for_user(uid)
-                    profile["active_organization_id"] = remaining[0]["id"] if remaining else None
-                    user.profile = profile
-                    user.save(update_fields=["profile", "updated_at"])
+                self._reassign_active_organization(uid, organization_id)
 
         return {"deleted_organization_id": organization_id}
 

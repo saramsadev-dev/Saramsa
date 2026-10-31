@@ -1,25 +1,20 @@
-from django.test import TestCase
 from unittest.mock import Mock, patch
-
-from rest_framework.test import APIRequestFactory, force_authenticate
 
 from authentication.models import UserAccount
 from authentication.permissions import IsProjectAdmin
-from feedback_analysis.views.insights_views import UserStoryBulkDeleteView, UserStoryDeleteView, UserStoryUpdateView
 from integrations.models import FeedbackSource, IntegrationAccount, Organization, OrganizationMembership, Project
+from integrations.routers import ProjectRolesView
 from integrations.services.integration_service import IntegrationService
 from integrations.services.encryption_service import get_encryption_service
 from integrations.services.organization_service import OrganizationService
 from integrations.services.project_service import ProjectService
 from integrations.services.source_service import SourceService
-from integrations.views.integration_views import create_azure_integration
-from integrations.views.project_views import ProjectRolesView
-from integrations.views.source_views import feedback_source_sync_now
 from apis.infrastructure.storage_service import storage_service
-from feedback_analysis.tasks import _sync_one_source
-from work_items.models import UserStory, WorkItemCandidate
-from work_items.services.devops_service import DevOpsService
-from work_items.views.review_views import CandidateBatchApproveView
+from tests.base import DBTestCase
+from tests.factories import count, create, get
+
+# Cross-app imports (feedback_analysis / work_items) are done inside the tests
+# that need them so the integrations-only tests run independently.
 
 
 class _RequestUser:
@@ -33,9 +28,8 @@ class _FakeRequest:
     """Minimal request stub for permission-class unit tests.
 
     Permission classes only read `request.user`, `request.query_params`,
-    `request.data`, and `request.path`; spinning up a full DRF request via
-    APIRequestFactory pulls in middleware/authentication that these tests
-    don't exercise.
+    `request.data`, and `request.path`; going through the HTTP client pulls
+    in authentication that these tests don't exercise.
     """
     def __init__(self, user, query_params=None, data=None, path=""):
         self.user = user
@@ -49,53 +43,51 @@ class _View:
         self.kwargs = kwargs
 
 
-class ProjectPermissionAndIntegrationRbacTest(TestCase):
+class ProjectPermissionAndIntegrationRbacTest(DBTestCase):
     def setUp(self) -> None:
-        self.factory = APIRequestFactory()
-        self.owner_user = UserAccount.objects.create(
+        super().setUp()
+        self.owner_user = create(UserAccount,
             id="u-owner",
             email="owner@example.com",
             password="x",
             profile={"role": "user", "active_organization_id": "org-1"},
         )
-        self.admin_user = UserAccount.objects.create(
+        self.admin_user = create(UserAccount,
             id="u-admin",
             email="admin@example.com",
             password="x",
             profile={"role": "user", "active_organization_id": "org-1"},
         )
-        self.member_user = UserAccount.objects.create(
+        self.member_user = create(UserAccount,
             id="u-member",
             email="member@example.com",
             password="x",
             profile={"role": "user", "active_organization_id": "org-1"},
         )
-        self.outsider_user = UserAccount.objects.create(
+        self.outsider_user = create(UserAccount,
             id="u-outsider",
             email="outsider@example.com",
             password="x",
             profile={"role": "user", "active_organization_id": "org-2"},
         )
-        for user in (self.owner_user, self.admin_user, self.member_user, self.outsider_user):
-            user.is_authenticated = True
 
-        org = Organization.objects.create(id="org-1", name="Acme", slug="acme")
-        other_org = Organization.objects.create(id="org-2", name="Other", slug="other")
-        OrganizationMembership.objects.create(
-            id="mem-owner", organization=org, user=self.owner_user, role="owner", status="active"
+        org = create(Organization,id="org-1", name="Acme", slug="acme")
+        other_org = create(Organization,id="org-2", name="Other", slug="other")
+        create(OrganizationMembership,
+            id="mem-owner", organization_id=org.id, user_id=self.owner_user.id, role="owner", status="active"
         )
-        OrganizationMembership.objects.create(
-            id="mem-admin", organization=org, user=self.admin_user, role="admin", status="active"
+        create(OrganizationMembership,
+            id="mem-admin", organization_id=org.id, user_id=self.admin_user.id, role="admin", status="active"
         )
-        OrganizationMembership.objects.create(
-            id="mem-member", organization=org, user=self.member_user, role="member", status="active"
+        create(OrganizationMembership,
+            id="mem-member", organization_id=org.id, user_id=self.member_user.id, role="member", status="active"
         )
-        OrganizationMembership.objects.create(
-            id="mem-outsider", organization=other_org, user=self.outsider_user, role="member", status="active"
+        create(OrganizationMembership,
+            id="mem-outsider", organization_id=other_org.id, user_id=self.outsider_user.id, role="member", status="active"
         )
-        Project.objects.create(
+        create(Project,
             id="proj-1",
-            user=self.owner_user,
+            user_id=self.owner_user.id,
             organization_id="org-1",
             name="Workspace Project",
             description="",
@@ -127,11 +119,11 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             lambda project_id: {"id": project_id, "userId": self.owner_user.id, "organizationId": "org-1"},
         ):
             self.assertTrue(ProjectService().delete_project("proj-1", self.admin_user.id))
-        self.assertFalse(Project.objects.filter(id="proj-1").exists())
+        self.assertFalse(count(Project, id="proj-1"))
 
     def test_member_cannot_manage_integrations(self) -> None:
         service = IntegrationService()
-        with self.assertRaisesMessage(ValueError, "Only workspace admins can manage integrations."):
+        with self.assertRaisesRegex(ValueError, "Only workspace admins can manage integrations."):
             service.get_external_projects(
                 self.member_user.id,
                 "azure",
@@ -152,7 +144,8 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
         self.assertIsNone(storage_service.get_project_role_for_user("proj-1", self.outsider_user.id))
 
     def test_legacy_azure_fetch_requires_workspace_admin(self) -> None:
-        request = self.factory.post(
+        self.client.force_authenticate(self.member_user)
+        response = self.client.post(
             "/api/integrations/azure/",
             {
                 "organization": "acme-devops",
@@ -161,14 +154,14 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             },
             format="json",
         )
-        force_authenticate(request, user=self.member_user)
-        response = create_azure_integration(request)
         self.assertEqual(response.status_code, 400)
         self.assertIn("workspace admins", response.data.get("detail", "").lower())
 
     def test_project_editor_can_update_and_delete_workspace_user_story(self) -> None:
+        from work_items.models import UserStory
+
         storage_service.upsert_project_role("proj-1", self.member_user.id, "editor", actor_id=self.admin_user.id)
-        UserStory.objects.create(
+        create(UserStory,
             id="story-1",
             project_id="proj-1",
             user_id=self.owner_user.id,
@@ -178,42 +171,42 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             work_items=[],
         )
 
-        update_request = self.factory.put(
+        self.client.force_authenticate(self.member_user)
+        update_response = self.client.put(
             "/api/insights/user-stories/story-1/",
             {"title": "Updated title"},
             format="json",
         )
-        force_authenticate(update_request, user=self.member_user)
-        update_response = UserStoryUpdateView.as_view()(update_request, user_story_id="story-1")
         self.assertEqual(update_response.status_code, 200)
-        self.assertEqual(UserStory.objects.get(id="story-1").title, "Updated title")
+        self.assertEqual(get(UserStory, id="story-1").title, "Updated title")
 
-        delete_request = self.factory.delete("/api/insights/user-stories/story-1/delete/")
-        force_authenticate(delete_request, user=self.member_user)
-        delete_response = UserStoryDeleteView.as_view()(delete_request, user_story_id="story-1")
+        delete_response = self.client.delete("/api/insights/user-stories/story-1/delete/")
         self.assertEqual(delete_response.status_code, 200)
-        self.assertFalse(UserStory.objects.filter(id="story-1").exists())
+        self.assertFalse(count(UserStory, id="story-1"))
 
     def test_project_editor_can_bulk_delete_workspace_user_stories(self) -> None:
-        storage_service.upsert_project_role("proj-1", self.member_user.id, "editor", actor_id=self.admin_user.id)
-        UserStory.objects.create(id="story-2", project_id="proj-1", user_id=self.owner_user.id, title="A", payload={}, work_items=[])
-        UserStory.objects.create(id="story-3", project_id="proj-1", user_id=self.owner_user.id, title="B", payload={}, work_items=[])
+        from work_items.models import UserStory
 
-        request = self.factory.delete(
+        storage_service.upsert_project_role("proj-1", self.member_user.id, "editor", actor_id=self.admin_user.id)
+        create(UserStory,id="story-2", project_id="proj-1", user_id=self.owner_user.id, title="A", payload={}, work_items=[])
+        create(UserStory,id="story-3", project_id="proj-1", user_id=self.owner_user.id, title="B", payload={}, work_items=[])
+
+        self.client.force_authenticate(self.member_user)
+        response = self.client.delete(
             "/api/insights/user-stories/delete-items/",
             {"ids": ["story-2", "story-3"]},
             format="json",
         )
-        force_authenticate(request, user=self.member_user)
-        response = UserStoryBulkDeleteView.as_view()(request)
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(UserStory.objects.filter(id__in=["story-2", "story-3"]).exists())
+        self.assertFalse(count(UserStory, id="story-2") or count(UserStory, id="story-3"))
 
     def test_submit_to_external_platform_uses_workspace_integration(self) -> None:
+        from work_items.services.devops_service import DevOpsService
+
         encrypted_pat = get_encryption_service().encrypt_token("azure-secret")
-        IntegrationAccount.objects.create(
+        create(IntegrationAccount,
             id="ia-azure",
-            user=self.admin_user,
+            user_id=self.admin_user.id,
             organization_id="org-1",
             provider="azure",
             type="integration_account",
@@ -264,10 +257,12 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
         external_id/pushed_at and re-pushing duplicated them. The view now
         iterates result['results'] and persists each item independently — the
         contract this test pins is the per-item shape."""
+        from work_items.services.devops_service import DevOpsService
+
         encrypted_pat = get_encryption_service().encrypt_token("azure-secret")
-        IntegrationAccount.objects.create(
+        create(IntegrationAccount,
             id="ia-azure-partial",
-            user=self.admin_user,
+            user_id=self.admin_user.id,
             organization_id="org-1",
             provider="azure",
             type="integration_account",
@@ -336,10 +331,12 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
         produces issue_key instead of work_item_id, so a regression that only
         propagates work_item_id would silently leave Jira pushes without a
         persisted external_id."""
+        from work_items.services.devops_service import DevOpsService
+
         encrypted_token = get_encryption_service().encrypt_token("jira-secret")
-        IntegrationAccount.objects.create(
+        create(IntegrationAccount,
             id="ia-jira-partial",
-            user=self.admin_user,
+            user_id=self.admin_user.id,
             organization_id="org-1",
             provider="jira",
             type="integration_account",
@@ -400,13 +397,15 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
         self.assertNotIn("issue_key", bad)
 
     def test_project_roles_view_returns_workspace_admin_role_name(self) -> None:
-        request = self.factory.get("/api/integrations/projects/proj-1/roles/")
-        force_authenticate(request, user=self.admin_user)
-        response = ProjectRolesView.as_view()(request, project_id="proj-1")
+        self.client.force_authenticate(self.admin_user)
+        response = self.client.get("/api/integrations/projects/proj-1/roles/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["data"]["current_user_role"], "admin")
 
     def test_batch_approve_auto_pushes_when_project_is_configured(self) -> None:
+        from work_items.models import WorkItemCandidate
+        from work_items.services.devops_service import DevOpsService
+
         candidate = DevOpsService().create_work_items(
             user_id=self.owner_user.id,
             work_items=[{"title": "Story", "description": "Desc", "type": "feature", "priority": "high"}],
@@ -415,12 +414,7 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             analysis_id="analysis-1",
         )["work_items"][0]
 
-        request = self.factory.post(
-            "/api/work-items/review/batch-approve/",
-            {"candidate_ids": [candidate["id"]], "project_id": "proj-1"},
-            format="json",
-        )
-        force_authenticate(request, user=self.admin_user)
+        self.client.force_authenticate(self.admin_user)
 
         with patch("integrations.services.get_project_service") as project_service_mock, patch(
             "work_items.services.devops_service.get_devops_service"
@@ -436,17 +430,21 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
                 "success": True,
                 "results": [{"success": True, "story_id": candidate["id"], "issue_key": "ACME-1", "url": "https://acme.atlassian.net/browse/ACME-1"}],
             }
-            response = CandidateBatchApproveView.as_view()(request)
+            response = self.client.post(
+                "/api/work-items/review/batch-approve/",
+                {"candidate_ids": [candidate["id"]], "project_id": "proj-1"},
+                format="json",
+            )
 
         self.assertEqual(response.status_code, 200)
-        updated = WorkItemCandidate.objects.get(id=candidate["id"])
+        updated = get(WorkItemCandidate, id=candidate["id"])
         self.assertEqual(updated.push_status, "pushed")
         self.assertEqual(updated.external_id, "ACME-1")
 
     def test_feedback_source_requires_project_admin(self) -> None:
-        slack_account = IntegrationAccount.objects.create(
+        slack_account = create(IntegrationAccount,
             id="ia-slack-org1",
-            user=self.owner_user,
+            user_id=self.owner_user.id,
             organization_id="org-1",
             provider="slack",
             type="integration_account",
@@ -457,7 +455,7 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
         )
 
         service = SourceService()
-        with self.assertRaisesMessage(ValueError, "access denied"):
+        with self.assertRaisesRegex(ValueError, "access denied"):
             service.create_slack_source(
                 self.member_user.id,
                 "proj-1",
@@ -466,9 +464,9 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             )
 
     def test_feedback_source_requires_same_workspace_slack_account(self) -> None:
-        slack_account = IntegrationAccount.objects.create(
+        slack_account = create(IntegrationAccount,
             id="ia-slack-org2",
-            user=self.outsider_user,
+            user_id=self.outsider_user.id,
             organization_id="org-2",
             provider="slack",
             type="integration_account",
@@ -479,7 +477,7 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
         )
 
         service = SourceService()
-        with self.assertRaisesMessage(ValueError, "same workspace"):
+        with self.assertRaisesRegex(ValueError, "same workspace"):
             service.create_slack_source(
                 self.admin_user.id,
                 "proj-1",
@@ -488,10 +486,10 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             )
 
     def test_feedback_source_backfills_legacy_slack_account_and_allows_project_viewer_reads(self) -> None:
-        legacy_account = IntegrationAccount.objects.create(
+        legacy_account = create(IntegrationAccount,
             id="ia-slack-legacy",
-            user=self.admin_user,
-            organization=None,
+            user_id=self.admin_user.id,
+            organization_id=None,
             provider="slack",
             type="integration_account",
             account_name="Legacy Slack",
@@ -509,22 +507,22 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             [{"id": "C1", "name": "general"}],
         )
 
-        legacy_account.refresh_from_db()
+        legacy_account = get(IntegrationAccount, id=legacy_account.id)
         self.assertEqual(legacy_account.organization_id, "org-1")
         self.assertEqual(created.get("organizationId"), "org-1")
-        self.assertEqual(FeedbackSource.objects.get(id=created["id"]).organization_id, "org-1")
+        self.assertEqual(get(FeedbackSource, id=created["id"]).organization_id, "org-1")
 
         listed = service.get_sources_by_project("proj-1", self.member_user.id)
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0]["id"], created["id"])
 
-        with self.assertRaisesMessage(ValueError, "access denied"):
+        with self.assertRaisesRegex(ValueError, "access denied"):
             service.get_sources_by_project("proj-1", self.outsider_user.id)
 
     def test_sync_now_requires_project_editor(self) -> None:
-        slack_account = IntegrationAccount.objects.create(
+        slack_account = create(IntegrationAccount,
             id="ia-slack-sync",
-            user=self.admin_user,
+            user_id=self.admin_user.id,
             organization_id="org-1",
             provider="slack",
             type="integration_account",
@@ -541,26 +539,23 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             [{"id": "C1", "name": "general"}],
         )
 
-        viewer_request = self.factory.post(f"/api/integrations/sources/{source['id']}/sync/", {}, format="json")
-        force_authenticate(viewer_request, user=self.member_user)
-        viewer_response = feedback_source_sync_now(viewer_request, source["id"])
+        self.client.force_authenticate(self.member_user)
+        viewer_response = self.client.post(f"/api/integrations/sources/{source['id']}/sync/", {}, format="json")
         self.assertEqual(viewer_response.status_code, 400)
         self.assertIn("permission", str(viewer_response.data.get("detail", "")).lower())
 
         storage_service.upsert_project_role("proj-1", self.member_user.id, "editor", actor_id=self.admin_user.id)
-        editor_request = self.factory.post(f"/api/integrations/sources/{source['id']}/sync/", {}, format="json")
-        force_authenticate(editor_request, user=self.member_user)
         with patch("feedback_analysis.tasks.sync_single_slack_source.delay") as delay_mock:
             delay_mock.return_value = type("Task", (), {"id": "task-123"})()
-            editor_response = feedback_source_sync_now(editor_request, source["id"])
+            editor_response = self.client.post(f"/api/integrations/sources/{source['id']}/sync/", {}, format="json")
         self.assertEqual(editor_response.status_code, 200)
         self.assertEqual(editor_response.data["data"]["task_id"], "task-123")
 
     def test_delete_slack_integration_cleans_up_feedback_sources(self) -> None:
         encrypted_token = get_encryption_service().encrypt_token("slack-secret")
-        slack_account = IntegrationAccount.objects.create(
+        slack_account = create(IntegrationAccount,
             id="ia-slack-delete",
-            user=self.admin_user,
+            user_id=self.admin_user.id,
             organization_id="org-1",
             provider="slack",
             type="integration_account",
@@ -583,15 +578,15 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
                 organization_id="org-1",
             )
         )
-        self.assertFalse(IntegrationAccount.objects.filter(id=slack_account.id).exists())
-        self.assertFalse(FeedbackSource.objects.filter(id=created["id"]).exists())
+        self.assertFalse(count(IntegrationAccount, id=slack_account.id))
+        self.assertFalse(count(FeedbackSource, id=created["id"]))
 
     def test_member_cannot_delete_account_without_active_org_context(self) -> None:
         # A non-admin who owns the account must still be blocked: authorization
         # is derived from the account's org, not the caller's active org.
-        account = IntegrationAccount.objects.create(
+        account = create(IntegrationAccount,
             id="ia-member-owned",
-            user=self.member_user,
+            user_id=self.member_user.id,
             organization_id="org-1",
             provider="azure",
             type="integration_account",
@@ -600,20 +595,20 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             config={},
             is_active=True,
         )
-        with self.assertRaisesMessage(ValueError, "Only workspace admins can manage integrations."):
+        with self.assertRaisesRegex(ValueError, "Only workspace admins can manage integrations."):
             IntegrationService().delete_integration_account(
                 self.member_user.id,
                 account.id,
                 organization_id=None,
             )
-        self.assertTrue(IntegrationAccount.objects.filter(id=account.id).exists())
+        self.assertTrue(count(IntegrationAccount, id=account.id))
 
     def test_outsider_cannot_delete_other_orgs_account(self) -> None:
         # A user from another org cannot delete an account even if they pass no
         # org context: the account's own org is resolved and membership enforced.
-        account = IntegrationAccount.objects.create(
+        account = create(IntegrationAccount,
             id="ia-cross-org",
-            user=self.admin_user,
+            user_id=self.admin_user.id,
             organization_id="org-1",
             provider="azure",
             type="integration_account",
@@ -622,18 +617,18 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             config={},
             is_active=True,
         )
-        with self.assertRaisesMessage(ValueError, "You do not have access to this organization."):
+        with self.assertRaisesRegex(ValueError, "You do not have access to this organization."):
             IntegrationService().delete_integration_account(
                 self.outsider_user.id,
                 account.id,
                 organization_id=None,
             )
-        self.assertTrue(IntegrationAccount.objects.filter(id=account.id).exists())
+        self.assertTrue(count(IntegrationAccount, id=account.id))
 
     def test_outsider_cannot_test_other_orgs_connection(self) -> None:
-        account = IntegrationAccount.objects.create(
+        account = create(IntegrationAccount,
             id="ia-cross-org-test",
-            user=self.admin_user,
+            user_id=self.admin_user.id,
             organization_id="org-1",
             provider="azure",
             type="integration_account",
@@ -642,7 +637,7 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             config={},
             is_active=True,
         )
-        with self.assertRaisesMessage(ValueError, "You do not have access to this organization."):
+        with self.assertRaisesRegex(ValueError, "You do not have access to this organization."):
             IntegrationService().test_integration_connection(
                 self.outsider_user.id,
                 account.id,
@@ -650,6 +645,8 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
             )
 
     def test_slack_sync_task_uses_workspace_context_and_internal_updates(self) -> None:
+        from feedback_analysis.tasks import _sync_one_source
+
         source = {
             "id": "source-task",
             "userId": self.member_user.id,
@@ -722,5 +719,5 @@ class ProjectPermissionAndIntegrationRbacTest(TestCase):
         ):
             self.assertFalse(permission.has_permission(request, _View(project_id="proj-1")))
             OrganizationService().remove_member("org-1", self.admin_user.id, self.member_user.id)
-            self.assertIsNone(OrganizationMembership.objects.filter(organization_id="org-1", user_id=self.member_user.id).first())
+            self.assertIsNone(get(OrganizationMembership, organization_id="org-1", user_id=self.member_user.id))
             self.assertIsNone(storage_service.get_project_role_for_user("proj-1", self.member_user.id))

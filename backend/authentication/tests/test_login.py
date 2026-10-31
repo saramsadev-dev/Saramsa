@@ -15,12 +15,24 @@ What's NOT covered here (deferred by design):
 
 from __future__ import annotations
 
-from django.core.cache import cache
-from django.test import TestCase
-from rest_framework.test import APIClient
+from unittest.mock import patch
 
+from apis.config import settings
 from authentication.models import UserAccount
 from authentication.services import get_authentication_service
+from tests.base import DBTestCase
+from tests.factories import create
+
+
+def _clear_cache() -> None:
+    """Clear the shared cache (where the throttle history lives)."""
+    from apis.infrastructure.cache_service import get_cache_service
+
+    cache = get_cache_service()
+    if getattr(cache, "memory_cache", None) is not None:
+        cache.memory_cache.clear()
+    else:
+        cache.clear_pattern("*")
 
 
 def _create_login_user(
@@ -36,7 +48,8 @@ def _create_login_user(
     """
     auth_service = get_authentication_service()
     hashed = auth_service._hash_password(password)
-    return UserAccount.objects.create(
+    return create(
+        UserAccount,
         id=f"user-{email}",
         email=email,
         password=hashed,
@@ -47,9 +60,9 @@ def _create_login_user(
     )
 
 
-class LoginViewHappyPathTest(TestCase):
+class LoginViewHappyPathTest(DBTestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        super().setUp()
         self.user = _create_login_user()
 
     def test_valid_credentials_returns_200_and_tokens(self) -> None:
@@ -83,11 +96,11 @@ class LoginViewHappyPathTest(TestCase):
         self.assertNotIn("$2y$", body)
 
 
-class LoginViewValidationTest(TestCase):
+class LoginViewValidationTest(DBTestCase):
     """Covers the input-validation guards added in Phase 1d."""
 
     def setUp(self) -> None:
-        self.client = APIClient()
+        super().setUp()
         _create_login_user()  # so wrong-password tests have a real user to fail against
 
     def test_missing_email_returns_400(self) -> None:
@@ -139,14 +152,14 @@ class LoginViewValidationTest(TestCase):
         self.assertEqual(resp.status_code, 401)
 
 
-class LoginViewSecurityTest(TestCase):
+class LoginViewSecurityTest(DBTestCase):
     """The 'Invalid credentials' response must be byte-identical regardless
     of the actual failure reason, so attackers can't tell wrong-password
     from non-existent-email from malformed-email from disabled-account.
     """
 
     def setUp(self) -> None:
-        self.client = APIClient()
+        super().setUp()
         _create_login_user(
             email="active@example.com",
             password="correctpassword123",
@@ -186,47 +199,32 @@ class LoginViewSecurityTest(TestCase):
         self.assertEqual(wrong.status_code, 401)
 
 
-class LoginViewRateLimitTest(TestCase):
+class LoginViewRateLimitTest(DBTestCase):
     """The LoginRateThrottle should kick in after N attempts from the same
     IP and return 429 Too Many Requests.
 
     Implementation note: drops the throttle rate from prod's 10/min to
-    a test-friendly 5/min by directly mutating the LoginRateThrottle
-    class attribute. We tried @override_settings(REST_FRAMEWORK={...})
-    first — it doesn't work here because DRF's SimpleRateThrottle does
-    `THROTTLE_RATES = api_settings.DEFAULT_THROTTLE_RATES` at class
-    definition time, so the class snapshot is taken before any test
-    override has a chance to apply. Setting `rate` directly on the
-    class side-steps this by short-circuiting `__init__`'s rate lookup.
+    a test-friendly 5/min. The throttle reads its rate from
+    ``settings.DEFAULT_THROTTLE_RATES`` on every request, so patching the
+    ``login`` entry is enough (the DRF version had to mutate the class
+    attribute because DRF snapshotted the rates at class definition time).
     """
 
     def setUp(self) -> None:
-        from apis.core.throttling import LoginRateThrottle
-        self.client = APIClient()
+        super().setUp()
         _create_login_user()
-        # Snapshot original so tearDown can restore. The class may not
-        # have `rate` set (it's lazily computed in __init__ otherwise),
-        # so use a sentinel to detect "wasn't set."
-        self._sentinel = object()
-        self._original_rate = LoginRateThrottle.__dict__.get("rate", self._sentinel)
-        LoginRateThrottle.rate = "5/minute"
-        # DRF caches throttle state in the cache keyed by
+        rates = dict(settings.DEFAULT_THROTTLE_RATES, login="5/minute")
+        self._rate_patch = patch.object(settings, "DEFAULT_THROTTLE_RATES", rates)
+        self._rate_patch.start()
+        # Throttle state lives in the cache keyed by
         # "throttle_<scope>_<ident>". Clear between tests so each starts
         # with a fresh budget.
-        cache.clear()
+        _clear_cache()
 
     def tearDown(self) -> None:
-        from apis.core.throttling import LoginRateThrottle
-        if self._original_rate is self._sentinel:
-            # Class didn't have an explicit `rate` before — remove ours
-            # so the next test gets a fresh lazy lookup.
-            try:
-                del LoginRateThrottle.rate
-            except AttributeError:
-                pass
-        else:
-            LoginRateThrottle.rate = self._original_rate
-        cache.clear()
+        self._rate_patch.stop()
+        _clear_cache()
+        super().tearDown()
 
     def test_sixth_attempt_within_window_returns_429(self) -> None:
         """5 attempts succeed (regardless of credential validity — the

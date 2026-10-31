@@ -8,8 +8,9 @@ prompt overrides which had no committed coverage.
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.db import transaction
-from django.test import TestCase
+from sqlalchemy import update
+
+from apis.db import session_scope
 
 from authentication.models import UserAccount
 from integrations.models import (
@@ -23,29 +24,32 @@ from integrations.services.organization_invite_service import (
     _now_utc,
 )
 from integrations.services.prompt_override_service import PromptOverrideService
+from tests.base import DBTestCase
+from tests.factories import count, create, get
 
 
-class OrganizationInviteServiceTest(TestCase):
+class OrganizationInviteServiceTest(DBTestCase):
     def setUp(self) -> None:
+        super().setUp()
         self.service = OrganizationInviteService()
-        self.org = Organization.objects.create(id="org-inv", name="Acme", slug="acme")
-        self.admin = UserAccount.objects.create(
+        self.org = create(Organization, id="org-inv", name="Acme", slug="acme")
+        self.admin = create(UserAccount, 
             id="u-adm", email="adm@example.com", password="x",
             profile={"active_organization_id": "org-inv"},
         )
-        self.member = UserAccount.objects.create(
+        self.member = create(UserAccount, 
             id="u-mem", email="mem@example.com", password="x",
             profile={"active_organization_id": "org-inv"},
         )
-        OrganizationMembership.objects.create(
-            id="mem-adm", organization=self.org, user=self.admin, role="admin", status="active",
+        create(OrganizationMembership, 
+            id="mem-adm", organization_id=self.org.id, user_id=self.admin.id, role="admin", status="active",
         )
-        OrganizationMembership.objects.create(
-            id="mem-mem", organization=self.org, user=self.member, role="member", status="active",
+        create(OrganizationMembership, 
+            id="mem-mem", organization_id=self.org.id, user_id=self.member.id, role="member", status="active",
         )
 
     def test_create_invite_requires_admin(self) -> None:
-        with self.assertRaisesMessage(ValueError, "Only workspace admins"):
+        with self.assertRaisesRegex(ValueError, "Only workspace admins"):
             self.service.create_invite(
                 organization_id="org-inv",
                 actor_user_id="u-mem",
@@ -54,7 +58,7 @@ class OrganizationInviteServiceTest(TestCase):
 
     def test_create_invite_rejects_existing_member_email(self) -> None:
         # member's email already belongs to a member of the org
-        with self.assertRaisesMessage(ValueError, "already a member"):
+        with self.assertRaisesRegex(ValueError, "already a member"):
             self.service.create_invite(
                 organization_id="org-inv",
                 actor_user_id="u-adm",
@@ -82,9 +86,7 @@ class OrganizationInviteServiceTest(TestCase):
         self.assertEqual(first["id"], second["id"])
         self.assertNotEqual(first["token"], second["token"])
         self.assertEqual(
-            OrganizationInvite.objects.filter(
-                organization_id="org-inv", email="reinv@example.com"
-            ).count(),
+            count(OrganizationInvite, organization_id="org-inv", email="reinv@example.com"),
             1,
         )
 
@@ -92,7 +94,7 @@ class OrganizationInviteServiceTest(TestCase):
         invite = self.service.create_invite(
             organization_id="org-inv", actor_user_id="u-adm", email="r@example.com",
         )
-        with self.assertRaisesMessage(ValueError, "Only workspace admins"):
+        with self.assertRaisesRegex(ValueError, "Only workspace admins"):
             self.service.revoke_invite(invite["id"], "u-mem")
 
     def test_revoke_invite_marks_revoked(self) -> None:
@@ -100,7 +102,7 @@ class OrganizationInviteServiceTest(TestCase):
             organization_id="org-inv", actor_user_id="u-adm", email="r2@example.com",
         )
         self.service.revoke_invite(invite["id"], "u-adm")
-        row = OrganizationInvite.objects.get(id=invite["id"])
+        row = get(OrganizationInvite, id=invite["id"])
         self.assertEqual(row.status, "revoked")
 
     def test_revoke_only_pending_invites(self) -> None:
@@ -108,20 +110,20 @@ class OrganizationInviteServiceTest(TestCase):
             organization_id="org-inv", actor_user_id="u-adm", email="r3@example.com",
         )
         self.service.revoke_invite(invite["id"], "u-adm")
-        with self.assertRaisesMessage(ValueError, "Only pending invites"):
+        with self.assertRaisesRegex(ValueError, "Only pending invites"):
             self.service.revoke_invite(invite["id"], "u-adm")
 
     def test_accept_invite_email_lock(self) -> None:
         invite = self.service.create_invite(
             organization_id="org-inv", actor_user_id="u-adm", email="locked@example.com",
         )
-        with self.assertRaisesMessage(ValueError, "different email"):
+        with self.assertRaisesRegex(ValueError, "different email"):
             self.service.accept_invite(
                 token=invite["token"], user_id="u-mem", user_email="someone-else@example.com",
             )
 
     def test_accept_invite_creates_membership_and_consumes_token(self) -> None:
-        invitee = UserAccount.objects.create(
+        invitee = create(UserAccount, 
             id="u-inv", email="invitee@example.com", password="x", profile={},
         )
         invite = self.service.create_invite(
@@ -133,40 +135,41 @@ class OrganizationInviteServiceTest(TestCase):
         self.assertEqual(result["organization_id"], "org-inv")
         self.assertEqual(result["role"], "member")
         self.assertTrue(
-            OrganizationMembership.objects.filter(
-                organization_id="org-inv", user_id=invitee.id, status="active"
-            ).exists()
+            count(OrganizationMembership, organization_id="org-inv", user_id=invitee.id, status="active")
         )
         # Same token cannot be reused.
-        with self.assertRaisesMessage(ValueError, "already been used"):
+        with self.assertRaisesRegex(ValueError, "already been used"):
             self.service.accept_invite(
                 token=invite["token"], user_id=invitee.id, user_email=invitee.email,
             )
 
     def test_accept_invite_rejects_expired_token(self) -> None:
-        invitee = UserAccount.objects.create(
+        invitee = create(UserAccount, 
             id="u-exp", email="exp@example.com", password="x", profile={},
         )
         invite = self.service.create_invite(
             organization_id="org-inv", actor_user_id="u-adm", email="exp@example.com",
         )
-        OrganizationInvite.objects.filter(id=invite["id"]).update(
-            expires_at=_now_utc() - timedelta(days=1),
-        )
-        with self.assertRaisesMessage(ValueError, "expired"):
+        with session_scope() as s:
+            s.execute(
+                update(OrganizationInvite)
+                .where(OrganizationInvite.id == invite["id"])
+                .values(expires_at=_now_utc() - timedelta(days=1))
+            )
+        with self.assertRaisesRegex(ValueError, "expired"):
             self.service.accept_invite(
                 token=invite["token"], user_id=invitee.id, user_email=invitee.email,
             )
 
     def test_accept_invite_rejects_revoked_token(self) -> None:
-        invitee = UserAccount.objects.create(
+        invitee = create(UserAccount, 
             id="u-rev", email="rev@example.com", password="x", profile={},
         )
         invite = self.service.create_invite(
             organization_id="org-inv", actor_user_id="u-adm", email="rev@example.com",
         )
         self.service.revoke_invite(invite["id"], "u-adm")
-        with self.assertRaisesMessage(ValueError, "revoked"):
+        with self.assertRaisesRegex(ValueError, "revoked"):
             self.service.accept_invite(
                 token=invite["token"], user_id=invitee.id, user_email=invitee.email,
             )
@@ -182,37 +185,38 @@ class OrganizationInviteServiceTest(TestCase):
         self.assertNotIn("memberships", result)
 
 
-class PromptOverrideServiceTest(TestCase):
+class PromptOverrideServiceTest(DBTestCase):
     def setUp(self) -> None:
+        super().setUp()
         self.service = PromptOverrideService()
-        self.org = Organization.objects.create(id="org-po", name="PromptCo", slug="promptco")
-        self.user = UserAccount.objects.create(
+        self.org = create(Organization, id="org-po", name="PromptCo", slug="promptco")
+        self.user = create(UserAccount, 
             id="u-po", email="po@example.com", password="x", profile={},
         )
 
     def test_upsert_validates_scope(self) -> None:
-        with self.assertRaisesMessage(ValueError, "scope must be"):
+        with self.assertRaisesRegex(ValueError, "scope must be"):
             self.service.upsert_prompt(
                 scope="bogus", prompt_type="sentiment",
                 content="x", updated_by_user_id="u-po",
             )
 
     def test_upsert_validates_prompt_type(self) -> None:
-        with self.assertRaisesMessage(ValueError, "prompt_type must be one of"):
+        with self.assertRaisesRegex(ValueError, "prompt_type must be one of"):
             self.service.upsert_prompt(
                 scope="platform", prompt_type="not-real",
                 content="x", updated_by_user_id="u-po",
             )
 
     def test_upsert_rejects_blank_content(self) -> None:
-        with self.assertRaisesMessage(ValueError, "content is required"):
+        with self.assertRaisesRegex(ValueError, "content is required"):
             self.service.upsert_prompt(
                 scope="platform", prompt_type="sentiment",
                 content="   ", updated_by_user_id="u-po",
             )
 
     def test_org_scope_requires_organization_id(self) -> None:
-        with self.assertRaisesMessage(ValueError, "organization_id is required"):
+        with self.assertRaisesRegex(ValueError, "organization_id is required"):
             self.service.upsert_prompt(
                 scope="organization", prompt_type="sentiment",
                 content="hello", updated_by_user_id="u-po",
@@ -268,10 +272,11 @@ class PromptOverrideServiceTest(TestCase):
             )
         )
         self.assertFalse(
-            PromptOverride.objects.filter(
+            count(
+                PromptOverride,
                 scope="organization", prompt_type="sentiment",
                 organization_id="org-po",
-            ).exists()
+            )
         )
 
     def test_upsert_invalidates_resolver_cache(self) -> None:

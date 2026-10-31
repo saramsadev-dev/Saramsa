@@ -16,27 +16,24 @@ care about.
 
 from __future__ import annotations
 
-from django.test import TestCase
-from rest_framework.test import APIClient
-
 from authentication.models import UserAccount
-from authentication.serializers import AppTokenObtainPairSerializer
+from authentication.schemas import obtain_token_pair
 from authentication.services import get_authentication_service
+from tests.base import DBTestCase
+from tests.factories import create
 
 
 def _create_user_with_refresh_token() -> tuple[UserAccount, str]:
     """Create a real UserAccount and obtain a refresh token through the
     same code path the LoginView uses in production.
 
-    Why not `RefreshToken.for_user(user)` from SimpleJWT? Because the
-    project uses a custom `UserAccount` model (not Django's auth User),
-    and SimpleJWT's `for_user` expects an auth-User instance — it tries
-    to write an OutstandingToken row keyed on the wrong model type and
-    crashes. Driving the login flow side-steps that mismatch.
+    Driving the login token flow (rather than minting a token directly)
+    keeps the test on the exact production path.
     """
     password = "logout-test-password-123"
     auth_service = get_authentication_service()
-    user = UserAccount.objects.create(
+    user = create(
+        UserAccount,
         id="logout-test-user",
         email="logout@example.com",
         password=auth_service._hash_password(password),
@@ -45,20 +42,18 @@ def _create_user_with_refresh_token() -> tuple[UserAccount, str]:
         is_active=True,
         profile={"role": "user"},
     )
-    # Use the production serializer — same path POST /api/auth/login/ runs.
-    token_data = AppTokenObtainPairSerializer().validate(
-        {"email": "logout@example.com", "password": password}
-    )
+    # Same token-issuing path POST /api/auth/login/ runs.
+    token_data = obtain_token_pair("logout@example.com", password)
     return user, token_data["refresh"]
 
 
-class LogoutViewBlacklistTest(TestCase):
+class LogoutViewBlacklistTest(DBTestCase):
     """The headline behavior: after logout, the user's refresh token must
     be blacklisted server-side so a stolen copy can't be used to obtain
     new access tokens."""
 
     def setUp(self) -> None:
-        self.client = APIClient()
+        super().setUp()
         self.user, self.refresh = _create_user_with_refresh_token()
 
     def test_logout_returns_200(self) -> None:
@@ -75,7 +70,7 @@ class LogoutViewBlacklistTest(TestCase):
 
         Implemented via the cache deny-list in `authentication.token_denylist`
         (SimpleJWT's DB blacklist is incompatible with our string user ids).
-        The serializer raises a ValidationError → HTTP 400.
+        refresh_access_token raises a ValidationError → HTTP 400.
         """
         self.client.post(
             "/api/auth/logout/",
@@ -104,14 +99,14 @@ class LogoutViewBlacklistTest(TestCase):
         self.assertEqual(second.status_code, 200)
 
 
-class LogoutViewIdempotencyTest(TestCase):
+class LogoutViewIdempotencyTest(DBTestCase):
     """Logout must never refuse to "log out" the user just because their
     refresh token is missing, malformed, or already invalid. The endpoint
     is idempotent — its only job is server-side cleanup, and "nothing to
     clean up" is success."""
 
     def setUp(self) -> None:
-        self.client = APIClient()
+        super().setUp()
 
     def test_missing_refresh_returns_200(self) -> None:
         """No refresh in body — still 200. The client may have already
@@ -127,8 +122,8 @@ class LogoutViewIdempotencyTest(TestCase):
         self.assertEqual(resp.status_code, 200)
 
     def test_malformed_refresh_returns_200(self) -> None:
-        """Random garbage as refresh token — still 200. RefreshToken()
-        will raise TokenError on construction; the view swallows it."""
+        """Random garbage as refresh token — still 200. RefreshToken.decode()
+        will raise TokenError; the view swallows it."""
         resp = self.client.post(
             "/api/auth/logout/",
             {"refresh": "not-a-real-token-at-all"},
