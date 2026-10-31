@@ -641,7 +641,14 @@ class LocalProcessingService:
             aspect_key = feature.get("aspect_key")
             total_comments = feature["metrics"]["comment_count"]
             aspect_name = aspect_key_map.get(aspect_key, aspect_key)
-            aspect_label = aspect_name.replace("_", " ").title() if aspect_name else "General"
+            # Taxonomy labels are already display names; .title() would turn
+            # "ETA" into "Eta" and "iOS" into "Ios". Only prettify snake_case keys.
+            if not aspect_name:
+                aspect_label = "General"
+            elif "_" in aspect_name or aspect_name.islower():
+                aspect_label = aspect_name.replace("_", " ").title()
+            else:
+                aspect_label = aspect_name
             raw_counts = sentiment_counts_map.get(aspect_name, {})
             total = sum(raw_counts.values()) or 1
             pos_pct = (raw_counts.get("POSITIVE", 0) / total) * 100

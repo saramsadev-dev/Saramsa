@@ -15,6 +15,7 @@ Step 2 of the workflow:
 """
 
 import logging
+import re
 from typing import List, Dict, Any, Optional
 import json
 
@@ -276,6 +277,8 @@ Return ONLY valid JSON in the following format:
                 name, desc = aspect.strip(), ""
             else:
                 continue
+            # Models sometimes emit non-breaking/figure hyphens ("Wi‑Fi").
+            name = re.sub(r"[‐-―−]", "-", name)
             if not name or name.lower() in GENERIC_TERMS or name.lower() in {a.lower() for a in cleaned_aspects}:
                 continue
             cleaned_aspects.append(name)

@@ -414,8 +414,10 @@ def score(run: dict, labels: dict) -> dict:
     s["overall_abs_error_pp"] = round(abs(overall.get("positive", 0) - ref_pos) + abs(overall.get("negative", 0) - ref_neg), 1)
     ref_feat = {f["name"]: f for f in ref["features"]}
     errs = []
+    # Dashboard feature names may differ from per-comment labels in case only.
+    mapping_ci = {k.lower(): v for k, v in mapping.items()}
     for f in ad.get("features") or []:
-        g = mapping.get(f.get("name"))
+        g = mapping.get(f.get("name")) or mapping_ci.get(str(f.get("name") or "").lower())
         if g in ref_feat:
             errs.append(abs((f.get("sentiment") or {}).get("negative", 0) - ref_feat[g]["sentiment"]["negative"]))
     s["feature_negative_pct_mae"] = round(mean(errs), 1) if errs else None
