@@ -1,0 +1,154 @@
+{
+ "counts": {
+  "total": 200,
+  "positive": 61,
+  "negative": 95,
+  "neutral": 25,
+  "mixed": 19
+ },
+ "overall_pct": {
+  "positive": 30.5,
+  "negative": 47.5,
+  "neutral": 12.5,
+  "mixed": 9.5
+ },
+ "features": [
+  {
+   "name": "Pipeline & Deals",
+   "comment_count": 40,
+   "share_pct": 20.0,
+   "sentiment": {
+    "positive": 40.0,
+    "negative": 37.5,
+    "neutral": 22.5
+   }
+  },
+  {
+   "name": "Reporting & Dashboards",
+   "comment_count": 28,
+   "share_pct": 14.0,
+   "sentiment": {
+    "positive": 17.9,
+    "negative": 67.9,
+    "neutral": 14.3
+   }
+  },
+  {
+   "name": "Ease of Use & Admin",
+   "comment_count": 26,
+   "share_pct": 13.0,
+   "sentiment": {
+    "positive": 65.4,
+    "negative": 26.9,
+    "neutral": 7.7
+   }
+  },
+  {
+   "name": "Contacts & Accounts",
+   "comment_count": 23,
+   "share_pct": 11.5,
+   "sentiment": {
+    "positive": 47.8,
+    "negative": 47.8,
+    "neutral": 4.3
+   }
+  },
+  {
+   "name": "Email & Calendar Sync",
+   "comment_count": 21,
+   "share_pct": 10.5,
+   "sentiment": {
+    "positive": 33.3,
+    "negative": 61.9,
+    "neutral": 4.8
+   }
+  },
+  {
+   "name": "Integrations & API",
+   "comment_count": 21,
+   "share_pct": 10.5,
+   "sentiment": {
+    "positive": 28.6,
+    "negative": 47.6,
+    "neutral": 23.8
+   }
+  },
+  {
+   "name": "Pricing & Billing",
+   "comment_count": 20,
+   "share_pct": 10.0,
+   "sentiment": {
+    "positive": 10.0,
+    "negative": 85.0,
+    "neutral": 5.0
+   }
+  },
+  {
+   "name": "Mobile App",
+   "comment_count": 17,
+   "share_pct": 8.5,
+   "sentiment": {
+    "positive": 35.3,
+    "negative": 58.8,
+    "neutral": 5.9
+   }
+  },
+  {
+   "name": "Automation & Workflows",
+   "comment_count": 17,
+   "share_pct": 8.5,
+   "sentiment": {
+    "positive": 35.3,
+    "negative": 41.2,
+    "neutral": 23.5
+   }
+  },
+  {
+   "name": "Performance & Reliability",
+   "comment_count": 15,
+   "share_pct": 7.5,
+   "sentiment": {
+    "positive": 33.3,
+    "negative": 66.7,
+    "neutral": 0.0
+   }
+  },
+  {
+   "name": "Customer Support",
+   "comment_count": 14,
+   "share_pct": 7.0,
+   "sentiment": {
+    "positive": 50.0,
+    "negative": 50.0,
+    "neutral": 0.0
+   }
+  },
+  {
+   "name": "Permissions & Roles",
+   "comment_count": 7,
+   "share_pct": 3.5,
+   "sentiment": {
+    "positive": 14.3,
+    "negative": 85.7,
+    "neutral": 0.0
+   }
+  },
+  {
+   "name": "Data Import & Export",
+   "comment_count": 7,
+   "share_pct": 3.5,
+   "sentiment": {
+    "positive": 57.1,
+    "negative": 42.9,
+    "neutral": 0.0
+   }
+  }
+ ],
+ "top_pain_points": [
+  "Reporting & Dashboards",
+  "Pricing & Billing",
+  "Pipeline & Deals",
+  "Email & Calendar Sync",
+  "Contacts & Accounts"
+ ]
+}

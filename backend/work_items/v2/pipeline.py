@@ -99,12 +99,14 @@ class _LLMClient:
             client = get_azure_client_instance().with_options(
                 timeout=DEFAULT_REQUEST_TIMEOUT, max_retries=0
             )
-            completion = client.chat.completions.create(
+            from aiCore.services.rate_limit import call_with_rate_limit_retry
+
+            completion = call_with_rate_limit_retry(lambda: client.chat.completions.create(
                 model=DEFAULT_MODEL,
                 messages=messages,
                 max_completion_tokens=max_tokens,
                 stream=False,
-            )
+            ))
             if self.usage_acc is not None:
                 self.usage_acc.add_completion(completion)
             return completion.choices[0].message.content or ""

@@ -1,0 +1,124 @@
+{
+ "counts": {
+  "total": 200,
+  "positive": 22,
+  "negative": 137,
+  "neutral": 21,
+  "mixed": 20
+ },
+ "overall_pct": {
+  "positive": 11.0,
+  "negative": 68.5,
+  "neutral": 10.5,
+  "mixed": 10.0
+ },
+ "features": [
+  {
+   "name": "Driver Behaviour",
+   "comment_count": 56,
+   "share_pct": 28.0,
+   "sentiment": {
+    "positive": 17.9,
+    "negative": 69.6,
+    "neutral": 12.5
+   }
+  },
+  {
+   "name": "Cancellations",
+   "comment_count": 38,
+   "share_pct": 19.0,
+   "sentiment": {
+    "positive": 10.5,
+    "negative": 86.8,
+    "neutral": 2.6
+   }
+  },
+  {
+   "name": "Payments & Refunds",
+   "comment_count": 36,
+   "share_pct": 18.0,
+   "sentiment": {
+    "positive": 22.2,
+    "negative": 72.2,
+    "neutral": 5.6
+   }
+  },
+  {
+   "name": "Pricing & Surge",
+   "comment_count": 33,
+   "share_pct": 16.5,
+   "sentiment": {
+    "positive": 15.2,
+    "negative": 69.7,
+    "neutral": 15.2
+   }
+  },
+  {
+   "name": "Pickup Wait Time",
+   "comment_count": 28,
+   "share_pct": 14.0,
+   "sentiment": {
+    "positive": 17.9,
+    "negative": 67.9,
+    "neutral": 14.3
+   }
+  },
+  {
+   "name": "Customer Support",
+   "comment_count": 22,
+   "share_pct": 11.0,
+   "sentiment": {
+    "positive": 4.5,
+    "negative": 77.3,
+    "neutral": 18.2
+   }
+  },
+  {
+   "name": "App & Map Accuracy",
+   "comment_count": 16,
+   "share_pct": 8.0,
+   "sentiment": {
+    "positive": 18.8,
+    "negative": 81.2,
+    "neutral": 0.0
+   }
+  },
+  {
+   "name": "Safety",
+   "comment_count": 15,
+   "share_pct": 7.5,
+   "sentiment": {
+    "positive": 33.3,
+    "negative": 66.7,
+    "neutral": 0.0
+   }
+  },
+  {
+   "name": "Vehicle Cleanliness",
+   "comment_count": 7,
+   "share_pct": 3.5,
+   "sentiment": {
+    "positive": 14.3,
+    "negative": 85.7,
+    "neutral": 0.0
+   }
+  },
+  {
+   "name": "Promotions",
+   "comment_count": 2,
+   "share_pct": 1.0,
+   "sentiment": {
+    "positive": 50.0,
+    "negative": 50.0,
+    "neutral": 0.0
+   }
+  }
+ ],
+ "top_pain_points": [
+  "Driver Behaviour",
+  "Cancellations",
+  "Payments & Refunds",
+  "Pricing & Surge",
+  "Pickup Wait Time"
+ ]
+}

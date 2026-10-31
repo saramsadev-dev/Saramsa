@@ -1,0 +1,2774 @@
+{
+  "dataset": "hotel_json_strings",
+  "domain": "mid-range city hotel chain",
+  "format": "JSON array of review strings",
+  "input_file": "input.json",
+  "taxonomy": [
+    {
+      "aspect": "Staff & Service",
+      "description": "friendliness, helpfulness and professionalism of front desk, housekeeping and other staff"
+    },
+    {
+      "aspect": "Location",
+      "description": "proximity to sights, transit, restaurants, offices; neighbourhood and safety"
+    },
+    {
+      "aspect": "Cleanliness",
+      "description": "cleanliness of rooms, linens, carpets and public areas; housekeeping standards"
+    },
+    {
+      "aspect": "Room Comfort",
+      "description": "bed, pillows, room size, temperature/AC, furnishings and views"
+    },
+    {
+      "aspect": "Breakfast & Dining",
+      "description": "breakfast buffet, on-site restaurant and bar: food quality, variety, hours"
+    },
+    {
+      "aspect": "Noise",
+      "description": "street, neighbour, corridor, elevator or construction noise; soundproofing"
+    },
+    {
+      "aspect": "Check-in & Check-out",
+      "description": "speed and ease of arrival/departure, early check-in, late check-out, room readiness"
+    },
+    {
+      "aspect": "Value for Money",
+      "description": "price relative to quality, perceived value"
+    },
+    {
+      "aspect": "Bathroom",
+      "description": "shower, water pressure/temperature, toiletries, towels, bathroom condition"
+    },
+    {
+      "aspect": "Wi-Fi",
+      "description": "internet availability, speed and reliability"
+    },
+    {
+      "aspect": "Amenities",
+      "description": "gym, pool, lounge, business centre, in-room coffee, fridge and similar facilities"
+    },
+    {
+      "aspect": "Parking",
+      "description": "availability, cost and convenience of parking"
+    },
+    {
+      "aspect": "Booking & Billing",
+      "description": "reservations, rates honoured, deposits, unexpected charges, invoices"
+    }
+  ],
+  "items": [
+    {
+      "id": "h0001",
+      "text": "Stayed one night for a conference. Every single staff member we met smiled and said hello",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0002",
+      "text": "Solo trip, two nights. Way overpriced for what it is. $214 a night for a room this basic is a joke.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0003",
+      "text": "I left my charger in the room and they posted it to me the same week, free of charge.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0004",
+      "text": "Weekend getaway with my wife. Room wasn't ready until 5:30pm even though check-in is supposed to be 3pm. Won't be back.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0005",
+      "text": "Within walking distance of pretty much everything in Portland. Would definitely stay again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0006",
+      "text": "Booked last minute after our flight was cancelled. Loved the big windows and the little seating area by the window. However, they lost our reservation at check-in and it took an hour to sort out. Not a great first impression.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0007",
+      "text": "Good breakfast with proper gluten free options, which is rare. Worth getting up early for. Recommended without hesitation.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0008",
+      "text": "Second stay here and it's gone downhill. Breakfast has been cut back, the gym is closed and the room hadn't been properly cleaned. Staff were still nice though.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Amenities",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0009",
+      "text": "Where to start. Stayed here for my mum's 60th birthday. Couldn't sleep because of the noisy air vents and banging pipes. Earplugs did nothing. Can't recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0010",
+      "text": "Easy walk to the main shopping street and the train station. Saved a fortune on taxis. 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0011",
+      "text": "Marcus at reception gave us a hand-drawn map of the best places to eat nearby, such a nice touch. Plus our room was cleaned daily and to a really high standard.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0012",
+      "text": "Clean and well located but breakfast was disappointing. Same cold scrambled eggs every day.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0013",
+      "text": "Stayed here for my mum's 60th birthday. The business centre was handy for printing and quiet meetings. 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0014",
+      "text": "Five star service at a three star price. Tom on the front desk deserves a raise.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0015",
+      "text": "Hygiene standards were obviously high, everything wiped down and sealed. You could eat off the floor.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0016",
+      "text": "Our first time in Chicago. The breakfast buffet had everything, fresh fruit, pastries, hot food, good coffee.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0017",
+      "text": "The hotel is in a converted office building so rooms are a bit unusual in layout. Ours had a pillar in the middle.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0018",
+      "text": "Our first time in Philadelphia.\n\nThe street noise was unbearable, sirens and traffic until 3am. Earplugs did nothing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0019",
+      "text": "Booked last minute after our flight was cancelled. Best night's sleep I've had in a hotel in years, the beds are fantastic.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0020",
+      "text": "Visited in March for a long weekend. Not worth the money at all. But lovely fluffy towels and the bathroom was spotless.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Bathroom",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0021",
+      "text": "Wi-Fi was fast and free, could easily join video calls from the room.\n\n10/10.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0022",
+      "text": "Booked last minute after our flight was cancelled. Late check-out was no problem and free of charge. Highly recommend!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0023",
+      "text": "How far is the hotel from the airport by public transport?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0024",
+      "text": "Stayed one night for a conference at the convention center next door. Room was as described. Checked out early so didn't try breakfast.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0025",
+      "text": "loved the rooftop pool, perfect after a day of walking around the city.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0026",
+      "text": "we were in town for a wedding. every single staff member we met smiled and said hello. breakfast was a big step up from the usual hotel spread.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0027",
+      "text": "Stayed over Thanksgiving. Staff were friendly and helpful from the moment we walked in.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0028",
+      "text": "Room was compact but very well designed, plenty of storage.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0029",
+      "text": "Room was right next to the elevator and it pinged all night long.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0030",
+      "text": "Are there rooms with two queen beds? The booking site only shows kings.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0031",
+      "text": "Visited in March for a long weekend. Check-out was a breeze, the invoice was emailed before we'd even left the lobby.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0032",
+      "text": "stayed here with two kids for a long weekend. the rooftop bar has great cocktails and an amazing sunset view",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0033",
+      "text": "Parking was $45 a night and the garage was a 10 minute walk away. Never again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Parking",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0034",
+      "text": "Decent but with some issues.\n\nFor the price we paid we expected a lot more. Felt ripped off.\n\nThankfully comfy bed, good pillows and blackout curtains that actually work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0035",
+      "text": "Housekeeping was discreet and always left the room spotless and a little note. Already booked our next stay.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0036",
+      "text": "The photos online must be from 2010. Everything looks tired, the carpet is threadbare, and there's a weird smell in the corridors. For $229 a night I expected far better.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0037",
+      "text": "Furniture was tired and worn, the chair had a rip in it. That said, the neighbourhood is lovely, lots of cafes and a farmers market on Saturday.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0038",
+      "text": "FYI for others, It's on the edge of downtown, near the highway exit.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0039",
+      "text": "Business trip, two nights. Good breakfast with proper gluten free options, which is rare. Worth getting up early for. 10/10.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0040",
+      "text": "Exceeded expectations. Breakfast staff were lovely and the food was fresh and replenished constantly.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0041",
+      "text": "Really enjoyed our stay. Breakfast staff were lovely and the food was fresh and replenished constantly. Five stars from us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0042",
+      "text": "Breakfast was a big step up from the usual hotel spread. Will be back next time I'm in Minneapolis.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0043",
+      "text": "Stayed 2 nights in Minneapolis for work. Asked for a late check-out and they wanted to charge $18 per hour. You're paying for the brand, not the room.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0044",
+      "text": "Hidden 'amenity fee' of $45/night for a gym we didn't use and a pool that was closed. Read the fine print, people.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Booking & Billing",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Amenities",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0045",
+      "text": "What a lovely stay! Staff were attentive without being intrusive. Five stars from us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0046",
+      "text": "Stayed over Thanksgiving.\n\nThey let us check in early at 11am which was a lifesaver after a red-eye flight.\n\n10/10.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0047",
+      "text": "The rooftop bar has great cocktails and an amazing sunset view. However, found a dirty sock under the bed that definitely wasn't ours. Might give it another chance",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0048",
+      "text": "Absolutely loved it. The restaurant downstairs is really good, we ate there twice.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0049",
+      "text": "Great view of the skyline from our 11th floor room. Five stars from us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0050",
+      "text": "The bed was incredibly comfortable, slept like a baby. Recommended without hesitation.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0051",
+      "text": "Booked a 'city view' room and got a view of an air conditioning unit. Asked to change and was told it's 'technically a city view'. Sure.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0052",
+      "text": "We booked the Harbourfront property for four nights for our 10th anniversary and I wish I could say it was special. Check-in took nearly an hour because the system was down, and when we finally got to our room on the 9th floor it hadn't been cleaned, there were towels on the floor and an empty wine bottle by the bed. We were moved, but the second room looked straight onto the bins. The front desk apologised and gave us a drinks voucher, which was kind, but honestly the whole thing left a sour taste. For what we paid we expected far more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0053",
+      "text": "We were in town for a wedding. Comfy bed, good pillows and blackout curtains that actually work. Will be back next time I'm in Seattle.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0054",
+      "text": "Would happily stay again. Great breakfast included in the rate, the pancakes are worth getting up for. Worth getting up early for. Recommended without hesitation.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0055",
+      "text": "Cozy room, amazing location, BUT the street noise on Friday and Saturday night was something else. Ask for a room at the back.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0056",
+      "text": "Girls' trip to Philadelphia, stayed 5 nights. Staff were attentive without being intrusive. Will be back next time I'm in Philadelphia.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0057",
+      "text": "It was ok. Booked last minute after our flight was cancelled. The night manager helped me print my boarding passes at 2am with zero fuss. But paper thin walls, we could hear every word of the couple next door. Barely got four hours of sleep a night.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0058",
+      "text": "The suite upgrade was gorgeous, separate living area and a huge bed. Thank you Cityline! 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0059",
+      "text": "Close to great bars and restaurants, we didn't need a car once",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0060",
+      "text": "Spotless room, crisp white linen. That said, mattress sagged in the middle, woke up with a sore back every day. On top of that, the kettle and coffee machine in the room were both broken. Three stars.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Amenities",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0061",
+      "text": "Parking is valet only, $32 per night.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Parking",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0062",
+      "text": "Stayed over Thanksgiving. Called down for extra pillows and they were at the door within 5 minutes. Thank you Cityline!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0063",
+      "text": "Booked through a third-party site and the hotel had no record of it. Front desk sorted it eventually but it took 45 minutes.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Booking & Billing",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0064",
+      "text": "Room was really clean and smelled nice when we arrived.\n\nRecommended without hesitation.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0065",
+      "text": "Third time staying at a Cityline. Super accommodating staff, they moved us to a quieter room without any hassle. Only downside: had to pay extra for 'premium' Wi-Fi just to be able to send emails. In 2026.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0066",
+      "text": "Construction next door started at 7am every day, nobody warned us when we booked. Barely got four hours of sleep a night. 😞",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0067",
+      "text": "Came for a concert and stayed two nights. The concierge sorted out last minute theatre tickets for us, no idea how he managed it. Honestly can't praise them enough. Also, couldn't ask for a better spot, everything we wanted to see was within walking distance. Already booked our next stay.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0068",
+      "text": "Great value for money, especially for this part of the city.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0069",
+      "text": "Our first time in Chicago. Room was bigger than expected and nicely decorated.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0070",
+      "text": "Solo trip, 3 nights. AC worked perfectly, which was a relief in the July heat. Didn't want to get out of bed in the morning",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0071",
+      "text": "Stayed for a week while our house was being renovated. Staff got to know us, housekeeping was flexible with our schedule and the kitchenette made it feel like home. Couldn't have asked for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Amenities",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0072",
+      "text": "Great soundproofing, slept through the night despite the busy street below. That said, waited over 40 minutes to check in with only one person at the desk. And heating didn't work and it was snowing outside. They brought us a small fan heater after an hour. Might give it another chance.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0073",
+      "text": "For anyone planning a stay:\n\nIs there a vegan option at breakfast?\n\nThe hotel is about a 15 minute walk from Old Town",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "neutral"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0074",
+      "text": "Room was fine, location fine, price fine. Nothing to rave about, nothing to complain about.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "neutral"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "neutral"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0075",
+      "text": "quick overnight stay before a cruise.\n\nparking was $18 a night and the garage was a 10 minute walk away.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Parking",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0076",
+      "text": "Would not stay again. Wi-Fi was painfully slow and kept dropping out, useless for work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0077",
+      "text": "What time does breakfast start on weekends? Is there parking for oversized vehicles? We have a van.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "neutral"
+        },
+        {
+          "aspect": "Parking",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0078",
+      "text": "Stayed one night on a road trip. Close to great bars and restaurants, we didn't need a car once. Thank you Cityline!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0079",
+      "text": "Oh I just loved being woken up at 6am by a jackhammer. Really adds to the city experience. Nobody mentioned the construction when we booked.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0080",
+      "text": "Very clean throughout, you can tell housekeeping takes pride in their work. You could eat off the floor. Recommended without hesitation.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0081",
+      "text": "Girls' trip to Minneapolis, stayed 4 nights. Really good value considering breakfast was included.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0082",
+      "text": "Came for a concert and stayed 2 nights.\n\nReally nice breakfast, the local bakery pastries were a treat.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0083",
+      "text": "Stayed 3 nights at the Midtown location. Room was clean, bed comfy, staff friendly. The only thing I'd say is the walls are thin, I could hear my neighbour's TV until midnight. Otherwise great.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0084",
+      "text": "solo trip, a week. is the hotel within walking distance of the museum district?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0085",
+      "text": "Coffee at breakfast was undrinkable.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0086",
+      "text": "I travel for work every week and Cityline is my go-to. Consistent rooms, reliable Wi-Fi, quick check-in, decent breakfast. Not fancy, but you always know what you'll get, and that matters when you're on the road.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0087",
+      "text": "Front desk was helpful with restaurant recommendations and even made bookings for us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0088",
+      "text": "The neighbourhood is lovely, lots of cafes and a farmers market on Saturday.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0089",
+      "text": "Solo trip, two nights. There was dust everywhere, under the bed was disgusting. Management needs to sort this out.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0090",
+      "text": "Fantastic hotel. When I mentioned it was our anniversary they left a bottle of prosecco in the room. Didn't expect that at all! Honestly can't praise them enough. Would definitely stay again",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0091",
+      "text": "Weekend getaway with my wife. Front desk was helpful with restaurant recommendations and even made bookings for us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0092",
+      "text": "Stayed 2 nights on a road trip. Service was warm and professional, nothing was too much trouble.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0093",
+      "text": "Called down for extra pillows and they were at the door within 5 minutes.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0094",
+      "text": "Key cards stopped working three times during our stay, had to go back to reception each time. Very disappointing stay overall",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0095",
+      "text": "Fantastic hotel. Quick overnight stay before a cruise. Breakfast was excellent, loads of choice and the omelette station was a highlight. Worth getting up early for.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0096",
+      "text": "Quick question. Is the Wi-Fi fast enough for video calls? I'll be working remotely. Thanks in advance!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0097",
+      "text": "Very clean throughout, you can tell housekeeping takes pride in their work. You could eat off the floor. And the doorman helped with our bags and hailed cabs for us every morning",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0098",
+      "text": "Great hotel, great location, great staff. That's it, that's the review.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0099",
+      "text": "We stayed 3 nights at the Boston location. Hygiene standards were obviously high, everything wiped down and sealed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0100",
+      "text": "Location was ideal for a work trip, 10 minutes from the office and easy to get to from the airport. But way overpriced for what it is. $169 a night for a room this basic is a joke. Felt ripped off. Fine for a night or two.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0101",
+      "text": "Would happily stay again.\n\nStaff were friendly and helpful from the moment we walked in.\n\nFive stars from us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0102",
+      "text": "I was nervous after reading some of the older reviews but our stay was great. We had a corner room on a high floor with huge windows, a really comfortable king bed and a decent little work desk. Housekeeping kept it spotless. The breakfast isn't fancy but there's a good range and the coffee is proper coffee. The best part was the location, five minutes from the station and right next to a fantastic little Italian place. Only small gripe is the elevators are slow at checkout time, but that's minor.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0103",
+      "text": "Airport shuttle stop is right outside, made travel so easy. Five stars from us",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0104",
+      "text": "Found hair in the bed and the bathroom sink.\n\nWon't be back. 😞",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0105",
+      "text": "We stayed 5 nights at the Chicago location. Our room was cleaned daily and to a really high standard.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0106",
+      "text": "came for a concert and stayed 4 nights. the team here are what make this hotel. friendly, quick, always willing to help. made the whole trip. already booked our next stay.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0107",
+      "text": "Great hotel. Family visit, two nights. Parking was easy, secure underground garage right under the hotel. Five stars from us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Parking",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0108",
+      "text": "Honestly the best hotel stay I've had in years. From the warm welcome to the spotless room to the incredible breakfast, every detail was perfect. The rooftop bar at sunset is a must. We'll be back for sure.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0109",
+      "text": "We were in town for a wedding. Excellent value, you get a lot more than you pay for. That said, the ice machine outside our door rumbled all night.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0110",
+      "text": "Really enjoyed our stay. Lovely staff throughout, from reception to the breakfast team.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0111",
+      "text": "Is daily housekeeping included or do you have to request it?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0112",
+      "text": "Girls' trip to Boston, stayed one night. Central location but on a quiet side street, best of both worlds.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0113",
+      "text": "Some good, some bad. Stayed here for my mum's 60th birthday. AC worked perfectly, which was a relief in the July heat. That said, shower drain was blocked so the bathroom flooded every time. Might give it another chance.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Bathroom",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0114",
+      "text": "Great hotel. Super accomodating staff, they moved us to a quieter room without any hassle. On top of that, great location, felt safe walking back late at night. We walked everywhere. On top of that, bathroom was modern with a rainfall shower and nice toiletries.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Bathroom",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0115",
+      "text": "Family visit, 3 nights. Staff remembered our names after the first day, which made us feel really welcome.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0116",
+      "text": "Does the hotel have a shuttle to the cruise terminal, and if so how often does it run?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0117",
+      "text": "Mould around the window frame and in the shower grout. Never again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0118",
+      "text": "Perfect location for exploring Chicago on foot. Saved a fortune on taxis.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0119",
+      "text": "Third time staying at a Cityline. Cleanliness was excellent, no complaints at all. You could eat off the floor.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0120",
+      "text": "Weekend getaway with my wife. Bartender Maria made the best old fashioned I've had in ages and gave great tips on the area. Made the whole trip.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0121",
+      "text": "Room was bigger than expected and nicely decorated. Didn't want to get out of bed in the morning. Mobile check-in worked perfectly, skipped the queue entirely.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0122",
+      "text": "What time is check-in? The confirmation email doesn't say.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0123",
+      "text": "Very pleasant stay. Stayed 4 nights on a road trip. The room was clean and fresh, even the carpets looked new. Already booked our next stay.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0124",
+      "text": "Airport shuttle stop is right outside, made travel so easy. Highly recommend!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0125",
+      "text": "What a lovely stay! Location is unbeatable, 7 minute walk to the theatre district and loads of restaurants on the doorstep. Will be back next time I'm in Minneapolis",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0126",
+      "text": "Third time staying at a Cityline. The free coffee and snacks in the lobby lounge were a nice touch",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0127",
+      "text": "We stayed 3 nights at the Denver location. Room was compact but very well designed, plenty of storage. But for the price we paid we expected a lot more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0128",
+      "text": "Is there a laundry room for guests?\n\nThanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0129",
+      "text": "We were in town for a wedding. The gym was small but well equipped and open 24 hours.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0130",
+      "text": "perfect location!! walked everywhere, didnt need a single uber the whole weekend lol",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0131",
+      "text": "Very pleasant stay. I left my charger in the room and they posted it to me the same week, free of charge. And best nights sleep Ive had in a hotel in years, the beds are fantastic. Would definitely stay again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0132",
+      "text": "Not a single complaint. Clean, quiet, comfortable. Exactly what you need after a long day of meetings.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Noise",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0133",
+      "text": "The doorman helped with our bags and hailed cabs for us every morning.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0134",
+      "text": "We had an issue with the shower on night one and maintenance came up within 10 minutes and fixed it. Great response.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0135",
+      "text": "Clean, clean, clean. As someone who checks everything, I was impressed. You could eat off the floor.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0136",
+      "text": "Valet took 40 minutes to bring our car back and we missed our dinner reservation. Thankfully loved the big walk-in shower.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Parking",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Bathroom",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0137",
+      "text": "Great stay! Thanks to everyone at the front desk 😊",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0138",
+      "text": "Quick overnight stay before a cruise. Billing was clear and they refunded our deposit straight away. 10/10. 👍",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Booking & Billing",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0139",
+      "text": "Can you bring pets? We have a small dog.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0140",
+      "text": "Honestly better than hotels I've paid double for.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0141",
+      "text": "Super clean room and the lobby is always tidy. The team here are what make this hotel. Friendly, quick, always willing to help. Made the whole trip.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0142",
+      "text": "Stayed 5 nights on a road trip. Housekeeping didn't come at all for the first two days of our stay. Not what you expect from a hotel at this level. Management needs to sort this out.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0143",
+      "text": "Stayed one night for a conference. The carpet was stained and the room smelled musty",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0144",
+      "text": "Very pleasant stay. Family visit, 5 nights. The suite upgrade was gorgeous, separate living area and a huge bed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0145",
+      "text": "Stayed here with two kids for a long weekend. Brilliant location right in the heart of downtown.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0146",
+      "text": "Stayed one night in Denver for work. Breakfast was excellent, loads of choice and the omelette station was a highlight. Worth getting up early for.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0147",
+      "text": "Mixed experience. Valet took 40 minutes to bring our car back and we missed our dinner reservation. That said, they brought up an extra crib and toys for our toddler without us even asking twice.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Parking",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0148",
+      "text": "Aiko at reception gave us a hand-drawn map of the best places to eat nearby, such a nice touch. Made the whole trip.\n\nOn top of that, right next to the subway station so getting around was super easy.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0149",
+      "text": "Check-in was quick and easy, we were in our room within 5 minutes.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0150",
+      "text": "Stayed here with two kids for a long weekend. Really nice breakfast, the local bakery pastries were a treat. Would definitely stay again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0151",
+      "text": "Stayed over Thanksgiving. The pool was closed for 'maintenance' our entire stay, which was the main reason we booked. On the plus side, brilliant location right in the heart of downtown. Unfortunately hotel restaurant was overpriced and the food was mediocre at best. Hope they fix these things.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0152",
+      "text": "Stayed one night in Portland for work. Great location, felt safe walking back late at night. Highly recommend!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0153",
+      "text": "Handy for the stadium, I walked to my meetings every day. Saved a fortune on taxis. 😊",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0154",
+      "text": "Do you have EV charging?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0155",
+      "text": "The manager was dismissive when we raised a complaint, just shrugged and said 'it's an old building'.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0156",
+      "text": "Good hotel for the price. Small rooms but very clean and the location is great for exploring.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0157",
+      "text": "Booked a king room and got two singles pushed together, and they still charged the king rate.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Booking & Billing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0158",
+      "text": "Stayed 3 nights for a conference. Great view of the skyline from our 3rd floor room",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0159",
+      "text": "Quick overnight stay before a cruise. The front desk staff were genuinely lovely, especially Hannah who went out of her way to get us a room with a view. Honestly can't praise them enough. Right next to the subway station so getting around was super easy. We walked everywhere.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0160",
+      "text": "Weekend getaway with my wife. Service was warm and professional, nothing was too much trouble. Already booked our next stay.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0161",
+      "text": "Not great. Sheets had a stain on them when we arrived. Had to ask for them to be changed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0162",
+      "text": "Hi, Can you request early check-in in advance or only on the day?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0163",
+      "text": "The breakfast buffet had everything, fresh fruit, pastries, hot food, good coffee. Recommended without hesitation.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0164",
+      "text": "Free parking, which is unheard of downtown.\n\nUnfortunately breakfast was a let-down, lukewarm eggs and the same few items every day.\n\nThat said, bartender Greg made the best old fashioned Ive had in ages and gave great tips on the area.\n\nFine for a night or two",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Parking",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Breakfast & Dining",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0165",
+      "text": "Not what we expected. Business trip, two nights. Found hair in the bed and the bathroom sink.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0166",
+      "text": "Stayed here with two kids for a long weekend. Poor value, you could get a much nicer place for the same money a few blocks away. Thankfully the room was modern and cosy with a really comfortable mattress. Hope they fix these things.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0167",
+      "text": "Exceeded expectations. Business trip, 2 nights. Loved the big windows and the little seating area by the window. Didn't want to get out of bed in the morning. Also, housekeeping was discreet and always left the room spotless and a little note. Thank you Cityline!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0168",
+      "text": "Stayed one night for a conference. Room hadn't been cleaned properly, there were crumbs on the desk and a used cup by the kettle. We ended up wiping things down ourselves.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0169",
+      "text": "The hotel is about a 15 minute walk from the main shopping street.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0170",
+      "text": "Lovely experience overall. The room was modern and cosy with a really comfortable mattress.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0171",
+      "text": "We arrived exhausted with two toddlers after a 12 hour journey and the front desk had our room ready early, brought up a crib and gave the kids little teddy bears. I nearly cried. Thank you!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0172",
+      "text": "Really let down by this hotel. Poor value, you could get a much nicer place for the same money a few blocks away.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0173",
+      "text": "Can't fault it. Room was spotlessly clean.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0174",
+      "text": "Toiletries are refillable dispensers rather than little bottles.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Bathroom",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0175",
+      "text": "Room was bigger than expected and nicely decorated. But loud groups in the corridor at 2am and security did nothing. Earplugs did nothing. Fine for a night or two.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0176",
+      "text": "Visited in March for a long weekend. Room wasn't ready until 5:30pm even though check-in is supposed to be 3pm.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0177",
+      "text": "Came for a concert and stayed a week. Reception staff spent more time on their phones than helping guests. Really put a damper on the trip. Very disappointing stay overall.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0178",
+      "text": "Absolutely loved it. The bed was incredibly comfortable, slept like a baby. Highly recommend!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0179",
+      "text": "Check-out queue was ridiculous, almost missed our train.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Check-in & Check-out",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0180",
+      "text": "Absolutely shocking. Booked months in advance, arrived to be told they'd overbooked and we were being 'walked' to another hotel 20 minutes away. No apology, no compensation, nothing. On our anniversary.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Booking & Billing",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0181",
+      "text": "We stayed 5 nights at the Philadelphia location. Perfect location for exploring Philadelphia on foot.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0182",
+      "text": "stayed 4 nights in philadelphia for work. location was ideal for a work trip, 10 minutes from the office and easy to get to from the airport.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0183",
+      "text": "Lovely experience overall. Stayed here for my mum's 60th birthday. Everything was immaculate, bathroom sparkling and the sheets smelled fresh. You could eat off the floor.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0184",
+      "text": "Question before we book: Is the hotel within walking distance of the stadium?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0185",
+      "text": "Lovely experience overall. You realy can't beat the location. We walked everywhere. Would definitely stay again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0186",
+      "text": "Loved the rooftop pool, perfect after a day of walking around the city.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0187",
+      "text": "Girls' trip to Seattle, stayed 5 nights. The front desk staff were genuinely lovely, especially Devon who went out of her way to get us a room with a view. On top of that, location was the main reason we booked and it didn't disappoint. Also, very reasonably priced for what you get. Thank you Cityline!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0188",
+      "text": "The night manager helped me print my boarding passes at 2am with zero fuss. That said, Wi-Fi login page kept kicking me out every hour.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0189",
+      "text": "Nice staff, terrible beds. My back still hurts.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0190",
+      "text": "Family visit, 2 nights. The concierge sorted out last minute theatre tickets for us, no idea how he managed it. Honestly can't praise them enough.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0191",
+      "text": "Business trip, a week.\n\nBar music from downstairs came through the floor until after midnight. Barely got four hours of sleep a night.\n\nTo be fair, lovely staff throughout, from reception to the breakfast team.\n\nThree stars",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0192",
+      "text": "Room was really quiet, couldn't hear the street or the neighbours at all. Will be back next time I'm in Philadelphia.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Noise",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0193",
+      "text": "Room was standard, about what you'd expect for a city hotel. On top of that, Wi-Fi is free but you need to log in with your room number every day.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "neutral"
+        },
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "h0194",
+      "text": "Visited in March for a long weekend. The internet didn't work at all in our room, only in the lobby. Expected much better from Cityline.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0195",
+      "text": "Can't fault it. Very clean hotel, nothing like some of the reviews I read before booking. You could eat off the floor. Will be back next time I'm in Portland.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cleanliness",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0196",
+      "text": "Lovely room and a great location, but the Wi-Fi is a joke. Kept disconnecting during my work calls and the 'tech support' number just rang out.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Room Comfort",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Location",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Wi-Fi",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "h0197",
+      "text": "For $229 a night, this was a steal compared to the other hotels nearby.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0198",
+      "text": "The gym is a cupboard with one treadmill that doesn't work. Expected much better from Cityline.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Amenities",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "h0199",
+      "text": "Our first time in Boston. When I mentioned it was our anniversary they left a bottle of prosecco in the room. Didn't expect that at all! Honestly can't praise them enough. Highly recommend!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Staff & Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "h0200",
+      "text": "What a lovely stay! Third time staying at a Cityline. Excellent value, you get a lot more than you pay for.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Value for Money",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    }
+  ]
+}

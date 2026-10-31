@@ -20,6 +20,7 @@ so noise (e.g. "thanks, close the ticket", "Request Automatically Closed") doesn
 pollute aspects or inflate coverage.
 """
 
+from aiCore.services.rate_limit import call_with_rate_limit_retry
 import os
 import json
 import time
@@ -171,7 +172,7 @@ class FeedbackExtractionService:
                               response_format={"type": "json_object"})
                 if reasoning:
                     kwargs["reasoning_effort"] = reasoning
-                resp = call.chat.completions.create(**kwargs)
+                resp = call_with_rate_limit_retry(lambda: call.chat.completions.create(**kwargs))
                 if usage_acc is not None:
                     usage_acc.add_completion(resp)
                 return self._parse(idx, comment, resp.choices[0].message.content or "{}")

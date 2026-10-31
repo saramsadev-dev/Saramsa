@@ -1,0 +1,2731 @@
+{
+  "dataset": "complaints_pdf",
+  "domain": "mobile and broadband telecom operator",
+  "format": "PDF monthly customer complaints report (one complaint per line: ref | date | category | text)",
+  "input_file": "input.pdf",
+  "taxonomy": [
+    {
+      "aspect": "Billing & Charges",
+      "description": "bill accuracy, unexpected or duplicate charges, refunds, credits, direct debits and fees"
+    },
+    {
+      "aspect": "Network Coverage",
+      "description": "signal strength/availability indoors, outdoors and in transit; dropped calls; SMS delivery"
+    },
+    {
+      "aspect": "Data Speed",
+      "description": "mobile data and broadband throughput, latency, evening slowdowns, throttling"
+    },
+    {
+      "aspect": "Service Outages",
+      "description": "complete loss of service, area-wide faults, status updates and outage compensation"
+    },
+    {
+      "aspect": "Customer Care",
+      "description": "call centre, chat, email and complaint handling: wait times, agent attitude, follow-through"
+    },
+    {
+      "aspect": "Plans & Pricing",
+      "description": "tariff value, price rises, contract terms, data allowances, loyalty and upgrade deals"
+    },
+    {
+      "aspect": "Installation & Technician Visits",
+      "description": "broadband/fibre install appointments, engineer punctuality and workmanship, home moves"
+    },
+    {
+      "aspect": "SIM & Number Porting",
+      "description": "SIM/eSIM delivery and activation, PAC/STAC codes, number transfers, SIM swaps"
+    },
+    {
+      "aspect": "Retail Store Experience",
+      "description": "in-store service, queues, staff advice and sales practices, trade-ins"
+    },
+    {
+      "aspect": "Roaming",
+      "description": "using the service abroad: connectivity, roaming charges and allowances"
+    },
+    {
+      "aspect": "Router & Equipment",
+      "description": "home hub/router performance, wifi range, replacement and return of equipment"
+    }
+  ],
+  "items": [
+    {
+      "id": "c0001",
+      "text": "Northwave Mobile & Broadband - Monthly Customer Complaints Report - September 2026",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0002",
+      "text": "This report lists all complaints logged by Customer Experience Operations between 1 and 30 September 2026, in date order. Category reflects the code selected by the logging advisor.",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0003",
+      "text": "Online chat agreed to waive the £35 setup fee. It's on the bill. Chat transcript apparently 'not available'. Brilliant.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0004",
+      "text": "Customer asked if a signal booster is available for home use and whether there's a charge for it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0005",
+      "text": "Coverage at home is fine, but the data is slow as treacle every evening.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0006",
+      "text": "Was promised a free upgrade at 18 months by the retention team. Now told that offer 'doesn't exist'.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0007",
+      "text": "Customer care sorted my bill in the end, but it took 4 calls and over 3 hours to get there.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0008",
+      "text": "Cust asking why bill shows a pro-rata charge of £9.12 after mid-cycle plan change. Explained on call, wants it in writing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0009",
+      "text": "New fibre is quick, but the 'free' 3 months turned out to be 3 months half price.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0010",
+      "text": "Hub keeps rebooting itself 3-4 times a day. Third replacement hub, same thing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Router & Equipment",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0011",
+      "text": "Charged £2 a day to roam in France with no warning text. It used to be included.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Roaming",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0012",
+      "text": "Got off the plane in Malaga, no data for 2 days. Roaming on, APN reset, nothing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Roaming",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0013",
+      "text": "Wifi is fine but anything wired to the hub caps at 100Mb. Faulty port on the hub?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Router & Equipment",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0014",
+      "text": "PAC code didn't work, apparently it had expired. You sent it to me 2 days ago.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0015",
+      "text": "Porting was seamless, had my old number working within 3 hours. Impressed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0016",
+      "text": "Lost signal the whole weekend in Keswick, nothing on the status page, no update. Holiday cottage has no landline.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0017",
+      "text": "Store staff were lovely but the phone they set up had the wrong plan on it, now paying £10 more than agreed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0018",
+      "text": "why am I paying for handset insurance I cancelled in May??",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0019",
+      "text": "Signal at home is great now with the new mast, thank you. But I'm still being charged for the booster I sent back.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0020",
+      "text": "Got a final bill of £312 for a phone I returned within the 14 day cooling off. I have the returns receipt.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0021",
+      "text": "Upgrade offer in the app is MORE expensive than what new customers get on the website. Same phone, same data.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0022",
+      "text": "Customer asking whether automatic compensation applies to the outage on 22/09 or if she needs to claim it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0023",
+      "text": "Customer asks whether store appointments can be booked online, the Swindon store is always busy.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0024",
+      "text": "Customer moving house on 30 Oct, wants to transfer broadband and asks what the lead time is.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0025",
+      "text": "Unlimited data plan but it's throttled after 100GB according to the small print. That is not unlimited.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0026",
+      "text": "Cust reports no 4G in Penzance since 19/09. Asked to be kept updated by text on progress of the fix.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0027",
+      "text": "Can't stream the football on a Saturday afternoon on 4G anywhere in Cardiff city centre",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0028",
+      "text": "My dad is 81, he got charged £140 for calls to an 087 number from a scam text. You should be blocking these not billing him",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0029",
+      "text": "I was told 3 different things by 3 different agents about whether I can cancel. Which is it?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0030",
+      "text": "Speed is 30% of the guaranteed minimum. Was told to restart the router. Did that. Was told to restart the router.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0031",
+      "text": "No coverage at the hospital where I work (Derriford, level 6). Can't be on call because of it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0032",
+      "text": "New bill breakdown in the app is much clearer, nice. Shame the price went up again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0033",
+      "text": "Download speeds of 1.2Mbps on 4G at 8pm. Netflix won't even load. Postcode BS5.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0034",
+      "text": "Every night around 2am the connection drops for 20 min, router logs show it. Kills my security cameras.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0035",
+      "text": "Customer travelling to the US in October, asking for roaming rates and if there's a daily pass.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Roaming",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0036",
+      "text": "Coverage checker says 'good indoor 4G' for my flat. I get one bar if I hold the phone against the window.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0037",
+      "text": "your phone menu makes me press 1 then 4 then 2 then says 'please visit our website'. thanks for nothing",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0038",
+      "text": "the service status page is a joke, it's always green when everything is down",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0039",
+      "text": "Reported the coverage issue in Hexham 3 times, every time 'engineers are aware'. Aware for 7 weeks now.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0040",
+      "text": "Suggestion: let us roll over unused data. I never use more than half of my 50GB.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0041",
+      "text": "Page 1 of 5",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0042",
+      "text": "Monthly Customer Complaints Report - September 2026 (continued)",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0043",
+      "text": "my phone keeps flipping between 4G and 'E' every few minutes, battery is dying from it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0044",
+      "text": "Customer asking for a postal address to send a formal written complaint to.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0045",
+      "text": "Porting my partner's number in has failed twice. Each time we wait 2 days to be told to start again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0046",
+      "text": "Early termination fee of £212 charged even though I was out of contract since March. Want this reversed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0047",
+      "text": "Does the April price rise apply to the SIM only deal I took in Feb? Need to know before I decide whether to renew.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "neutral"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0048",
+      "text": "Customer states account was passed to collections over a £4.10 balance she was never notified about.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0049",
+      "text": "Customer asking how long a STAC code takes and whether she keeps her number when she leaves.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0050",
+      "text": "Customer states 5G icon shows but then drops to No Service within seconds. Area: Salford Quays.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0051",
+      "text": "Technician drilled through my wall in the wrong place and left a cable running across the living room floor.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0052",
+      "text": "Bill went from 32 to 58 quid with zero explanation. I havent changed anything on my plan",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0053",
+      "text": "Billing is always spot on to be fair, but the price for 30GB is way above what the budget networks charge.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0054",
+      "text": "Charged a full month after I cancelled on the 2nd with 30 days notice. Notice should end mid cycle, not roll a full extra month.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0055",
+      "text": "Charged a £60 call-out fee for a tech visit that never happened (no-show on the 9th). Joke.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0056",
+      "text": "Wrote to the CEO's office in July, got an automated acknowledgement and nothing since.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0057",
+      "text": "Upload speed is 0.8Mb. Video calls freeze constantly. I'm self employed, this is costing me work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0058",
+      "text": "Itemised bill missing for 3 months, can't see what the £47 of 'other charges' actually is",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0059",
+      "text": "Customer complaining that complaint ref 88231 was closed as 'resolved' without her agreement.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0060",
+      "text": "Charged for international calls to Poland I never made. Logged as 9 calls at 3am. I was asleep.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0061",
+      "text": "Switched to the £20 plan in the app, still getting charged £27. Third month in a row",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0062",
+      "text": "I can hear them, they can't hear me. Every call. New SIM didn't help.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0063",
+      "text": "incoming calls go straight to voicemail even with 3 bars. Missed a hospital appointment call because of it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0064",
+      "text": "Hotspot speed drops to near nothing after 5 minutes. Plan says tethering is included.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0065",
+      "text": "Contract says £24.00/m, bill says £26.50. 'Mid-contract price adjustment' my foot.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0066",
+      "text": "Outage 'fixed' according to your text. It isn't. Called to say so, put on hold for 50 mins.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0067",
+      "text": "Bill up £4 again. I'd consider staying if someone offered me a better deal, but nobody ever calls to keep you.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0068",
+      "text": "Love the unlimited data, hate that my bill is a different amount every single month.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0069",
+      "text": "New SIM says 'SIM not provisioned'. Letter mentions a micro SIM but I got a nano, not sure if that's related.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0070",
+      "text": "Direct debit taken 6 days early and it bounced my rent. Want the £25 bank fee covered.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0071",
+      "text": "Customer wants to log a compliment for webchat agent Tasha, who sorted his porting mess in one go.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0072",
+      "text": "Customer would like to know if there's a family plan where data can be shared across 4 lines.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0073",
+      "text": "Agent on the phone was really kind but couldn't remove the late fee, says the system won't let her.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0074",
+      "text": "Roaming in Turkey: phone connected but no data whatsoever. 9 day holiday with no maps or messages.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Roaming",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0075",
+      "text": "Customer wants a printed breakdown of all charges since April posted to her, does not use the online account.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "neutral"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0076",
+      "text": "Broadband sold as 'up to 500Mb', I'm getting 74 on a wired connection. Sent speed test screenshots twice.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0077",
+      "text": "Router wifi doesn't reach upstairs. Was told to buy a booster for £8 a month extra. No thanks",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Router & Equipment",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0078",
+      "text": "5G speed today: 2Mbps. My old 3G phone in 2012 was faster",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0079",
+      "text": "Installation was quick and the speeds are exactly as advertised. Happy so far.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Data Speed",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0080",
+      "text": "Engineer dug up the front lawn for the duct and never came back to fill it in. Been 2 weeks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0081",
+      "text": "Mobile network down across Birmingham Monday morning. Couldn't call in to work. Not even a text to explain.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0082",
+      "text": "The 'student discount' was removed after 3 months without any notice.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0083",
+      "text": "Replacement SIM ordered 6 Sep never arrived. Been without a working phone for a week.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0084",
+      "text": "Called to report a fault and got sold an upgrade instead. Didn't ask for it. Fault still not fixed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0085",
+      "text": "Returned the old router in the prepaid bag as instructed, now being charged £50 for 'non-return'.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Router & Equipment",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0086",
+      "text": "Gavin in the Glasgow call centre was fantastic, patient and actually fixed my problem. Please pass that on.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0087",
+      "text": "Page 2 of 5",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0088",
+      "text": "Monthly Customer Complaints Report - September 2026 (continued)",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0089",
+      "text": "Hit the fair use cap on 'unlimited' broadband and got a warning letter. Nobody told me there was a cap.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0090",
+      "text": "Basement office in Manchester, zero bars. Colleagues on other networks get 2-3.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0091",
+      "text": "engineer came, said he needed a different team for the pole work, then left. Second team booked for 3 weeks' time.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0092",
+      "text": "Cust charged for 2 lines after porting one away in Aug. Second line should have closed - billing still active.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0093",
+      "text": "Live chat says 'an agent will be with you shortly' for 40 min then just closes the window.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0094",
+      "text": "Paid full price for September but broadband was down for 6 days of it. Expecting a credit.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0095",
+      "text": "Was told the first month on broadband was free. Billed £35 for it anyway.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0096",
+      "text": "Engineer Marcus was brilliant. On time, tidy, explained everything and tested the wifi in every room. 10/10.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0097",
+      "text": "Why does it cost £5 extra to keep a landline I never use? And I'm not allowed to remove it either.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0098",
+      "text": "Customer works from home, constant call drops on Teams over mobile hotspot. Location: Truro town centre.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0099",
+      "text": "Pricing is so confusing - 3 different prices for the same plan on the website, the app and in store",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0100",
+      "text": "Spoke to someone who clearly couldnt see my account and just made stuff up. Lost an hour of my life.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0101",
+      "text": "Cust reports dropped calls at home every evening, approx 6-10pm, LE4. Had 3 network resets, no change.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0102",
+      "text": "I'm being charged £6 a month for a 'connectivity add-on' I've never heard of",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0103",
+      "text": "zero signal on the new estate off Barnfield Rd. whole street has the same problem, neighbours on other networks are fine",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0104",
+      "text": "Customer requesting partial refund for 3 weeks of slow speeds (avg 12Mb vs 67Mb minimum guarantee).",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0105",
+      "text": "Engineer ticket for my coverage problem was closed without anyone contacting me. Problem NOT fixed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0106",
+      "text": "Store gave me a SIM that wasn't activated and the staff said it'd 'start working tonight'. It didn't.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0107",
+      "text": "Can you send VAT invoices for the business account for Jun-Aug? Customer needs them for her accountant.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0108",
+      "text": "Engineer didn't turn up for the install on 4 Sep. Took the day off work. No call, nothing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0109",
+      "text": "Coverage is rubbish in rural Powys. Would happily pay a bit more if you actually had a mast near us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0110",
+      "text": "The new 12 month SIM only deal is really good value, switched my whole family over to it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0111",
+      "text": "Thank you for sorting the overcharge on my August bill so quickly, refund landed the next day.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0112",
+      "text": "Someone did a SIM swap on my account without my permission and got into my bank. How did you let this happen?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0113",
+      "text": "Internet speed is honestly brilliant, no complaints there. Billing on the other hand is a mess - charged twice in Sept.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0114",
+      "text": "5G in my area is a myth",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0115",
+      "text": "Asked for my PAC code 4 times on the phone, every time they try to 'retain' me instead. Just give me the code.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0116",
+      "text": "Total broadband outage for 3 days (12-14 Sep). No compensation offered. Status page said 'no known issues' the whole time.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0117",
+      "text": "Good value plan, terrible coverage. You get what you pay for I suppose.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0118",
+      "text": "No signal at all in my house since the mast work in Aug. Have to stand in the garden to send a text. LS6 postcode.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0119",
+      "text": "Customer asking if the engineer needs loft access for the fibre install or just the front room.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0120",
+      "text": "Since the line fault was fixed last week my speeds are back to 900Mb, finally! Thanks to whoever sorted it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0121",
+      "text": "agent hung up on me when I said I wanted to make a complaint",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0122",
+      "text": "Data so slow I cant load google maps when I'm out. What exactly am I paying for",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0123",
+      "text": "Since moving to Ashford in June: weak signal indoors and when I do get 4G it crawls at 0.5Mbps.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0124",
+      "text": "Texts arriving 2-3 hours late. Got my bank verification code after it had expired. Every time.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0125",
+      "text": "Lost my number during the port. 15 years with that number. Your team says it's 'unrecoverable'. Devastated.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0126",
+      "text": "They said install was 'complete' but the line was never activated. Router light orange for 5 days.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0127",
+      "text": "Internet down again. Third time this month. I work from home, I've had to go and sit in a cafe.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0128",
+      "text": "Wifi calling is the only way I can make calls at home. Paying for a mobile network I can't use at home.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0129",
+      "text": "Paid my account in full when I left in July and you are STILL billing me £18.50. Now a debt collector letter. Unreal.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0130",
+      "text": "Waited 9 days for an email reply to a really simple question.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0131",
+      "text": "Billed £89 for data overage. I have an unlimited plan. Explain that.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0132",
+      "text": "Engineer left without connecting the line because 'the socket's in the wrong room'. Nobody mentioned that before.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0133",
+      "text": "Page 3 of 5",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0134",
+      "text": "Monthly Customer Complaints Report - September 2026 (continued)",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0135",
+      "text": "Signal vanishes in my kitchen and bedroom. Literally have a 'phone corner' in the hallway now.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0136",
+      "text": "Please add an option to get bill alerts by text instead of email, I never see the emails.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0137",
+      "text": "Customer's elderly mother cannot make emergency calls from her bungalow due to no indoor coverage. Requests urgent review.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0138",
+      "text": "Speeds are fast when it works. Problem is it goes down every couple of days.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0139",
+      "text": "On hold 1hr 47min. Then cut off when I was FINALLY transferred to the right team.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0140",
+      "text": "Bill shows charges for a second SIM I've never had. Number ending 4471. Not mine.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0141",
+      "text": "the chatbot is useless. it just keeps sending me links to FAQs that dont answer my question",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0142",
+      "text": "Been promised a £40 credit on three separate calls. Still not on my bill. Agents just read a script and hang up.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0143",
+      "text": "Install slot 8am-1pm. Turned up at 5.40pm. I'd already rearranged my whole day around it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0144",
+      "text": "Customer asking if her line can be upgraded to full fibre, current speeds ~35Mb and she works from home.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0145",
+      "text": "Customer disputes £23.40 in premium SMS charges, says she never subscribed to any text service.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0146",
+      "text": "Got charged roaming in Belfast. Belfast. It's the UK.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Roaming",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0147",
+      "text": "£45 for 'roaming data' in Spain. My plan includes EU roaming. Second time this year.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Roaming",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0148",
+      "text": "Your complaints team close tickets faster than they answer them",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0149",
+      "text": "New customers get 100GB for £15. I've been loyal 9 years and pay £32 for 30GB. The loyalty penalty is real.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0150",
+      "text": "Router admin page won't let me change DNS or open ports. Locked down for no reason.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Router & Equipment",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0151",
+      "text": "the paper bill fee!! £2.50 a month for paper when I've asked for e-billing about 4 times",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0152",
+      "text": "My SIM stopped working overnight. No warning. Apparently it was 'deactivated in error'.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0153",
+      "text": "Promised in store my trade-in was worth £180. Got £45 once it was 'assessed'.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0154",
+      "text": "No service all day Sunday in Norwich, I run a takeaway and couldnt take phone orders. Want compensation for lost business.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0155",
+      "text": "Porting went fine but I've had no signal at my flat since switching.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0156",
+      "text": "Price went up £4.50 in April and now again 'for network investment'. The network is exactly the same.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0157",
+      "text": "eSIM activation failed 4 times. Tried the QR code on two different phones.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0158",
+      "text": "apparently I owe 83p. You've sent me 3 letters about it. Printing those letters cost you more than 83p",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0159",
+      "text": "You took two payments this month, one for £29 and one for £29.01. Explain please.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0160",
+      "text": "Broadband cuts out for a few seconds every 30 mins or so. Drops my work VPN every single time.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0161",
+      "text": "Emergency calls were not possible during the outage on the 17th. That is genuinely dangerous.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0162",
+      "text": "Store staff couldnt help with anything account related, told me to call. Then why have a store?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0163",
+      "text": "Gaming ping 120-300ms since the start of the month, used to be 15. Fibre line, wired, not wifi.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0164",
+      "text": "The 5G in town is amazing, but go 2 miles out and there's nothing at all.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0165",
+      "text": "Asked for my call to be recorded for my complaint and the agent said they 'don't do that'. Then why the message?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0166",
+      "text": "Cust says she was charged £9.99 for a streaming bolt-on she removed - removal shows in app, charge still applied.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0167",
+      "text": "Waited 40 min in the Oxford St store with 2 staff chatting at the back while 6 of us queued.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0168",
+      "text": "Signal drops to SOS only in the Tesco car park in Wrexham. Couldn't even call my wife to say I'd had a bump.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0169",
+      "text": "Mobile data just stops working randomly for 10-15 min at a time. Signal bars full, nothing loads.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0170",
+      "text": "Install went smoothly but nobody said the router has to sit by the master socket, so wifi upstairs is dead.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Router & Equipment",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0171",
+      "text": "Calls cut out mid sentence, other person says I sound robotic. Started after some update on your side last month?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0172",
+      "text": "Customer suggests a callback option instead of holding. Says the hold times put her off contacting at all.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0173",
+      "text": "Store sold me a £60 plan with a tablet I didn't need. Thought it was part of the phone deal. Now stuck for 24 months.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0174",
+      "text": "No signal on the train between Leeds and York at all, tunnel or not. Other people on board are on calls.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0175",
+      "text": "Called about a double charge, lady called Priya refunded it in 10 mins while I was on the line. Credit where it's due.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0176",
+      "text": "Is there planned maintenance in CF10 this week? Line keeps dropping overnight.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0177",
+      "text": "The annual price rise was never mentioned when I signed up in the shop. Feels like a con tbh.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0178",
+      "text": "Lost landline and broadband for 9 days after roadworks cut the cable. Elderly neighbour relies on her landline for her alarm.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0179",
+      "text": "Page 4 of 5",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0180",
+      "text": "Monthly Customer Complaints Report - September 2026 (continued)",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0181",
+      "text": "Thursday's outage was fixed within 2 hours and you texted updates the whole way. That's how it should be done.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0182",
+      "text": "Rang 4 times this month about no signal in Bangor. I'm told 'it's a known issue'. Fix it then?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0183",
+      "text": "Agent laughed when I said I'd been waiting 3 weeks for a refund. Not funny.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0184",
+      "text": "Can I switch from 24 to 12 months at renewal without a fee? Customer considering leaving if not.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Plans & Pricing",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0185",
+      "text": "£10/month bundle discount for TV dropped off after 6 months, not 24 as I was told",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0186",
+      "text": "Customer wants to move payment date from the 1st to the 15th to line up with payday. Possible on a consumer account?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0187",
+      "text": "Have to say the signal up in the Highlands on holiday was better than expected, had 4G on most of the NC500.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0188",
+      "text": "Outage on Tuesday was a pain but the guy on the phone was honest about timescales and rang me back as promised.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0189",
+      "text": "Calls drop every single time I drive the A38 between Plymouth and Ivybridge. Same spot every time.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0190",
+      "text": "Every evening between 7 and 11 the internet becomes unusable. Fine in the morning. Clear congestion.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0191",
+      "text": "Late payment fee of £7.50 even though the payment went through ON the due date. I have the bank statement.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0192",
+      "text": "Agent was rude and sighed at me repeatedly when I asked him to repeat himself. I'm 74, I'm entitled to ask.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0193",
+      "text": "Couldn't get help while abroad, the 'free from abroad' number kept saying the service was unavailable.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Roaming",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0194",
+      "text": "Tried to reschedule my installation online, site errored. Called - 70 min hold. Gave up.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0195",
+      "text": "Is there any plan to improve coverage around Lochgilphead? Asking before I renew - currently very patchy.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Network Coverage",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0196",
+      "text": "Engineer was polite and quick, but 2 days later the broadband started dropping out every hour.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "c0197",
+      "text": "Install rescheduled 3 times now. Moved into the house in July, still no broadband at the end of September.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Installation & Technician Visits",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0198",
+      "text": "Asked for a manager callback 3 times. Promised within 48h each time. Zero callbacks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0199",
+      "text": "Paid for a case and screen protector in store, then got charged for them again on my phone bill.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0200",
+      "text": "Customer requested deadlock letter to go to the ombudsman. No response in 8 weeks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0201",
+      "text": "Customer charged £3.50 per month 'Priority Care' fee, insists she never opted in.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0202",
+      "text": "Charged £14.99 twice for the same month. Two identical direct debits on the 1st and 3rd and nobody can explain why.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0203",
+      "text": "The new 'admin fee' for paying by card instead of direct debit is a cheek",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Billing & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0204",
+      "text": "Ported my number from another network on the 3rd, it's now the 11th and my old number still doesn't work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "SIM & Number Porting",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0205",
+      "text": "Being passed back and forth between the broadband team and the mobile team. Neither will own my issue.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Care",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0206",
+      "text": "Customer asking whether the new hub supports wifi 6 and whether she can use her own mesh system instead.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Router & Equipment",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "c0207",
+      "text": "Outage text says 'resolved'. 4 hours later still no data. Restarted the phone 5 times.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Service Outages",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0208",
+      "text": "The team at the Leicester Highcross shop were really helpful setting up my mum's phone. Thank you.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Retail Store Experience",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "c0209",
+      "text": "My broadband is slower than my mobile data. Paying £38 a month for that.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0210",
+      "text": "Speeds drop to dial-up levels whenever it rains. Openreach cable or your issue, someone needs to own it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Data Speed",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "c0211",
+      "text": "Page 5 of 5",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    }
+  ]
+}

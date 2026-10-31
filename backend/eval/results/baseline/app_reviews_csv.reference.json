@@ -1,0 +1,164 @@
+{
+ "counts": {
+  "total": 1000,
+  "positive": 350,
+  "negative": 440,
+  "neutral": 105,
+  "mixed": 105
+ },
+ "overall_pct": {
+  "positive": 35.0,
+  "negative": 44.0,
+  "neutral": 10.5,
+  "mixed": 10.5
+ },
+ "features": [
+  {
+   "name": "Delivery Time",
+   "comment_count": 218,
+   "share_pct": 21.8,
+   "sentiment": {
+    "positive": 53.2,
+    "negative": 42.2,
+    "neutral": 4.6
+   }
+  },
+  {
+   "name": "App Performance",
+   "comment_count": 153,
+   "share_pct": 15.3,
+   "sentiment": {
+    "positive": 12.4,
+    "negative": 80.4,
+    "neutral": 7.2
+   }
+  },
+  {
+   "name": "Customer Support",
+   "comment_count": 116,
+   "share_pct": 11.6,
+   "sentiment": {
+    "positive": 31.0,
+    "negative": 65.5,
+    "neutral": 3.4
+   }
+  },
+  {
+   "name": "Ease of Use",
+   "comment_count": 113,
+   "share_pct": 11.3,
+   "sentiment": {
+    "positive": 67.3,
+    "negative": 15.9,
+    "neutral": 16.8
+   }
+  },
+  {
+   "name": "Rider / Courier",
+   "comment_count": 112,
+   "share_pct": 11.2,
+   "sentiment": {
+    "positive": 57.1,
+    "negative": 32.1,
+    "neutral": 10.7
+   }
+  },
+  {
+   "name": "Order Accuracy",
+   "comment_count": 90,
+   "share_pct": 9.0,
+   "sentiment": {
+    "positive": 16.7,
+    "negative": 80.0,
+    "neutral": 3.3
+   }
+  },
+  {
+   "name": "Refunds & Payments",
+   "comment_count": 83,
+   "share_pct": 8.3,
+   "sentiment": {
+    "positive": 13.3,
+    "negative": 79.5,
+    "neutral": 7.2
+   }
+  },
+  {
+   "name": "Food Quality",
+   "comment_count": 83,
+   "share_pct": 8.3,
+   "sentiment": {
+    "positive": 53.0,
+    "negative": 44.6,
+    "neutral": 2.4
+   }
+  },
+  {
+   "name": "Promotions & Offers",
+   "comment_count": 73,
+   "share_pct": 7.3,
+   "sentiment": {
+    "positive": 46.6,
+    "negative": 39.7,
+    "neutral": 13.7
+   }
+  },
+  {
+   "name": "Pricing & Fees",
+   "comment_count": 66,
+   "share_pct": 6.6,
+   "sentiment": {
+    "positive": 22.7,
+    "negative": 63.6,
+    "neutral": 13.6
+   }
+  },
+  {
+   "name": "Order Tracking",
+   "comment_count": 63,
+   "share_pct": 6.3,
+   "sentiment": {
+    "positive": 44.4,
+    "negative": 38.1,
+    "neutral": 17.5
+   }
+  },
+  {
+   "name": "Restaurant Selection",
+   "comment_count": 59,
+   "share_pct": 5.9,
+   "sentiment": {
+    "positive": 74.6,
+    "negative": 8.5,
+    "neutral": 16.9
+   }
+  },
+  {
+   "name": "Swiftbite Plus Membership",
+   "comment_count": 24,
+   "share_pct": 2.4,
+   "sentiment": {
+    "positive": 41.7,
+    "negative": 41.7,
+    "neutral": 16.7
+   }
+  },
+  {
+   "name": "Packaging",
+   "comment_count": 21,
+   "share_pct": 2.1,
+   "sentiment": {
+    "positive": 28.6,
+    "negative": 47.6,
+    "neutral": 23.8
+   }
+  }
+ ],
+ "top_pain_points": [
+  "App Performance",
+  "Delivery Time",
+  "Customer Support",
+  "Order Accuracy",
+  "Refunds & Payments"
+ ]
+}

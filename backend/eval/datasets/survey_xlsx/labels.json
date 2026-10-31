@@ -1,0 +1,2670 @@
+{
+  "dataset": "survey_xlsx",
+  "domain": "online learning platform (courses, video player, instructors, certificates, pricing, mobile app, quizzes, community)",
+  "format": "survey-tool XLSX export (sheet 'Responses'; one open-text answer per row in either 'What did you like most?' or 'What should we improve?')",
+  "input_file": "input.xlsx",
+  "taxonomy": [
+    {
+      "aspect": "Course Content",
+      "description": "quality, depth, relevance, structure and freshness of course material"
+    },
+    {
+      "aspect": "Instructors",
+      "description": "teaching style, expertise and responsiveness of instructors"
+    },
+    {
+      "aspect": "Video Player",
+      "description": "playback, speed controls, buffering, quality settings, in-player notes"
+    },
+    {
+      "aspect": "Mobile App",
+      "description": "iOS/Android/iPad app stability, speed, features and UI"
+    },
+    {
+      "aspect": "Quizzes & Assignments",
+      "description": "quizzes, exercises, labs, projects, exams and grading"
+    },
+    {
+      "aspect": "Certificates",
+      "description": "completion certificates: issuance, design, verification, recognition"
+    },
+    {
+      "aspect": "Pricing & Subscription",
+      "description": "price level, plans, discounts, renewals, cancellation, refunds"
+    },
+    {
+      "aspect": "Community & Forums",
+      "description": "discussion forums, Q&A threads, study groups, peer interaction"
+    },
+    {
+      "aspect": "Search & Discovery",
+      "description": "finding courses: search, filters, recommendations, navigation/UI"
+    },
+    {
+      "aspect": "Progress Tracking",
+      "description": "progress bars, completion status, streaks, sync, resume, reminders"
+    },
+    {
+      "aspect": "Downloads & Offline",
+      "description": "downloading videos/resources and offline viewing"
+    },
+    {
+      "aspect": "Customer Support",
+      "description": "help desk, chat, email support responsiveness and quality"
+    },
+    {
+      "aspect": "Accessibility & Captions",
+      "description": "captions, subtitles, transcripts, screen-reader support"
+    }
+  ],
+  "items": [
+    {
+      "id": "r0001",
+      "text": "Real projects I could put in my portfolio. Got 2 interviews partly because of the dashboard project from the Tableau course",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0002",
+      "text": "Excel course content is excellent, very practical with real business examples",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0003",
+      "text": "Teaching style is very calm and clear. No hype, no \"smash that like button\"",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0004",
+      "text": "Price. $14/month for everything is a steal compared to what bootcamps charge",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0005",
+      "text": "honestly the community. made 2 real friends in the cohort",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0006",
+      "text": "So many courses look the same, 6 different \"Intro to Excel\" with no way to tell which is better",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0007",
+      "text": "Would love a yearly \"wrapped\" style recap of what I learned",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0008",
+      "text": "Variety. I've done excel, a bit of japanese and a photography course this year",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0009",
+      "text": "Instructor for the React course updated it for React 19 within a couple months, thats rare",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0010",
+      "text": "Community is full of spam and people selling \"answer keys\"",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0011",
+      "text": "progress doesnt sync between web and app",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0012",
+      "text": "live chat is just a bot that sends me help articles I already read",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Support",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0013",
+      "text": "App is a battery hog, 20% gone in a 40 minute lesson",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0014",
+      "text": "Production quality is great, good audio, no echoey bedroom recordings",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0015",
+      "text": "Learned a lot from the SQL course. Billing though... charged twice in March and it took 2 weeks to get the money back",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0016",
+      "text": "Chromecast support, I watch the cooking courses on the TV while I cook",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0017",
+      "text": "Forums are a ghost town for anything that isn't a beginner course",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0018",
+      "text": "Certificate pdf is low res and looks blurry when printed",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0019",
+      "text": "Wow, love paying for premium and still getting \"upgrade to pro\" popups every 10 min. Great experience.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0020",
+      "text": "More courses on cybersecurity please",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0021",
+      "text": "The quizzes are good, the instructors answer questions, but the forum feels dead",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0022",
+      "text": "Too many beginner courses, almost nothing advanced for data engineering",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0023",
+      "text": "The UI. Simple, not cluttered with ads or upsells everywhere",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0024",
+      "text": "Is there a way to transfer my certificates if I change my email?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0025",
+      "text": "It'd help to be able to download a whole section at once instead of lesson by lesson",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0026",
+      "text": "videos have a 5 second branded intro on every single lesson, it adds up",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0027",
+      "text": "Monthly progress summary by email",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0028",
+      "text": "Nice that the certificate has a unique ID employers can verify",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0029",
+      "text": "Instructors could post a short summary at the end of each section",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0030",
+      "text": "Annual plan discount during black friday made it a no brainer",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0031",
+      "text": "an apple watch app for reminders would be cool",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0032",
+      "text": "Dr. Okafor's statistics course is honestly better than the one I paid $1,400 for at uni",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0033",
+      "text": "Being able to speed up to 1.75x without the voice going chipmunk",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0034",
+      "text": "The intro lessons hook you in, the Spanish course had me speaking basic sentences on day 1",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0035",
+      "text": "There's no way to see how much of a course is left in hours, just percent",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0036",
+      "text": "Clean interface, easy to find what I need",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0037",
+      "text": "Honestly the thing I liked most is that the courses don't assume you're an idiot but they also don't assume you already know everything. I've tried 3 other platforms and either it was \"this is a variable\" for 4 hours or it jumped straight into stuff I'd never heard of. The Intermediate Python course here hit the sweet spot, every lesson built on the last one and the exercises were hard enough that I had to think but not so hard I gave up. Took me about 6 weeks doing an hour a night after work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0038",
+      "text": "The \"project\" at the end of the web dev course is literally a to-do list. Come on",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0039",
+      "text": "support helped me move my progress from my personal account to my work account, didnt lose anything",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Support",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0040",
+      "text": "Short videos. 6-8 mins is the sweet spot for my attention span lol",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0041",
+      "text": "I like how you can sort the Q&A by most upvoted, usually my question was already answered",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0042",
+      "text": "Not sure what to improve, maybe more live sessions with the instructors",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0043",
+      "text": "the course on negotiation was surprisingly practical, used the BATNA thing in my salary talk and got +8%",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0044",
+      "text": "certificates are nice but the quizzes are way too easy so they don't mean much",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0045",
+      "text": "The player's 10 sec skip buttons and the auto-pause when I take my earbuds out",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0046",
+      "text": "Very good value for money",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0047",
+      "text": "Great, another \"quiz\" where every answer is \"all of the above\" 🙃 really testing my knowledge there",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0048",
+      "text": "I'll be honest, the content is mostly great — the Excel and Power BI stuff especially — but the platform around it feels like it hasn't been touched since 2021. Search returns junk, the forum looks like a 2008 phpBB board, and I still can't change the email on my account without contacting support. Fix the basics and I'd give it a 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0049",
+      "text": "the course recommendations are terrible, I finished one watercolor course once and now its all art stuff",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0050",
+      "text": "mobile app doesn't have the code exercises, so i can only do half the course on my phone",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0051",
+      "text": "Support took 9 days to answer an email about a refund. Nine.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Support",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0052",
+      "text": "cheaper than the competition and honestly better",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0053",
+      "text": "the playback is crisp in 1080p and you can drop to 360p when the connection is bad",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0054",
+      "text": "Instructor's accent is very hard to follow and he mumbles, I rewound the same 30 seconds like 5 times",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0055",
+      "text": "auto renew charged me $179 for the annual without any reminder email",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0056",
+      "text": "peer reviews on projects - getting feedback from other learners in different countries is cool",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0057",
+      "text": "Instructor reads off the slides in a monotone voice. I fell asleep. Literally.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0058",
+      "text": "the app remembers playback speed per course",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0059",
+      "text": "The player forgets my speed setting every single video 🙄",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0060",
+      "text": "The progress bar and streaks, I'm a sucker for streaks. 41 days and counting",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0061",
+      "text": "Assignments with (soft) deadlines keep me accountable",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0062",
+      "text": "the instructors reply to Q&A questions themselves, not some TA bot",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0063",
+      "text": "keyboard shortcuts in the player (J/K/L like youtube) 👌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0064",
+      "text": "that the lessons are short enough to finish during nap time with a 2 yo running around 😅",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0065",
+      "text": "Option to pay in INR",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0066",
+      "text": "the course \"Personal Finance in Your 20s\" changed how I handle money no joke",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0067",
+      "text": "nice job on the recent app redesign, way faster to get to my courses",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0068",
+      "text": "Liked the player's notes feature. Didn't like that the notes don't show up in the app",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0069",
+      "text": "maybe group the courses into career tracks with an estimated total time",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0070",
+      "text": "the certificate looks professional, printed and framed it lol",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0071",
+      "text": "I like that courses show the last updated date so i know if its stale",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0072",
+      "text": "Assignment instructions are vague, I spent more time figuring out what they wanted than doing the work",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0073",
+      "text": "Prof Lindqvist is brilliant but the audio in her course is so quiet, I have to max out the volume and then my notifications blast my ears",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0074",
+      "text": "quizzes randomize the questions so retaking actually tests you",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0075",
+      "text": "instructors who clearly work in the field, not just read slides",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0076",
+      "text": "mobile app widget showing my daily goal",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0077",
+      "text": "Video quality drops to potato mode even on a fast connection and you can't manually force HD on the web",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0078",
+      "text": "No captions on half the older courses, I'm hard of hearing so those are basically unusable for me",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Accessibility & Captions",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0079",
+      "text": "Peer graded assignments take forever, waited 3 weeks for 2 reviews so i could get my cert",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0080",
+      "text": "love the instructors, hate the price hike",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0081",
+      "text": "dont like the new UI update, took me 10 min to find my own courses",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0082",
+      "text": "Mobile app is fast and doesn't drain my battery like the other one I used",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0083",
+      "text": "The Japanese course has native speakers recording the audio, pronunciation practice is legit",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0084",
+      "text": "Prof Raman. Just Prof Raman. Best ML teacher on the internet, fight me",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0085",
+      "text": "Subtitles are out of sync by about 2 seconds on the mobile app",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Accessibility & Captions",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0086",
+      "text": "Content is great but the video player on firefox is a nightmare",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0087",
+      "text": "The final exam timer kept running when my connection dropped, failed because of it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0088",
+      "text": "Search actually understands what I mean, typed \"pivot tables\" and got the right excel lessons not random stuff",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0089",
+      "text": "Certificate has my name spelled wrong and there's no way to edit it myself",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0090",
+      "text": "Dark mode in the app. my eyes thank you",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0091",
+      "text": "teams plan is expensive for a 5 person company, there should be a small team tier",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0092",
+      "text": "Certificates are included with the subscription, other sites charge $49 each",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0093",
+      "text": "Content is up to date, the cloud courses already reference services launched this year",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0094",
+      "text": "Accessibility — screen reader works well with the course pages, which is not common",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Accessibility & Captions",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0095",
+      "text": "Show the % of people who finished each course before I enroll",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0096",
+      "text": "Tried to get a refund within the 14 days and got bounced around between 3 people",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Support",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0097",
+      "text": "search bar. fix it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0098",
+      "text": "Honestly the video player is smooth, never buffers even on my crappy hotel wifi",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0099",
+      "text": "Free trial was long enough to actually decide (14 days)",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0100",
+      "text": "Offline downloads on the app are a lifesaver but there's no way to choose lower quality so one course ate 1.2GB of storage",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0101",
+      "text": "The discussion threads are impossible to navigate, no sorting, no search, 400 comments in one thread",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0102",
+      "text": "Can you add Arabic subtitles",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Accessibility & Captions",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0103",
+      "text": "The Python for Data Analysis track. Actually finished it, which is a first for me with online courses.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0104",
+      "text": "Downloading videos for my flights. Did a whole module between Dubai and Manila with no wifi",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0105",
+      "text": "Would be nice to have speeds above 2x, like 2.5x",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0106",
+      "text": "Easy to follow. Even the hard topics like neural nets are broken down well",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0107",
+      "text": "Certificates aren't accredited so most employers don't care about them tbh",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0108",
+      "text": "Way too expensive in my country. $19 a month is like a day's salary here, please do regional pricing",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0109",
+      "text": "some instructors upload a course and disappear. No updates, no answers",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0110",
+      "text": "Got my AWS cert prep done in 3 weeks and passed the actual exam first try 🎉",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0111",
+      "text": "The android app takes ages to open, like 10+ seconds on a decent phone",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0112",
+      "text": "Flexible. Paused my subscription for 3 months during exams, no penalty",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0113",
+      "text": "community and study groups are awesome. The certificates however look cheap",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0114",
+      "text": "certificate doesn't show the hours or the skills covered, just the course title",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0115",
+      "text": "Quizzes after every module actually make me remember stuff instead of just binge watching",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0116",
+      "text": "the \"resume\" button on the home screen. Small thing, big difference",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0117",
+      "text": "Trust me, nothing says \"premium learning\" like a video player that buffers on a 500 Mbps connection",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0118",
+      "text": "Downloads expire after 7 days even if I'm still subscribed, wtf",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0119",
+      "text": "marked lessons complete and they still show as incomplete, so my certificate is stuck at 97%",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0120",
+      "text": "Maria from support sorted out a double charge within a day, very polite",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Support",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0121",
+      "text": "It works! I learned to code at 52.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0122",
+      "text": "Love that I can download the slides AND the videos",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0123",
+      "text": "My kid uses it for the coding for teens courses and she's obsessed. that alone is worth the sub",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0124",
+      "text": "Instructor knows his stuff but rambles, the lessons could be half the length",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0125",
+      "text": "The courses themselves are solid, the app is buggy as hell",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0126",
+      "text": "Mentor matching would be a cool feature for the community",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0127",
+      "text": "please fix the player on Safari, fullscreen doesn't work and the controls disappear",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0128",
+      "text": "Downloadable resources — cheat sheets, starter files, slide PDFs. Super handy",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0129",
+      "text": "Could quizzes have a practice mode where it doesn't count?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0130",
+      "text": "Video won't load at all on my work network, probably firewall but other sites work fine",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0131",
+      "text": "Badges and the little confetti when you finish a module, silly but it works on me",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0132",
+      "text": "so I was 80% through the Java Masterclass, like 34 hours in, and after the update last Tuesday the progress says 12%. All my completed quizzes are gone too. I emailed support, got an automated reply, then nothing for 5 days. I don't want to rewatch everything just to get the green checkmarks back for the certificate. This is the kind of thing that makes people cancel, please fix the sync and give us a way to manually mark lessons done.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Support",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0133",
+      "text": "the quiz questions are recycled between courses, saw the exact same 10 questions in 2 different courses",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0134",
+      "text": "I like the app a lot but it really needs offline mode for iOS",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0135",
+      "text": "the app!! I do lessons on the train every morning, 25 min each way, perfect fit",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0136",
+      "text": "the coding exercises run in the browser so I don't need to install anything on my work laptop (which is locked down)",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0137",
+      "text": "got promoted to senior analyst 4 months after finishing the SQL + Power BI path. Not saying it was all you guys but it def helped",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0138",
+      "text": "Website is easy to use, but progress tracking is confusing — \"completed\" vs \"passed\" vs \"finished\", wtf is the difference",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0139",
+      "text": "the quizzes explain WHY the answer is wrong, not just a red X",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0140",
+      "text": "The UX design course by Lena Hart - her feedback on the assignments was so detailed, felt like having a mentor",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0141",
+      "text": "smooth onboarding, it asked what I wanted to learn and the recomendations were spot on",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0142",
+      "text": "Offline mode on the android app",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0143",
+      "text": "Weekly study groups on discord are really motivating",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0144",
+      "text": "My company pays for the Teams plan and the admin dashboard is great for tracking who's done what",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0145",
+      "text": "Let us bookmark specific lessons",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0146",
+      "text": "definately need more advanced content, I've finished everything in the excel path and theres nothing after \"intermediate\"",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0147",
+      "text": "I'd like an option to export my notes",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0148",
+      "text": "Instructor office hours live every friday",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0149",
+      "text": "Can pick up exactly where I left off on my laptop after watching on my phone",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0150",
+      "text": "Instructor never answers questions in the Q&A, there are posts from 2024 still unanswered",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0151",
+      "text": "The way the course is structured, theory first then a hands-on project. Makes it stick.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0152",
+      "text": "the student discount, 50% off with my uni email",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0153",
+      "text": "Support chat answered in under 5 min on a sunday",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Support",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0154",
+      "text": "app UI is clunky on iPad, it's just the phone layout stretched",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0155",
+      "text": "The learning paths take the guesswork out, I just follow the next thing",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0156",
+      "text": "price went up from $12 to $19 with like 2 weeks notice. not cool.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0157",
+      "text": "cancel subscription button is hidden like 5 menus deep, felt like a dark pattern",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0158",
+      "text": "app crashes whenever I open the quiz tab (Pixel 7, Android 14)",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0159",
+      "text": "Search is useless. Searching \"python\" gives me a yoga course in the top 5??",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0160",
+      "text": "some courses are SO outdated. The Angular one still uses version 8, half the code doesn't even compile anymore and the Q&A is just people asking why it doesn't compile",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0161",
+      "text": "Quizzes are too easy, you can pass by just guessing. Then what's the point of the certificate",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0162",
+      "text": "Instructor feedback on my capstone was really thoughtful, like 2 paragraphs, not just \"good job\"",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0163",
+      "text": "the streak counter broke when I traveled across timezones and I lost 120 days 😭",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0164",
+      "text": "lots of courses are just youtube-level content repackaged",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0165",
+      "text": "Less fluff more content. A 20 min intro about \"what you'll learn\" is too much",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0166",
+      "text": "Good content, mediocre player, awful search",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0167",
+      "text": "Great progress tracking on desktop, the mobile app barely shows anything",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0168",
+      "text": "ios app logs me out like every other day",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0169",
+      "text": "Good courses but there should be captions on all of them, not just the new ones",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Accessibility & Captions",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0170",
+      "text": "liked the video quality a lot, but the course I took (Docker basics) was half outdated",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0171",
+      "text": "Cert prep course was spot on and I passed, but the practice exams had questions that didn't match the current syllabus",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0172",
+      "text": "Add a family plan?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0173",
+      "text": "Video keeps freezing at around the 3 minute mark on Chrome, have to reload the page every time. Very annoying when you're in the middle of something",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0174",
+      "text": "Please add picture-in-picture in the iOS app",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0175",
+      "text": "loved the course, the final project was a bit of a letdown though, felt rushed",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0176",
+      "text": "transcripts next to the video so i can skim parts I already know",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Accessibility & Captions",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0177",
+      "text": "Cheap and lots of courses, but quality is really hit or miss",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0178",
+      "text": "filters are too limited. I want to filter by length, level AND last updated at the same time",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0179",
+      "text": "Community is helpful when you find the right thread, but the forum search is broken",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Search & Discovery",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0180",
+      "text": "very good courses",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0181",
+      "text": "Forum moderators keep it friendly, no gatekeeping",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0182",
+      "text": "being able to try a couple of lessons for free before enrolling",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0183",
+      "text": "Certificate shows up on LinkedIn with a verification link, my manager actually checked it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0184",
+      "text": "Instructors talk too fast and there are no chapter markers to rewind to",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0185",
+      "text": "the machine learning course is way too math heavy for something labelled beginner",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0186",
+      "text": "Love the notes feature where you can timestamp a note in the video and jump back to it later",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Video Player",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0187",
+      "text": "Good selection of beginner courses. I had zero background in programming and didn't feel stupid",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0188",
+      "text": "Integration with Google Calendar to schedule study time",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Progress Tracking",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "r0189",
+      "text": "Certificates came instantly after finishing, no waiting",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Certificates",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0190",
+      "text": "Some instructors clearly just recorded their screen with a laptop mic and the air conditioner running",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0191",
+      "text": "Great courses, great instructors",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0192",
+      "text": "Instructors seem to genuinely care. Mr. Adeyemi posted extra videos when lots of people got stuck on recursion",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0193",
+      "text": "community forum people answer fast, someone helped me debug my SQL join at like 1am",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Community & Forums",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0194",
+      "text": "The mobile app needs serious work. It crashes on rotate, the downloads vanish after updates, and the video stutters for the first 10 seconds of every lesson. The web version is fine so I know you can do it. I'm on a Samsung A54 if that helps.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Downloads & Offline",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Video Player",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0195",
+      "text": "Captions are accurate even on the technical courses, really helps since english is my 2nd language",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Accessibility & Captions",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0196",
+      "text": "quiz questions have typos and at least 2 of them have the wrong answer marked as correct. Reported it twice, nothing changed",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "r0197",
+      "text": "Content 10/10, certificates 2/10 (nobody recognizes them)",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Certificates",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0198",
+      "text": "The instructors are top notch and the price is fair, but jesus the android app needs work",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Instructors",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Pricing & Subscription",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile App",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "r0199",
+      "text": "hands-on labs with real cloud sandboxes - no surprise AWS bill for me",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Quizzes & Assignments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "r0200",
+      "text": "Honestly can't think of much, its just solid. The data science path in particular",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Course Content",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+ "counts": {
+  "total": 1000,
+  "positive": 231,
+  "negative": 563,
+  "neutral": 116,
+  "mixed": 90
+ },
+ "overall_pct": {
+  "positive": 23.1,
+  "negative": 56.3,
+  "neutral": 11.6,
+  "mixed": 9.0
+ },
+ "features": [
+  {
+   "name": "Receipt Capture & OCR",
+   "comment_count": 260,
+   "share_pct": 26.0,
+   "sentiment": {
+    "positive": 26.2,
+    "negative": 66.2,
+    "neutral": 7.7
+   }
+  },
+  {
+   "name": "Corporate Cards",
+   "comment_count": 148,
+   "share_pct": 14.8,
+   "sentiment": {
+    "positive": 28.4,
+    "negative": 59.5,
+    "neutral": 12.2
+   }
+  },
+  {
+   "name": "Accounting Integrations",
+   "comment_count": 113,
+   "share_pct": 11.3,
+   "sentiment": {
+    "positive": 29.2,
+    "negative": 54.9,
+    "neutral": 15.9
+   }
+  },
+  {
+   "name": "Approval Workflows",
+   "comment_count": 105,
+   "share_pct": 10.5,
+   "sentiment": {
+    "positive": 21.9,
+    "negative": 68.6,
+    "neutral": 9.5
+   }
+  },
+  {
+   "name": "Mobile App",
+   "comment_count": 103,
+   "share_pct": 10.3,
+   "sentiment": {
+    "positive": 30.1,
+    "negative": 59.2,
+    "neutral": 10.7
+   }
+  },
+  {
+   "name": "Reimbursements",
+   "comment_count": 91,
+   "share_pct": 9.1,
+   "sentiment": {
+    "positive": 31.9,
+    "negative": 57.1,
+    "neutral": 11.0
+   }
+  },
+  {
+   "name": "Reporting & Analytics",
+   "comment_count": 71,
+   "share_pct": 7.1,
+   "sentiment": {
+    "positive": 29.6,
+    "negative": 62.0,
+    "neutral": 8.5
+   }
+  },
+  {
+   "name": "Customer Support",
+   "comment_count": 69,
+   "share_pct": 6.9,
+   "sentiment": {
+    "positive": 24.6,
+    "negative": 66.7,
+    "neutral": 8.7
+   }
+  },
+  {
+   "name": "Performance & Reliability",
+   "comment_count": 66,
+   "share_pct": 6.6,
+   "sentiment": {
+    "positive": 21.2,
+    "negative": 57.6,
+    "neutral": 21.2
+   }
+  },
+  {
+   "name": "Pricing & Billing",
+   "comment_count": 50,
+   "share_pct": 5.0,
+   "sentiment": {
+    "positive": 24.0,
+    "negative": 66.0,
+    "neutral": 10.0
+   }
+  },
+  {
+   "name": "Onboarding & Setup",
+   "comment_count": 45,
+   "share_pct": 4.5,
+   "sentiment": {
+    "positive": 24.4,
+    "negative": 64.4,
+    "neutral": 11.1
+   }
+  },
+  {
+   "name": "Policy & Compliance",
+   "comment_count": 43,
+   "share_pct": 4.3,
+   "sentiment": {
+    "positive": 34.9,
+    "negative": 60.5,
+    "neutral": 4.7
+   }
+  },
+  {
+   "name": "Multi-currency & FX",
+   "comment_count": 29,
+   "share_pct": 2.9,
+   "sentiment": {
+    "positive": 31.0,
+    "negative": 48.3,
+    "neutral": 20.7
+   }
+  },
+  {
+   "name": "Travel Booking",
+   "comment_count": 25,
+   "share_pct": 2.5,
+   "sentiment": {
+    "positive": 32.0,
+    "negative": 64.0,
+    "neutral": 4.0
+   }
+  }
+ ],
+ "top_pain_points": [
+  "Receipt Capture & OCR",
+  "Corporate Cards",
+  "Approval Workflows",
+  "Accounting Integrations",
+  "Mobile App"
+ ]
+}

@@ -23,6 +23,7 @@ from openai import BadRequestError
 
 from aiCore.services.openai_client import get_azure_client, get_azure_deployment_name
 from aiCore.services.circuit_breaker import azure_openai_breaker, CircuitOpenError
+from aiCore.services.rate_limit import call_with_rate_limit_retry
 from aiCore.services.usage_tracking import make_usage_accumulator as _make_usage_accumulator
 
 logger = logging.getLogger(__name__)
@@ -246,7 +247,7 @@ class LLMAspectService:
                 )
                 if reasoning:
                     kwargs["reasoning_effort"] = reasoning
-                resp = call.chat.completions.create(**kwargs)
+                resp = call_with_rate_limit_retry(lambda: call.chat.completions.create(**kwargs))
                 azure_openai_breaker.record_success()
                 if usage_acc is not None:
                     # Thread-safe, non-throwing; the aggregate row is written

@@ -1,0 +1,6686 @@
+{
+  "dataset": "nps_txt",
+  "domain": "retail mobile-banking app",
+  "format": "plain-text NPS verbatim export, one response per line with header lines",
+  "input_file": "input.txt",
+  "taxonomy": [
+    {
+      "aspect": "App Performance & Stability",
+      "description": "crashes, freezes, slow loading, outages, bugs after updates"
+    },
+    {
+      "aspect": "Ease of Use & Design",
+      "description": "navigation, layout, simplicity, visual design, accessibility"
+    },
+    {
+      "aspect": "Customer Service",
+      "description": "phone, chat and branch staff; how disputes and complaints are handled"
+    },
+    {
+      "aspect": "Fees & Charges",
+      "description": "monthly, overdraft, ATM, foreign-transaction, wire and other fees"
+    },
+    {
+      "aspect": "Transfers & Payments",
+      "description": "sending money, P2P/Zelle, bill pay, direct deposit, transfer limits and speed"
+    },
+    {
+      "aspect": "Login & Security",
+      "description": "logging in, Face ID/fingerprint, passwords, verification codes, fraud protection, lockouts"
+    },
+    {
+      "aspect": "Mobile Check Deposit",
+      "description": "depositing checks by photo, rejections, holds and deposit limits"
+    },
+    {
+      "aspect": "Cards & Wallets",
+      "description": "debit/credit cards, freezing, replacements, virtual cards, Apple Pay/Google Pay"
+    },
+    {
+      "aspect": "Notifications & Alerts",
+      "description": "push/text/email alerts for transactions, balances, payday, promotions"
+    },
+    {
+      "aspect": "Savings & Interest",
+      "description": "interest rates, APY, CDs, savings accounts and savings tools"
+    },
+    {
+      "aspect": "Budgeting & Insights",
+      "description": "spending categories, budgets, insights and money-management tools"
+    },
+    {
+      "aspect": "Branches & ATMs",
+      "description": "branch locations and hours, ATM network and availability"
+    }
+  ],
+  "items": [
+    {
+      "id": "n0001",
+      "text": "NPS Survey Q3 2026 - verbatims",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0002",
+      "text": "Question: What is the main reason for your score?",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0003",
+      "text": "Source: in-app survey (iOS + Android), fielded Jul 1 - Sep 30, 2026",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0004",
+      "text": "The weekly spending summary is genuinely useful.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0005",
+      "text": "Love that external transfers are next-day now. Used to take forever",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0006",
+      "text": "User experience is top notch. Feels like a tech company made it, not a bank. Happy customer here.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0007",
+      "text": "Support told me to uninstall and reinstall the app. That's their answer for everything. That's why teh low score.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0008",
+      "text": "Would like to be able to book branch appointments in teh app.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0009",
+      "text": "idk",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0010",
+      "text": "simple: large transaction alerts never fire for me, i've tested it. on the plus side, paid my contractor by zelle straight from the app and he had it before i hung up",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0011",
+      "text": "I've used it on three different phones and it's been fast and stable on all of them",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0012",
+      "text": "Overall zero fees on international card use, perfect for travel.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0013",
+      "text": "The app has gotten worse every year. It used to open instantly, now there's a splash screen, then a promo, then a loading screen, then it asks me to rate the app. By then I've forgotten why I opened it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0014",
+      "text": "fast and reliable, my balance is there in a second.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0015",
+      "text": "I'm a nurse and work nights, so I usually do my banking at 3 or 4am, which is apparently exactly when you do maintenance, because at least twice a month the app just says it's unavailable and I can't move money before my shift. I get that updates have to happen sometime but a little warning in the app would go a long way.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0016",
+      "text": "The savings goals with round-ups are great, saved $400 this year without noticing. However, confusing. I accidentally moved money to savings twice because the buttons are so close together.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0017",
+      "text": "i like how they text me to confirm when i log in from a new device.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0018",
+      "text": "The deposit screen crashes when I take the photo of the back of the check.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0019",
+      "text": "It would help if fees showed up as a separate category in the app. Thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0020",
+      "text": "I had a really stressful situation where someone opened a credit card in my name and the fraud specialist I spoke to, I think her name was Monique, walked me through every step, called me back twice to check in, and made sure everything was closed and reported. I didn't expect that level of care from a bank. Couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0021",
+      "text": "The person in chat kept sending me FAQ links that had nothing to do with my question. Fix this and I'd give you a 9",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0022",
+      "text": "The high yield savings rate is solid and it's linked right to my checking. - only complaint is overdraft fees are predatory. Three fees in one day on purchases under $10 each",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0023",
+      "text": "nothing really",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0024",
+      "text": "Is there a way to set up a trusted contact in case something happens to me?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0025",
+      "text": "Can't schedule recurring transfers on specific dates, only weekly or monthly starting today. Although, app is quick and doesnt crash, which is all i ask That's why the 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0026",
+      "text": "I get a notification every time I open the app asking me to turn on notifications. Stop",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0027",
+      "text": "Overall much faster since the latest update, really noticed the difference.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0028",
+      "text": "honestly spending categories are wrong half the time, my groecries show up as \"entertainment\". on the plus side, the fraud team caught a weird charge before i even noticed it and called me within minutes. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0029",
+      "text": "It's straightforward. No clutter, no ads pushing credit cards at me on every screen.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0030",
+      "text": "i called 3 times and got 3 difefrent answers. And They make me change my password every 90 days. Annoying, and not even best practice anymore",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0031",
+      "text": "Took a month and 6 phone calls to get a simple address change done.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0032",
+      "text": "The constant pop-ups asking me to try new features are so annoying",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0033",
+      "text": "whoever approved the new design never actually used it. simple things are buried.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0034",
+      "text": "mobile deposit is a lfiesaver for my small business",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0035",
+      "text": "hate the new navigation bar at the bottom, the icons don't have labels so i'm always guessing. seriously considering closing my account",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0036",
+      "text": "Direct deposit switch form was a pain, had to print and fax it. Fax!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0037",
+      "text": "Contactless doesn't work on my card half the time, have to insert it anyway.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0038",
+      "text": "Does the app still support older iPhones? Mine is an 8 and I keep getting a warning",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0039",
+      "text": "Can I get a second card for my partner on the same account?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0040",
+      "text": "even during the big holiday shopping weekend teh app was quick. would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0041",
+      "text": "Sorry but linking my external account failed 4 times with no error message but great interest rate on the high yield savings, beats most online banks. Recommended you to my sister.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0042",
+      "text": "Would be nice to see a list of devices logged into my acount.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0043",
+      "text": "Had a check from my grandma for my birthday and the app rejected it 7 times for \"endorsement not detected\" even though I signed it exactly like the instructions show. Ended up driving 30 minutes to a branch",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0044",
+      "text": "Honestly they froze my account for \"security review\" and nobody could tell me why or for how long. Nine days without access to my own money. Do better.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0045",
+      "text": "Suggestion: haven't really dealt with customer service much. The few times were fine.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0046",
+      "text": "Super reliable. Always works when I need it, even at 2am at a gas station in the middle of nowhere. On the other hand, no landscape mode on tablet and the iPad version is just a stretched phone app.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0047",
+      "text": "Charged a fee to get a cashier's check for my apartment deposit. Every other bank I've had did this for free. 😡",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0048",
+      "text": "the app is ok performance-wise. sometimes slow in the mornings, otherwise fine. that's about it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0049",
+      "text": "Alerts arrive hours late, useless for spotting fraud",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0050",
+      "text": "Love the check deposit feature, takes 20 seconds.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0051",
+      "text": "biometric login keeps turning itself off and i have to set it up again every few weeks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0052",
+      "text": "Free checking that's actually free, no gotchas so far after 3 years.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0053",
+      "text": "haven't had any problems with the app, but i don't use it much either.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0054",
+      "text": "The check deposit option disappeared from the menu after the update.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0055",
+      "text": "Card controls let me block international transactions when I'm not traveling, which gives me peace of mind.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0056",
+      "text": "mainly because the fraud alerts are fast and accurate, haven't had a false alarm in ages!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0057",
+      "text": "Not much to say. would be nice to have chat support available 24/7.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0058",
+      "text": "Never had a problem with the app in 4 years. That's more than I can say for my old bank.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0059",
+      "text": "the new layout is a downgrade. everything takes more taps than before",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0060",
+      "text": "The new home screen with all my accounts on one page is great, plus wire transfer for my house closing went through same day with no drama",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0061",
+      "text": "The app keeps pushing credit card offers and loans at me. I just want to see my balance. And Transfers to my other bank take 3-5 business days. It's 2026, why?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0062",
+      "text": "Would be great if I could raise my transfer limit temporarily from the app. Thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0063",
+      "text": "Clean design, everything is where you'd expect it to be. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0064",
+      "text": "mobile check deposit is fast, the money is available the next morning. recommended you to my sister.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0065",
+      "text": "Easy enough for me and I'm terrible with technology but wire transfers have to be set up in person. Who does that anymore? That's why the low score!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0066",
+      "text": "The auto-capture for check photos works great!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0067",
+      "text": "honestly cluttered home screen. feels like an ad for the bank's other products. although, they fixed the crashing issue i complained about last survey, so i'm bumping my score up. 😊",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0068",
+      "text": "Fraud department was impossible to reach on a weekend while my account was being drained.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0069",
+      "text": "I schedule all my bills for the 1st and forget about it. Love it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0070",
+      "text": "Prefer not to say",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0071",
+      "text": "updates are smooth and i've never lost access when i needed it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0072",
+      "text": "n/a",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0073",
+      "text": "the branch manager in dayton helped me set up accounts for my small business and even followed up a week later. 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0074",
+      "text": "simple: balance alerts every morning are perfect, i always know where i stand.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0075",
+      "text": "mainly because fingerprint login is so convenient.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0076",
+      "text": "Nothing to add",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0077",
+      "text": "Hold on mobile deposits is 5 business days. For a paycheck!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0078",
+      "text": "My teenager and I both use it and neither of us has ever needed help figuring something out.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0079",
+      "text": "Balance takes forever to update after a deposit, I never know what I actually have",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0080",
+      "text": "Being able to change my PIN in the app is so convenient.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0081",
+      "text": "Very helpful staff, they explained everything about the HELOC in plain English",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0082",
+      "text": "Got locked out for \"suspicious activity\" for logging in from my new phone. Took a branch visit with ID to fix. Oh and transaction alerts stopped working on my phone two months ago",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0083",
+      "text": "my direct deposit hits two days later than my coworkers who bank elsewhere",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0084",
+      "text": "Paying back friends is easier than Venmo now.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0085",
+      "text": "Would like the option to use a hardware security key. Nothing else really.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0086",
+      "text": "Support hours are terrible, nobody is available after 6pm or on Sundays.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0087",
+      "text": "I'd say love that the branch is open on Saturdays.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0088",
+      "text": "Love that I can chat with an actual person in the app instead of a bot. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0089",
+      "text": "Way too many promo notifications. I turned them off and they keep coming. On the plus side, logging in with Face ID takes a second and I never have to remember passwords",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0090",
+      "text": "I can never find anything. Settings are in three different plcaes.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0091",
+      "text": "My refund from a merchant took a week to show up even tho they said they sent it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0092",
+      "text": "You charge $2.50 for a paper statement. I'm 81 and I don't do email. Feels like punishing older customers.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0093",
+      "text": "Super easy to use, my 70 year old mom figured it out on her own.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0094",
+      "text": "Support actually called me back when they said they would. Rare these days. However, my card got blocked for fraud on vacation even though I set a travel notice. Stuck at a hotel with no way to pay.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0095",
+      "text": "Someone got into my account and changed my email and nobody caught it. Very disappointed in the security. On the plus side, good APY and no hoops to jump through to get it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0096",
+      "text": "sorry but the app was down for 3 days in august and you never said why. i was traveling and couldn't check anything. - also the app looks nice but it's not practical. pretty animations and you can't find the routing number.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0097",
+      "text": "Honestly wait times on the phone have gotten ridiculous this year. Used to be 5 min, now it's an hour",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0098",
+      "text": "Staff at the Boise branch are always friendly and remember my name. On the other hand, the redesign is confusing. Took me ten minutes to find where to pay bills now. Ridiculous.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0099",
+      "text": "Simple: transactions show up instantly. Love seeing the purchase pop up before I've even walked out of the store. 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0100",
+      "text": "Love spending my lunch break listening to your hold music. Truly the highlight of my week but love the dark mode, and the layout is clean",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0101",
+      "text": "Getting paid two days early with direct deposit is amazing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0102",
+      "text": "Why does the app open on a marketing page instead of my accounts?. Still, love that ATM fees get refunded at the end of the month.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0103",
+      "text": "They refunded an overdraft fee without me even having to argue. Really appreciated that.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0104",
+      "text": "the old app was better. bring back the old design",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0105",
+      "text": "honestly the most reliable app on my phone",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0106",
+      "text": "The insights screen just tells me I spent money. Yes, I know. Give me something actually useful.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0107",
+      "text": "Adding a new payee requires calling the bank. Why can't I just do it in the app?. To be fair, way more stable than it was last year, nice job fixing it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0108",
+      "text": "It just works. Every single time. Oh and haven't needed to contact support yet, so can't really say.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0109",
+      "text": "The app has been rock solid for me, never had it crash once, plus free account, free transfers, no nonsense.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0110",
+      "text": "Never crashes, never logs me out unexpectedly, loads qiuckly. Exactly what a bank app should be. My only gripe: The app asks for a code every time I open it, even on the same phone I've used for years",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0111",
+      "text": "Called about a fraudulent charge on a Sunday and had it sorted in ten minutes. Excellent service.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0112",
+      "text": "it loads fast even on my crappy rural signal. can you show the expected arrival date when i send a transfer?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0113",
+      "text": "There was an outage last Saturday that lasted most of teh day. No explanation, no apology, nothing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0114",
+      "text": "Great app if you enjoy staring at a loading wheel.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0115",
+      "text": "?",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0116",
+      "text": "Too many menus. Why is transfers hidden under \"More\"?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0117",
+      "text": "No hidden fees, everything is clear upfront",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0118",
+      "text": "The redesign took me a week to get used to but now I actually prefer it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0119",
+      "text": "My savings account earns basically nothing while my credit card interest is 27%. Make it make sense.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0120",
+      "text": "The phone tree is a maze. Pressing 0 just repeats the menu.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0121",
+      "text": "im retired and not very techy. Would be nice to have chat support available 24/7. Otherwise it's fine",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0122",
+      "text": "Ugh. screen reader support is poor, half the buttons just read as \"button\". im visually impaired and this matters a lot to me.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0123",
+      "text": "My card was compromised twice this year and both times it took over two weeks to get a replacement, during which I had no way to pay for anything except cash. u really need instant virtual cards for this situation. To be fair, early direct deposit!!! best feature by far Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0124",
+      "text": "mobile deposit limit is only $2,000 a day. had a $3,500 check and had to drive to a branch.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0125",
+      "text": "Because app is garbage since the update. constant errors",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0126",
+      "text": "the low balance alert came after i overdrafted. what's the point.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0127",
+      "text": "simple and straightforward app",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0128",
+      "text": "sorry but was told my complaint would be escalated. never heard back. that was in july",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0129",
+      "text": "Why do I need to tap 5 times to find my routing number?. Still, the chat support is actually helpful, real people who know what they're doing",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0130",
+      "text": "using it on a samsung. app is quick and doesnt crash, which is all i ask 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0131",
+      "text": "the app is honestly beautiful. feels modern, not like a bank from 1998. downside: downtime is way too frequent for a bank. this is my money, i need to be able to see it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0132",
+      "text": "Zelle limit is too low for paying rent. I have to split it over two days and my landlord hates it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0133",
+      "text": "Because had to visit a branch for something that should have been a 2 minute phone call because support \"doesn't have access to that\". Not imprsesed",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0134",
+      "text": "Love being able to lock my card instantly in the app if I misplace it. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0135",
+      "text": "Disputed a charge 6 weeks ago and still no resolution. Every time I call I get a different answer, plus unreliable on Android. The widget never updates and the app crashes when I switch between accounts",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0136",
+      "text": "Honestly savings rate is pathetic, 0.01%. Online banks are paynig 10x that.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0137",
+      "text": "I'm retired and not very techy. They fixed the crashing issue I complained about last survey, so I'm bumping my score up. But Sent money to the wrong account and there's no way to cancel a transfer once it's sent, not even 30 seconds later",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0138",
+      "text": "Love the payday notification. Small thing but it makes me smile. Couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0139",
+      "text": "Takes about 4 tries to log in on a good day because it keeps timing out.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0140",
+      "text": "They waived a late fee on my loan after a hospital stay, no questions asked. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0141",
+      "text": "Bill pay sent my rent late and I got a late fee from my landlord. Do betetr.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0142",
+      "text": "i only opened the account last spring. haven't really dealt with customer service much. the few times were fine. thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0143",
+      "text": "Love the metal card lol",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0144",
+      "text": "Too many steps to do simple stuff like download a statement. Oh and debit card chip stopped working after six months. Second one this year.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0145",
+      "text": "font is tiny and there's no way to make it bigger in the app. hard for older folks like me. not impressed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0146",
+      "text": "Honestly hard to read in brgiht sunlight, the gray text on white is way too faint.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0147",
+      "text": "App closes itself when I try to upload documents for my loan application. Tried 6 times",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0148",
+      "text": "Ugh. I've had to reinstall the app four times this year. That's not normal. Thinking about switching to Ally",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0149",
+      "text": "Apple Pay works perfectly and I can freeze my card from the app in one tap",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0150",
+      "text": "Every interaction with your staff has been positive. That's why I keep recommending you. On the other hand, I'm 74 and the new version is too complicated. The old one had big buttons for the things I actually use and now I have to ask my grandson to help me find things.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0151",
+      "text": "please add an option to hide balances on the home screen, for privacy when i'm out in pbulic.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0152",
+      "text": "card keeps getting declined at random stores even with money in the account",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0153",
+      "text": "Depositing checks with my phone is so easy, haven't been inside a branch in years. Would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0154",
+      "text": "For me it's that great app, does everything i need it to That's why teh 9",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0155",
+      "text": "No monthly fees, no minimum balance. That's why I switched",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0156",
+      "text": "getting my paycheck early every other week is clutch, plus it's a banking app. it works. that's all i need from it. nothing else really",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0157",
+      "text": "The large purchase alerts are really useful, caught my teenager buying game skins lol but the new layout is a downgrade. Everything takes more taps than before.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0158",
+      "text": "Face ID stopped working after the update so now I have to type my password every time. To be fair, the setup when I opened my account took 5 minutes on my phone. Easiest bank account I've ever opened",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0159",
+      "text": "The rep I spoke to (Denise) was amazing, fixed something my old bank would have taken weeks on. & Face ID login is quick and I feel like my money is safe.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0160",
+      "text": "Simple: CD rates are not competitive at all.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0161",
+      "text": "Customer service treats you like a person and not a number",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0162",
+      "text": "Mostly that instant notifications for every purchase are great, I always know what's going on. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0163",
+      "text": "Can you raise the mobile deposit limit for long-time customers?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0164",
+      "text": "No comment",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0165",
+      "text": "Would be nice to know when maintenance is scheduled so I can plan around it. Thanks",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0166",
+      "text": "Why am I paying a fee to receive a wire? & my paycheck sat in pending all weekend. Cmon.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0167",
+      "text": "They flagged a phishing text pretending to be them and warned me right away. Saved me from losing $900.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0168",
+      "text": "Can't send money to anyone who isn't already enrolled with Zelle, which is half my family.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0169",
+      "text": "Even during the big holiday shopping weekend the app was quick. Using it on a Samsung. Would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0170",
+      "text": "Security questions are so 2005. Please get rid of them.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0171",
+      "text": "The mortgage team was so patient with all my first-time buyer questions",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0172",
+      "text": "The reps clearly read from a script and can't actually help with anything. Still, never crashes, never logs me out unexpectedly, loads quickly. Exactly what a bank app should be.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0173",
+      "text": "Sending money to my daughter at college takes seconds.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0174",
+      "text": "I feel very secure with the two-step verification and the login alerts. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0175",
+      "text": "the fee-free overdraft buffer has saved me more than once before payday.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0176",
+      "text": "Branch staff are great and the ATM network is huge. Been with u 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0177",
+      "text": "quick login with face id and never had any security issues 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0178",
+      "text": "Agent hung up on me when I asked for a sueprvisor",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0179",
+      "text": "Could use a search bar for settings",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0180",
+      "text": "My wife and I share a joint account. No landscape mode on tablet and teh iPad version is just a stretched phone app. To be fair, there's an ATM inside my grocery store, super convenient. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0181",
+      "text": "Wish mobile deposit worked for money odrers too. Otherwise it's fine.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0182",
+      "text": "Took a photo, done. Money was there the next day.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0183",
+      "text": "Would be nice if the app worked offline, at least to show the last balance.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0184",
+      "text": "bill pay is simple and i never miss a payment anymore. also it's fine. does the job, nothing special.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0185",
+      "text": "\"Something went wrong, please try again later\" is the screen I see most often in this app.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0186",
+      "text": "Chat support takes 45 minutes to respond and then closes the chat if I don't reply within 2 mins.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0187",
+      "text": "The app logs me out after one minute of inactivity. I can't even read my statement before it kicks me out.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0188",
+      "text": "ACH transfers to my brokerage get flagged and held every single time.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0189",
+      "text": "Font is tiny and there's no way to make it bigger in the app. Hard for older folks like me. I only opened the account last spring. So frustrating.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0190",
+      "text": "-",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0191",
+      "text": "finally a bank that isn't nickel and diming me. happy costumer here",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0192",
+      "text": "Intuitive app, nice layout, easy to find things",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0193",
+      "text": "$30 to send a wire in 2026 is insane.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0194",
+      "text": "The low balance alert came AFTER I overdrafted. What's the point. On the plus side, sending money aborad to my mom is quick and cheaper than the remittance places. Switched over from Chase about two years ago.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0195",
+      "text": "Never had a problem with the app in 4 years. That's more than I can say for my old bank. I'm retired and not very techy. Recommended you to my sister!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0196",
+      "text": "No foreign transaction fees on the debit card. Used it all over Portugal this summer without paying a cent extra.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0197",
+      "text": "They reimbursed the ATM fee from another bank without me asking. Nice surprise.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0198",
+      "text": "Way more stable than it was last year, nice job fixing it. 😊",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0199",
+      "text": "Every time I've called, someone picked up quickly and was polite. That's why the 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0200",
+      "text": "Customer for almost 20 years. Too many menus. Why is transfers hidden under \"More\"? Do better",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0201",
+      "text": "Got a text within seconds when someone tried to use my card in another state. Saved me a lot of hassle.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0202",
+      "text": "Low balance alerts have saved me from overdrafting multiple times. On teh other hand, mobile deposits over $500 get held for a week. Not useful for paychecks",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0203",
+      "text": "mainly the app is super laggy on my phone, takes a few seconds for every tap to register.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0204",
+      "text": "app keeps kicking me out mid transfer with an error. very stressful when its your rent money Ridiculous",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0205",
+      "text": "Love the payday notification. Small thing but it makes me smile. Customer for almost 20 years. 😊",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0206",
+      "text": "Because worked fine for years, then the redesign made it crash constantly on my older iPhone.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0207",
+      "text": "Honestly the budgeting tool is too basic, can't even set custom categories. Been a customer 12 years and this is how you treat us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0208",
+      "text": "Recurring transfers stopped working without any notice. My savings plan just quietly stopped",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0209",
+      "text": "Would be nice to be able to rearrange the accounts on the home screen",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0210",
+      "text": "I have accounts at two banks and compare them a lot. Does the app still support older iPhones? Mine is an 8 and I keep getting a warning.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0211",
+      "text": "Updates are smooth and I've never lost access when I needed it. This is my main checking account. 👍",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0212",
+      "text": "Got charged a dormant account fee on an account I was literally using. Been a customer 12 years and this is how you treat us",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0213",
+      "text": "Because I can never find anything. Settings are in three different places. Very disappointed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0214",
+      "text": "Sorry but you charged me a foreign transaction fee on a purchase from a US website. Make it make sense. Seriously considering closing my account.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0215",
+      "text": "easy to use. Oh and can you add a way to split a payment between multiple people? Otherwise it's fine",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0216",
+      "text": "Customer service seems to have no power to fix anything. Every answer is \"I'll escalate that\". Thinking about switching to Discover.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0217",
+      "text": "Love that I can set spending limits on my kid's debit card from my phone.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0218",
+      "text": "Need more ATMs in Raleigh",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0219",
+      "text": "Mostly that no overdraft fees and they give me a grace period. Never going back to a big bank.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0220",
+      "text": "Check deposit is quick and the funds are available faster than at my old bank. - only complaint is was treated like a criminal when I tried to deposit a large check at the branch. Not impressed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0221",
+      "text": "Very intuitive. I can check my balance and move money in about 10 seconds. And Please support authenticator apps instead of SMS codes.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0222",
+      "text": "zelle built right into teh app works perfectly.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0223",
+      "text": "i use the app pretty much daily for my small business. the old app was better. bring back the old design been a customer 12 years and this is how you treat us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0224",
+      "text": "i'd say when i lost my job they helped me set up a payment plan on my loan without making me feel judegd. my only gripe: statements won't download, i just get a blank pdf",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0225",
+      "text": "Where do I start. every update breaks something. Last month it was the login, now the balance doesn't refresh unless I log out.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0226",
+      "text": "got a text within seconds when someone tried to use my card in another state. saved me a lot of hassle. my parents bank here too, that's how i ended up here. that's why the 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0227",
+      "text": "ugh. the branch employee told me one thing, the phone rep told me the opposite. who do i believe?. although, the virtual card number in the app is great for online shopping.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0228",
+      "text": "I travel a lot for work. Alerts arrive hours late, useless for spotting fraud. Still, splitting bills with my roommates through the app is effortless. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0229",
+      "text": "Using it on a Samsung. Confusing. I accidentally moved money to savings twice because the buttons are so close together. Seriously considering closing my account.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0230",
+      "text": "I use the app pretty much daily for my small business. Hard to read in bright sunlight, the gray text on white is way too faint.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0231",
+      "text": "I love not paying a monthly fee just because my balance is low some months. Oh and do you offer a high yield savings account? Couldn't find one in the app",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0232",
+      "text": "hate the new navigation bar at the bottom, the icons don't have labels so i'm always guessing. been banking here since college",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0233",
+      "text": "excessive fees, that's it. that's the reason but super reliable. always works when i need it, even at 2am at a gas station in the middle of nowhere",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0234",
+      "text": "Bill pay reminders and autopay mean I haven't paid a late fee in two years",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0235",
+      "text": "My account was compromised at my old bank, never had a single issue here. Feels safe. Been with you 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0236",
+      "text": "What's the fee for a cashier's check? Couldn't find it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0237",
+      "text": "...",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0238",
+      "text": "Great customer service, always helpful",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0239",
+      "text": "i'm retired and not very techy. logging in with face id takes a second and i never have to remember passwords.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0240",
+      "text": "honestly the most reliable app on my phone. Downside: Spending categories are wrong half the time, my groceries show up as \"entertainment\". I'm a student so I don't have much money in there anyway. Thinking about switching to Wells Fargo",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0241",
+      "text": "would like to be able to name my recurring transfers so i know what each one is for. thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0242",
+      "text": "bc crashes crashes crashes",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0243",
+      "text": "The app glitches constantly. Buttons don't respond, screens load half way, then it crashes.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0244",
+      "text": "I'm retired and not very techy. Transactions show up instantly. Love seeing the purchase pop up before I've even walked out of the store. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0245",
+      "text": "Can't view check images in my transaction history anymore, it just spins forever. - also would like to be able to book branch appointments in the app. Nothing else really.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0246",
+      "text": "Just easy. I don't have to think about it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0247",
+      "text": "Mobile deposit is great, I deposit my side gig checks right from the coffee shop.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0248",
+      "text": "It's okay. Some things are easy, some things are hidden. Otherwise it's fine",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0249",
+      "text": "Monthly maintenance fee went up again and I didn't get any notice.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0250",
+      "text": "Haven't needed to contact support yet, so can't really say. Thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0251",
+      "text": "Simple: instant transfers to friends are great, splitting dinner is so easy.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0252",
+      "text": "Switched over from Ally about two years ago. Haven't really dealt with customer service much. The few times were fine. Otherwise it's fine.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0253",
+      "text": "where do i start. got hit with three overdraft fees in one day because of the order you process transactions. feels intentional. on the plus side, fast and reliable, my balance is there in a second",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0254",
+      "text": "Can't see my card number in the app, so I can't shop online until the physical card shows up. Do better",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0255",
+      "text": "Best banking app I've used and I've had accounts at four dfiferent banks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0256",
+      "text": "Cluttered home screen. Feels like an ad for the bank's other products. And Would like a heads up before a fee is charged, not after. I use the app pretty much daily for my small business. Nothing else really",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0257",
+      "text": "They stopped charging overdraft fees, which honestly earned my loyalty, plus disputed a charge and got provisinoal credit the same day. 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0258",
+      "text": "I only opened the account last spring. I've used it on three different phones and it's been fast and stable on all of them.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0259",
+      "text": "Added the card to Google Wallet in seconds.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0260",
+      "text": "For me it's that ATMs everywhere, never have to pay to get cash. 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0261",
+      "text": "Short answer: setting up direct deposit was super easy, the app gave me a prefilled form. - only complaint is slow. Just slow. Everything takes three taps and five seconds of loading.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0262",
+      "text": "Would like to be able to book branch appointments in the app. I also have my mortgage with you. Nothing else really.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0263",
+      "text": "Called at 10pm on a Friday and a real person answered within two minutes. Amazing",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0264",
+      "text": "Waited on hold for 70 minutes to report my card stolen. Unacceptable for something that urgent",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0265",
+      "text": "I travel a lot for work. The fraud alerts are fast and accurate, haven't had a false alarm in ages. - also customizable home screen is great, I put my credit card and savings goal at the top. Wouldn't go anywhere else",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0266",
+      "text": "I only opened the account last spring. Love that the branch is open on Saturdays. Would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0267",
+      "text": "Branch staff are great and the ATM network is huge. I also have my mortgage with you. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0268",
+      "text": "simple: it just works. every single time. wouldn't go anywhere else.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0269",
+      "text": "Constant crashes since the last update. Galaxy S22, reinstalled twice, still crashes the second I open transfers. Fix this and I'd give you a 9",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0270",
+      "text": "Paid a bill, app showed an error, so I paid again. Turns out both went through. Now I'm waiting on a refund from the utility company. Still, customer service went above and beyond when my wallet was stolen while I was traveling.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0271",
+      "text": "I switched banks last year mostly because of how bad my old bank's app was, and this one is just so much nicer to use. Clean, quick, I can find everything, the transaction descriptions actually make sense instead of being a string of random codes, and I like that it doesn't try to sell me stuff every time I log in. 😊",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0272",
+      "text": "The app has been rock solid for me, never had it crash once. Wouldn't go anywhere else.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0273",
+      "text": "Branch staff were rude when I asked about closing a joint account after my divorce.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0274",
+      "text": "using it on a samsung. transaction alerts stopped working on my phone two months ago. 🙄",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0275",
+      "text": "Honestly, ATMs everywhere, never have to pay to get cash. Recommended you to my sister",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0276",
+      "text": "sorry but zelle payments keep getting stuck in \"pending\" for hours and they locked my acount while i was traveling abroad, even though i'd set a travel notice. had to call internationally to unlock it, which cost me $40 in roaming fees, and the agent asked me security questions i set up 12 years ago that i couldn't possibly remember.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0277",
+      "text": "Easy to use and looks good",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0278",
+      "text": "Moving money between checking and savings is instant, wich helps me not overdraft. My only gripe: The Apple Watch app hasn't worked in months",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0279",
+      "text": "Navigation is easy and everything has a clear label. No guessing. - only complaint is bill pay takes 5 business days to deliver an electronic payment. Electronic!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0280",
+      "text": "It worked great until the September update. Now it freezes on the accounts screen almost daily. Do better",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0281",
+      "text": "Sorry but my replacement card took three weeks to arrive and the redesign is confusing. Took me ten minutes to find where to pay bills now. Very disappointed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0282",
+      "text": "Got my new card in two days after reporting the old one lost.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0283",
+      "text": "The in-app chat replied in under a minute and solved my problem. Impressed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0284",
+      "text": "Branch hours are 9 to 4 on weekdays only. Who can make that? 🙄",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0285",
+      "text": "No fees at all!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0286",
+      "text": "teh app is so easy I barely ever need to go to a branch anymore",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0287",
+      "text": "Your phone reps are patient and kind, especially with my elderly mother",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0288",
+      "text": "N/A",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0289",
+      "text": "I keep getting charged for things I never signed up for, like \"account protection plus\". Also Can I choose a custom design for my debit card? Thanks",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0290",
+      "text": "Free account, free transfers, no nonsense. My wife and I share a joint account. Thank you!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0291",
+      "text": "The scheduled transfers feature basically runs my budget for me and would be nice to have chat support available 24/7.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0292",
+      "text": "It loads fast even on my crappy rural signal. - also would be nice if the ATM finder in the app sohwed which ones take deposits. I only opened the account last spring. Nothing else really.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0293",
+      "text": "customer service is fantastic, never had a bad experience Been with u 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0294",
+      "text": "The app crashed in the middle of a transfer and I had no idea if the money went or not. Had to call to find out",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0295",
+      "text": "costumer service is a joke So frustrating.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0296",
+      "text": "Please add the option to send money internationally from the app.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0297",
+      "text": "Short answer: mobile check deposit is fast, the money is available the next morning. 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0298",
+      "text": "quick, friendly service both in branch and over the phone. that's why the 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0299",
+      "text": "I use the app pretty much daily for my small business. Wire transfer for my house closing went through same day with no drama.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0300",
+      "text": "none",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0301",
+      "text": "pls make the fee schedule easier to find in the app.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0302",
+      "text": "Suggestion: would love a home screen widget that shows my balance. Otherwise it's fine.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0303",
+      "text": "Switched over from Wells Fargo about two years ago. Called about a fraudulent charge on a Sunday and had it sorted in ten minutes. Excellent service. Been with you 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0304",
+      "text": "No fees at all!! Using it on a Samsung. Happy customer here.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0305",
+      "text": "disputed a charge and got provisional credit the same day. switched over from chime about two years ago. 10/10!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0306",
+      "text": "Been banking here since college. Haven't needed to contact support yet, so can't really say.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0307",
+      "text": "Switched over from Wells Fargo about two years ago. Much faster since the latest update, really noticed the differnece.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0308",
+      "text": "They flagged a phishing text pretending to be them and warned me right away. Saved me from losing $900. Switched over from Chase about two years ago. Been with you 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0309",
+      "text": "Mainly overdraft fees on a $4 coffee. You made $35 off my bad week. Thanks. To be fair, transactions show up instantly. Love seeing the purchase pop up before I've even walked out of the store. Wouldn't go anywhere else.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0310",
+      "text": "Daily transfer limit of $2,500 is way too low. Couldn't pay my cotnractor in one go but no foreign transaction fees on the debit card. Used it all over Portugal this summer without paying a cent extra. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0311",
+      "text": "Ugh. seems like every Monday morning the app is down for \"maintenance\". Pick a better time please, people need their money on Mondays.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0312",
+      "text": "I like how they text me to confirm when I log in from a new device. I travel a lot for work",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0313",
+      "text": "minimum balance to avoid the monthly fee is now $1,500. not realistic for a lot of people. fix this and i'd give u a 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0314",
+      "text": "My wife and I share a joint account. early direct deposit!!! best feature by far",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0315",
+      "text": "ugh. bugs. my savings account vanished from teh home screen for a whole week. support said it was a \"display issue\". my heart dropped when i saw it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0316",
+      "text": "Been banking here since college. Whoever approved the new design never actually used it. Simple things are buried. 🙄",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0317",
+      "text": "Screen reader support is poor, half the buttons just read as \"button\". I'm visually impaired and this matters a lot to me.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0318",
+      "text": "I travel a lot for work. I get a notification every time I open the app asking me to turn on notifications. Stop",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0319",
+      "text": "Opened a 12 month CD in the app in like 2 minutes at a good rate. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0320",
+      "text": "Everything is laid out logically, which I can't say for most bank apps.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0321",
+      "text": "Mostly use it to pay bills and check my balance. Much faster since the latest update, really noticed the difference.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0322",
+      "text": "This is my main checking account. There's an ATM inside my grocery store, super convenient. My only gripe: Your customer service is outsourced and it shows. Nobody can actually do anything except open a ticket. 🙄",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0323",
+      "text": "The app has been rock solid for me, never had it crash once. I run a food truck and this is my business account. 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0324",
+      "text": "no",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0325",
+      "text": "Please add a Spanish language option, my parents would use it more",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0326",
+      "text": "My parents bank here too, that's how I ended up here. Even during the big holiday shopping weekend the app was quick.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0327",
+      "text": "i run a food truck and this is my business account. the budgeting tool is too basic, can't even set csutom categories. not impressed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0328",
+      "text": "Bill pay randomly deleted two of my saved payees and I only noticed when my electric bill went unpaid",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0329",
+      "text": "Every time I open it there's another update to install before I can do anything. Still, quick login with face id and never had any security issues",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0330",
+      "text": "I have accounts at two banks and compare them a lot. Took a photo, done. Money was there the next day. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0331",
+      "text": "Customer for almost 20 years. Depositing checks with my phone is so easy, haven't been inside a branch in years. 👍",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0332",
+      "text": "n/a",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0333",
+      "text": "Transfer history is hard to read, cant tell what's pending and what's done.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0334",
+      "text": "Please add the option to send money internationally from the app. I have accounts at two banks and compare them a lot.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0335",
+      "text": "The app looks nice but it's not practical. Pretty animations and you can't find the routing number. I'm a student so I don't have much money in there anyway.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0336",
+      "text": "my parents bank here too, that's how i ended up here. the savings goals with round-ups are great, saved $400 this year without noticing. wouldn't go anywhere else.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0337",
+      "text": "very easy to use and understand and i've used it on three different phones and its been fast and stable on all of them.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0338",
+      "text": "Average app, not bad not great",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0339",
+      "text": "the balance in the app was different from what the atm said. which one am i supposed to trust??",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0340",
+      "text": "nothing",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0341",
+      "text": "Foreign transaction fees are a rip off. Chase charges nothing. 😡",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0342",
+      "text": "customer service is fantastic, never had a bad experience. customer for almost 20 years. happy customer here.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0343",
+      "text": "ugh. fees fees fees",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0344",
+      "text": "That's my two cents. It just works. Every single time.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0345",
+      "text": "teh constant pop-ups asking me to try new features are so annoying. Seriously considering closing my account.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0346",
+      "text": "customer for almost 20 years. check deposit is quick and the funds are available faster than at my old bank. couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0347",
+      "text": "Getting paid two days early with direct deposit is amazing. Couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0348",
+      "text": "i love not paying a monthly fee just because my balance is low some months. this is my main checking account. would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0349",
+      "text": "app is quick and doesnt crash, which is all i ask. my wife and i share a joint account.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0350",
+      "text": "Fingerprint login is so convenient. Been banking here since college",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0351",
+      "text": "I was told my issue was fixed three separate times. It wasn't.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0352",
+      "text": "been banking here since college. way more satble than it was last year, nice job fixing it. 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0353",
+      "text": "i'm retired and not very techy. love that i can set spending limits on my kid's debit card from my phone. also clean interface and the transaction details are actually readable, with the merchant logo and location. huge help. thank you!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0354",
+      "text": "My wife and I share a joint account. Quick, friendly service both in branch and over the phone!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0355",
+      "text": "I travel a lot for work. Never had a problem with teh app in 4 years. That's more than I can say for my old bank. Couldn't ask for more",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0356",
+      "text": "I only opened the account last spring. Would love a home screen widget that shows my balance. Thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0357",
+      "text": "mostly that no hidden fees, everything is clear upfront thank you!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0358",
+      "text": ".",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0359",
+      "text": "Idk, is there a way to set up a trusted cnotact in case something happens to me? That's about it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0360",
+      "text": "The app keeps pushing credit card offers and loans at me. I just want to see my balance. Get paid every Friday so I'm in teh app a lot.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0361",
+      "text": "I use the app pretty much daily for my small business. The fraud team caught a weird charge before I even noticed it and called me within minutes. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0362",
+      "text": "keeps saying no internet connection when I clearly have internet. And It's okay. Some things are easy, some things are hidden.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0363",
+      "text": "Got transferred four times and then disconnected. Called back and had to start from scratch.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0364",
+      "text": "Still no Google Pay support?? Every other bank has it. Although, never crashes, never logs me out unexpectedly, loads quickly. Exactly what a bank app should be",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0365",
+      "text": "Deposited a check in the app, it said accepted, then three days later it got returend with no reason given.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0366",
+      "text": "even my grandpa uses it now, and he refused to touch online banking for 20 years",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0367",
+      "text": "I only opened the account last spring. Customer service went above and beyond when my wallet was stolen while I was traveling. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0368",
+      "text": "would be great if i could raise my transfer limit temporarily from the app. my wife and i share a joint account. that's about it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0369",
+      "text": "what's teh cutoff time for mobile deposits to count same day? i can't find it anywhere in the app.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0370",
+      "text": "I travel a lot for work. Called at 10pm on a Friday and a real person answered within two minutes. Amazing.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0371",
+      "text": "Transfers bteween my own accounts aren't even instant. Weird.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0372",
+      "text": "N/A",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0373",
+      "text": "I was buying a used car and needed to send $8,000 to the seller and the app limit is $2,500 a day, so I tried to call to get it raised, sat on hold for 40 minutes, got told I need to come into a branch, the branch near me closed at 4, so I lost the car. I'm not exaggerating, I lost the car. Do better",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0374",
+      "text": "i'm retired and not very techy. it would help if fees showed up as a separate category in the app. otherwise it's fine",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0375",
+      "text": "No overdraft fees and they give me a grace period. Never going back to a big bank. And Splitting bills with my roommates through the app is effortless. Get paid every Friday so I'm in the app a lot. Couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0376",
+      "text": "so much easier to use than my credit union's app, wich i also have. 😊",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0377",
+      "text": "Card was declined at the gas station because it \"looked suspicious\". It was a gas station I've used for 5 years.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0378",
+      "text": "Free checking that's actually free, no gotchas so far after 3 years. - only complaint is can't log in when I'm abroad because the code goes to my US number. I also have my mortgage with you. Not impressed",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0379",
+      "text": "why does the app open on a marketing page instead of my accounts? i'm retired and not very techy. so frustrating.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0380",
+      "text": "Short answer: I feel very secure with the two-step verification and the login alerts. Couldn't ask for more",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0381",
+      "text": "The website works fine but the app has been broken for me for a month. - also mobile deposit keeps rejecting my checks saying the image is blurry. It's not blurry.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0382",
+      "text": "i like how simple it is, no confusing menus",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0383",
+      "text": "Customer for almost 20 years. Would be nice to be able to rearrange the accounts on the home screen. Thanks",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0384",
+      "text": "na",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0385",
+      "text": "the subscription tracker found 3 subscriptions i forgot about. saved me $40 a month. been with you 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0386",
+      "text": "You raised rates for new customers only. Loyal customers are stuck with the old rate. Been a customer 12 years and this is how you treat us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0387",
+      "text": "Bill pay is simple and I never miss a payment anymore. This is my main checking account. Couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0388",
+      "text": "I only opened the account last spring. Haven't had any problems with the app, but I don't use it much either. That's about it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0389",
+      "text": "Mobile deposit is great, I deposit my side gig checks right from the coffee shop. This is my main checking account. Recommended you to my sister.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0390",
+      "text": "Everything just makes sense in the app. My last bank's app felt like a maze",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0391",
+      "text": "I also have my mortgage with you. Staff at the Boise branch are always friendly and remember my name",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0392",
+      "text": "Please show how much interest I've earned this year on the home screen. That's about it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0393",
+      "text": "Honestly, love that I can chat with an actual person in the app instead of a bot.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0394",
+      "text": "Just being honest. The insights screen just tells me I spent money. Yes, I know. Give me something actually useful. And Sent a secure message through the app two weeks ago. Still no reply.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0395",
+      "text": "I use the app pretty much daily for my small business. ATMs everywhere, never have to pay to get cash. - only complaint is rate on my CD auto-renewed at a much lower rate and nobody told me. Do better!!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0396",
+      "text": "where do i start. the app is so slow to load my balance, sometimes 30 seconds of spinning",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0397",
+      "text": "no comment",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0398",
+      "text": "This is my main checking acocunt. The virtual card number in the app is great for online shopping. 👍",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0399",
+      "text": "I have accounts at two banks and compare them a lot. Super reliable. Always works when I need it, even at 2am at a gas station in the middle of nowhere, plus simple. Clear. Does what it says. 👍",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0400",
+      "text": "The branch manager in downtown helped me set up accounts for my small business and even followed up a week later. That's why the 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0401",
+      "text": "teh budgets feature is surprisingly good.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0402",
+      "text": "Love that external transfers are next-day now. Used to take forever but after the 7.5.1 update the app won't open at all on my Pixel. Just a white screen. My parents bank here too, that's how I ended up here",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0403",
+      "text": "For me it's that opened a 12 month CD in the app in like 2 minutes at a good rate. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0404",
+      "text": "Half the time my recent transactions don't show and I have to pull to refresh like 10 times",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0405",
+      "text": "Honestly, they reimbursed teh ATM fee from another bank without me asking. Nice surprise.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0406",
+      "text": "Switched over from Capital One about two years ago. Please support authenticator apps instead of SMS codes.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0407",
+      "text": "Just being honest. Finally a bank that isn't nickel and dmiing me. 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0408",
+      "text": "great interest rate on teh high yield savings, beats most online banks. i'm a student so i don't have much money in there anyway. recommended you to my sister.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0409",
+      "text": "bill pay reminders and autopay mean i haven't paid a late fee in two years. my wife and i share a joint account. that's why the 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0410",
+      "text": "International transfers are a nightmare. Took 8 days to reach my family in Manila and the exchange rate was terrible",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0411",
+      "text": "The verification code text takes 5 minutes to arrive every single time I log in. Seriously considering closing my account",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0412",
+      "text": "Very user friendly. My only gripe: Locked out after 3 wrong password attempts and had to call to unlock it. Way too strict. Do better.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0413",
+      "text": "Scrolling back through transactions is painfully slow and it only goes back 90 days anyway",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0414",
+      "text": "I have accounts at two banks and compare them a lot. Good APY and no hoops to jump through to get it. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0415",
+      "text": "Using it on a Samsung. It's a banking app. It works. That's all I need from it. Thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0416",
+      "text": "Love the new surprise outage feature, really keeps life exciting. Very disappointed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0417",
+      "text": "login screen just loops. enter password, spinner, back to login. although, setting up direct deposit was super easy, teh app gave me a prefilled form",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0418",
+      "text": "Card controls let me block international transactions when I'm not traveling, which gives me peace of mind. Been banking here since college. 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0419",
+      "text": "Thanks for the $12 monthly fee for the privilege of having a checking account with you.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0420",
+      "text": "My wife and I share a joint account. My replacement card took three weeks to arrive. 😡",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0421",
+      "text": "Tried to pay rent on the 1st and got \"service unavailable\" for two hours. Of all the days. Been a customer 12 years and this is how you treat us.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0422",
+      "text": "I also have my mortgage with you. They fixed the crashing issue I complained about last survey, so I'm bumping my score up. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0423",
+      "text": "Low balance alerts have saved me from overdrafting multiple times. I travel a lot for work",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0424",
+      "text": "No comment.",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0425",
+      "text": "Easy to pay bills, easy to check balance, easy everything",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0426",
+      "text": "Suggestion: would like to choose which notifications I get, like only purchases over $50.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0427",
+      "text": "It freezes on the splash screen half the time and I have to force close it and try again.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0428",
+      "text": "Spending categories are wrong half the time, my groceries show up as \"entertainment\". Switched over from Revolut about two years ago. Do better",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0429",
+      "text": "Mostly use it to pay bills and check my balance. linking my external account failed 4 times with no error message. Although, they stopped charging overdraft fees, which honestly earned my loyalty. Been with you 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0430",
+      "text": "Too many steps to do simple stuff like download a statement.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0431",
+      "text": "the high yield savings rate is solid and it's linked right to my checking. my parents bank here too, that's how i ended up here. would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0432",
+      "text": "Switched over from Chase about two years ago. Bill pay randomly deleted two of my saved payees and I only noticed when my electric bill went unpaid.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0433",
+      "text": "Short answer: everything I need is right there on the first screen",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0434",
+      "text": "Simple: honestly the most reliable app on my phone",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0435",
+      "text": "would be nice to have more cd term options",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0436",
+      "text": "Use it on an iPhone 13. The auto-capture for check photos works great.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0437",
+      "text": "they waived a late fee on my loan after a hospital stay, no questions asked. and would be nice if the app worked offline, at least to show the last balance. i have accounts at two banks and compare them a lot. otherwise it's fine.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0438",
+      "text": "I have accounts at two banks and compare them a lot. Customer service treats you like a person and not a number Would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0439",
+      "text": "I'm retired and not very techy. Fast and reliable, my balance is there in a second",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0440",
+      "text": "would be nice to have chat support available 24/7. nothing else really.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0441",
+      "text": "Updates are smooth and I've never lost access when I needed it. My parents bank here too, tha'ts how I ended up here.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0442",
+      "text": "$3 to use an out of network ATM plus whatever the ATM itself charges. Adds up fast. To be fair, it loads fast even on my crappy rural signal",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0443",
+      "text": "Would be nice to have more CD term options. I run a food truck and this is my business account. Otherwise it's fine",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0444",
+      "text": "Switched over from Chime about two years ago. Daily transfer limit of $2,500 is way too low. Couldn't pay my contractor in one go. - also pending transactions take forveer to show up, sometimes a full day after I used my card. That's why the low score.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0445",
+      "text": "Charged a fee for \"low balance\" on my savings. It's a savings account, the whole point is it's low sometimes lol So frustrating.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0446",
+      "text": "I've used it on three different phones and it's been fast and stable on all of them. Downside: Charged a $35 overdraft fee for being two dollars short for one day. Ridiculous. That's my two cents",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0447",
+      "text": "app is quick and doesnt crash, which is all i ask. Switched over from Chime about two years ago. That's why the 9.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0448",
+      "text": "Ugh. why do I need to tap 5 times to find my routing number?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0449",
+      "text": "suggestion: would love the option for a card wihtout the number printed on it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0450",
+      "text": "I have accounts at two banks and compare them a lot. Love that ATM fees get refunded at the end of teh month. Recommended you to my sister",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0451",
+      "text": "too buggy. transactions show up twice and then disappear, balance jumps around. honestly makes me nervous about where my money is",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0452",
+      "text": "The app is ok performance-wise. Sometimes slow in the mornings, otherwise fine. I travel a lot for work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0453",
+      "text": "Can't see my card number in the app, so I can't shop online until the physical card shows up. - also my transactions disappeared for two days and showed up again with no explanation. Nobody could tell me what happened. I travel a lot for work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0454",
+      "text": "Love the metal card lol. I have accounts at two banks and compare them a lot. Couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0455",
+      "text": "customer for almost 20 years. too many steps to do simple stuff like download a statement. on the plus side, the fee-free overdraft buffer has saved me more than once before payday. thank you!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0456",
+      "text": "App freezes whenever I open the card controls screen. Have to restart my phone.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0457",
+      "text": "Ugh. the \"expedited card delivery\" fee is outrageous when the card was lost because of ur mailing mistake.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0458",
+      "text": "The camera for check deposit won't focus on my phone, I end up trying ten times.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0459",
+      "text": "because balance alerts every morning are perfect, i always know where i stand. keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0460",
+      "text": "Mainly because the transaction search actually works! Found a charge from two years ago in seconds. Recommended you to my sister",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0461",
+      "text": "cluttered home screen. feels like an ad for the bank's other products.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0462",
+      "text": "Suggestion: would be nice to know when maintenance is scheduled so I can plan around it. Thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0463",
+      "text": "Passwords have to be changed constantly and I can't reuse the last 10. So I write them down. Great security",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0464",
+      "text": "I'm a student so I don't have much money in there anyway. The deposit screen crashes when I take the photo of the back of the check. On the plus side, the rep I spoke to (Denise) was amazing, fixed something my old bank would have taken weeks on. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0465",
+      "text": "Great interest rate on the high yield savings, beats most online banks and they fixed the crashing issue I complained about last survey, so I'm bumping my score up.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0466",
+      "text": "I travel a lot for work. honestly the most reliable app on my phone Happy customer here.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0467",
+      "text": "Use it on an iPhone 13. Opened a 12 month CD in the app in like 2 minutes at a good rate.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0468",
+      "text": "using it on a samsung. can you add a way to split a payment between multiple people?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0469",
+      "text": "Fees went up and the service went down. Not a great trade.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0470",
+      "text": "Every time I've called, someone picked up quickly and was polite. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0471",
+      "text": "I'd give a 10 if the app didn't crash every other day",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0472",
+      "text": "I have accounts at two banks and compare them a lot. Hold on mobile deposits is 5 business days. For a paycheck! Not impressed.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0473",
+      "text": "Opened a joint account with my wife entirely in teh app, super smooth",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0474",
+      "text": "would like an alert when a recurring subscription charges more than last month",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0475",
+      "text": "No monthly fees, no minimum balance. That's why I swithced. Switched over from Cash App about two years ago",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0476",
+      "text": "Would be nice to know when maintenance is scheduled so I can plan around it. I'm retired and not very techy. Thanks",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0477",
+      "text": "I like that I can do basically everything from my phone without calling anyone. Been with you 6 years and counting.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0478",
+      "text": "That's my two cents. Love the check deposit feature, takes 20 seconds",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0479",
+      "text": "It loads fast even on my crappy rural signal. Oh and average app, not bad not great. Use it on an iPhone 13. Nothing else really",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0480",
+      "text": "nobody returns calls. i've left 3 voicemails for the loan officer.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0481",
+      "text": "i run a food truck and this is my business account. hard to read in bright sunlight, the gray text on white is way too faint.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0482",
+      "text": "Zero fees on international card use, perfect for travel. My parents bank here too, that's how I ended up here. Thank you!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0483",
+      "text": "Need more ATMs in Toledo. I run a food truck and this is my business account. Thanks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Branches & ATMs",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0484",
+      "text": "They stopped charging overdraft fees, which honestly earned my loyalty. Been banking here since college.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0485",
+      "text": "I also have my mortgage with you. Contactless doesn't work on my card half the time, have to insert it anyway.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0486",
+      "text": "Confusing. I accidentally moved money to savings twice because the buttons are so close together. My wife and I share a joint account.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0487",
+      "text": "no comment",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0488",
+      "text": "big fan of the app, it's simple and quick and i use it every day 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0489",
+      "text": "Use it on an iPhone 13. Whoever approved the new design never actually used it. Simple things are buried. Still, love the monthly spending breakdown, I use it instead of a seperate budgeting app now.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Budgeting & Insights",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0490",
+      "text": "The app drains my battery for some reason and it's always \"updating\" in the background",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0491",
+      "text": "App was down on payday. Couldn't even see if my paycheck landed. Not the first time either",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0492",
+      "text": "Fast and relibale, my balance is there in a second. I travel a lot for work",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0493",
+      "text": "Switched over from Chase about two years ago. My account was compromised at my old bank, never had a single issue here. Feels safe. 10/10",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0494",
+      "text": "Honestly, updates are smooth and I've never lost access when I needed it. And Very helpful staff, they explained everything about the HELOC in plain English. 🙌",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0495",
+      "text": "Love how easy it is to see everything in one place, checking, savings, my car loan",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0496",
+      "text": "Interest on savings is basically zero.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0497",
+      "text": "Easy to navigate, big buttons, good for my eyesight.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0498",
+      "text": "The savings goals with round-ups are great, saved $400 this year without noticing. ❤️",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Savings & Interest",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0499",
+      "text": "Love that I can rename my accounts and pick colors. Small thing but nice.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0500",
+      "text": "$15 stop payment fee is way too much. That's why the low score.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0501",
+      "text": "Instant notifications for every purchase are great, I always know what's going on. Using it on a Samsung",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Notifications & Alerts",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0502",
+      "text": "I'd say no mnothly fees, no minimum balance. That's why I switched.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0503",
+      "text": "Can you raise the mobile deposit limit for long-time customers?",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0504",
+      "text": "Called about a duplicate charge, the rep said it would be reversed in 3 days. It's been 3 weeks. Called again, there's no record of my first call. So now I'm starting over and the merchant says it's too late. This is the kind of thing that makes people leave.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0505",
+      "text": "They reimbursed the ATM fee from another bank without me asking. Nice surprise. That's my two cents",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0506",
+      "text": "Sorry but the chatbot is useless and there's no easy way to reach a human. 🙄",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0507",
+      "text": "mobile deposit is a lifesaver for my small business. Just being honest. Would recommend.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Mobile Check Deposit",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0508",
+      "text": "Simple: super reliable. Always works when I need it, even at 2am at a gas station in the middle of nowhere. Couldn't ask for more.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0509",
+      "text": "Just being honest. Card keeps getting declined at random stores even with money in the account.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0510",
+      "text": "SMS codes are not secure and you still don't offer anything else. To be fair, instant transfers to friends are great, splitting dinner is so easy.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        },
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0511",
+      "text": "costumer for almost 20 years. why do i need to tap 5 times to find my routing number? so frustrating.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0512",
+      "text": "Card was declined at the gas station because it \"looked suspicious\". It was a gas station I've used for 5 years. Customer for almost 20 years.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Cards & Wallets",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0513",
+      "text": "The large text option is a blessing for my eyes. Keep it up!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0514",
+      "text": "The app looks great and is easy for someone like me who isn't great with phones",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0515",
+      "text": "Switched over from Ally about two years ago. Zelle payments keep getting stuck in \"pending\" for hours.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0516",
+      "text": "I schedule all my bills for the 1st and forget about it. Love it. I travel a lot for work.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Transfers & Payments",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0517",
+      "text": "my wife and i share a joint account. would be nice if the app worked offline, at least to show teh last balance",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0518",
+      "text": "Took about 2 minutes to figure out how everything works. Nice.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Ease of Use & Design",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0519",
+      "text": "It logs me out randomly and says my session expired while I'm literally in the middle of using it.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0520",
+      "text": "App crashes every time I try to open my statements. Been like this for weeks.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "App Performance & Stability",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "negative"
+    },
+    {
+      "id": "n0521",
+      "text": "They refunded an overdraft fee without me even having to argue. Really appreciated that. Thank you!",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "positive"
+        }
+      ],
+      "overall": "positive"
+    },
+    {
+      "id": "n0522",
+      "text": "Been banking here since college. The mortgage team was so patient with all my first-time buyer questions. On the other hand, I got a fraud alert text that looked exactly like a scam. I had no idea if it was really you. So frustrating.",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Customer Service",
+          "sentiment": "positive"
+        },
+        {
+          "aspect": "Login & Security",
+          "sentiment": "negative"
+        }
+      ],
+      "overall": "mixed"
+    },
+    {
+      "id": "n0523",
+      "text": "I have accounts at two banks and compare them a lot. What's the fee for a cashier's check? Couldn't find it",
+      "is_feedback": true,
+      "aspects": [
+        {
+          "aspect": "Fees & Charges",
+          "sentiment": "neutral"
+        }
+      ],
+      "overall": "neutral"
+    },
+    {
+      "id": "n0524",
+      "text": "--- end of export ---",
+      "is_feedback": false,
+      "aspects": [],
+      "overall": "neutral"
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+ "counts": {
+  "total": 500,
+  "positive": 216,
+  "negative": 167,
+  "neutral": 60,
+  "mixed": 57
+ },
+ "overall_pct": {
+  "positive": 43.2,
+  "negative": 33.4,
+  "neutral": 12.0,
+  "mixed": 11.4
+ },
+ "features": [
+  {
+   "name": "App Performance & Stability",
+   "comment_count": 120,
+   "share_pct": 24.0,
+   "sentiment": {
+    "positive": 46.7,
+    "negative": 43.3,
+    "neutral": 10.0
+   }
+  },
+  {
+   "name": "Ease of Use & Design",
+   "comment_count": 103,
+   "share_pct": 20.6,
+   "sentiment": {
+    "positive": 42.7,
+    "negative": 43.7,
+    "neutral": 13.6
+   }
+  },
+  {
+   "name": "Customer Service",
+   "comment_count": 84,
+   "share_pct": 16.8,
+   "sentiment": {
+    "positive": 47.6,
+    "negative": 36.9,
+    "neutral": 15.5
+   }
+  },
+  {
+   "name": "Transfers & Payments",
+   "comment_count": 64,
+   "share_pct": 12.8,
+   "sentiment": {
+    "positive": 43.8,
+    "negative": 43.8,
+    "neutral": 12.5
+   }
+  },
+  {
+   "name": "Fees & Charges",
+   "comment_count": 64,
+   "share_pct": 12.8,
+   "sentiment": {
+    "positive": 54.7,
+    "negative": 35.9,
+    "neutral": 9.4
+   }
+  },
+  {
+   "name": "Login & Security",
+   "comment_count": 48,
+   "share_pct": 9.6,
+   "sentiment": {
+    "positive": 50.0,
+    "negative": 37.5,
+    "neutral": 12.5
+   }
+  },
+  {
+   "name": "Mobile Check Deposit",
+   "comment_count": 31,
+   "share_pct": 6.2,
+   "sentiment": {
+    "positive": 51.6,
+    "negative": 35.5,
+    "neutral": 12.9
+   }
+  },
+  {
+   "name": "Cards & Wallets",
+   "comment_count": 31,
+   "share_pct": 6.2,
+   "sentiment": {
+    "positive": 41.9,
+    "negative": 48.4,
+    "neutral": 9.7
+   }
+  },
+  {
+   "name": "Notifications & Alerts",
+   "comment_count": 23,
+   "share_pct": 4.6,
+   "sentiment": {
+    "positive": 47.8,
+    "negative": 43.5,
+    "neutral": 8.7
+   }
+  },
+  {
+   "name": "Savings & Interest",
+   "comment_count": 23,
+   "share_pct": 4.6,
+   "sentiment": {
+    "positive": 56.5,
+    "negative": 26.1,
+    "neutral": 17.4
+   }
+  },
+  {
+   "name": "Branches & ATMs",
+   "comment_count": 13,
+   "share_pct": 2.6,
+   "sentiment": {
+    "positive": 69.2,
+    "negative": 7.7,
+    "neutral": 23.1
+   }
+  },
+  {
+   "name": "Budgeting & Insights",
+   "comment_count": 11,
+   "share_pct": 2.2,
+   "sentiment": {
+    "positive": 36.4,
+    "negative": 63.6,
+    "neutral": 0.0
+   }
+  }
+ ],
+ "top_pain_points": [
+  "App Performance & Stability",
+  "Ease of Use & Design",
+  "Customer Service",
+  "Transfers & Payments",
+  "Fees & Charges"
+ ]
+}

@@ -339,7 +339,9 @@ class TaxonomyDiscoveryService:
                               response_format={"type": "json_object"})
                 if reasoning:
                     kwargs["reasoning_effort"] = reasoning
-                resp = call.chat.completions.create(**kwargs)
+                from aiCore.services.rate_limit import call_with_rate_limit_retry
+
+                resp = call_with_rate_limit_retry(lambda: call.chat.completions.create(**kwargs))
                 if acc is not None:
                     acc.add_completion(resp)
                 return json.loads(resp.choices[0].message.content or "{}")

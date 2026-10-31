@@ -1,0 +1,28 @@
+{
+ "dataset": "survey_xlsx",
+ "ingest_status": 202,
+ "task_id": "c6ae63db-04c9-407b-85e7-91e9f187585d",
+ "analysis_id": "99b48eb8-fe1f-4d8a-bc0a-1b6f7e64b667",
+ "ingest_response": {
+  "task_id": "c6ae63db-04c9-407b-85e7-91e9f187585d",
+  "analysis_id": "99b48eb8-fe1f-4d8a-bc0a-1b6f7e64b667",
+  "file_name": "input.xlsx",
+  "comment_count": 200,
+  "status": "processing",
+  "message": "File ingested and analysis started."
+ },
+ "final_status": "FAILED",
+ "duration_s": 47.5,
+ "db_status": "failed",
+ "db_error": "LLM aspect classification aborted \u2014 Azure OpenAI circuit open: Azure OpenAI circuit breaker is open",
+ "analysis": {
+  "analysisData": null,
+  "failed_count": null,
+  "partial": null,
+  "insights": null,
+  "comments_count": null,
+  "narration": null,
+  "work_item_candidates": null
+ },
+ "matches": null
+}

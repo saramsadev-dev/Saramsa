@@ -1,0 +1,144 @@
+{
+ "counts": {
+  "total": 500,
+  "positive": 47,
+  "negative": 325,
+  "neutral": 78,
+  "mixed": 50
+ },
+ "overall_pct": {
+  "positive": 9.4,
+  "negative": 65.0,
+  "neutral": 15.6,
+  "mixed": 10.0
+ },
+ "features": [
+  {
+   "name": "Performance & Reliability",
+   "comment_count": 113,
+   "share_pct": 22.6,
+   "sentiment": {
+    "positive": 17.7,
+    "negative": 68.1,
+    "neutral": 14.2
+   }
+  },
+  {
+   "name": "Integrations & API",
+   "comment_count": 97,
+   "share_pct": 19.4,
+   "sentiment": {
+    "positive": 17.5,
+    "negative": 71.1,
+    "neutral": 11.3
+   }
+  },
+  {
+   "name": "Boards & Tasks",
+   "comment_count": 78,
+   "share_pct": 15.6,
+   "sentiment": {
+    "positive": 19.2,
+    "negative": 64.1,
+    "neutral": 16.7
+   }
+  },
+  {
+   "name": "Billing & Pricing",
+   "comment_count": 70,
+   "share_pct": 14.0,
+   "sentiment": {
+    "positive": 21.4,
+    "negative": 58.6,
+    "neutral": 20.0
+   }
+  },
+  {
+   "name": "Notifications",
+   "comment_count": 48,
+   "share_pct": 9.6,
+   "sentiment": {
+    "positive": 12.5,
+    "negative": 72.9,
+    "neutral": 14.6
+   }
+  },
+  {
+   "name": "SSO & Login",
+   "comment_count": 46,
+   "share_pct": 9.2,
+   "sentiment": {
+    "positive": 8.7,
+    "negative": 65.2,
+    "neutral": 26.1
+   }
+  },
+  {
+   "name": "Permissions & Sharing",
+   "comment_count": 46,
+   "share_pct": 9.2,
+   "sentiment": {
+    "positive": 8.7,
+    "negative": 80.4,
+    "neutral": 10.9
+   }
+  },
+  {
+   "name": "Mobile App",
+   "comment_count": 39,
+   "share_pct": 7.8,
+   "sentiment": {
+    "positive": 28.2,
+    "negative": 53.8,
+    "neutral": 17.9
+   }
+  },
+  {
+   "name": "Sprints & Planning",
+   "comment_count": 30,
+   "share_pct": 6.0,
+   "sentiment": {
+    "positive": 20.0,
+    "negative": 66.7,
+    "neutral": 13.3
+   }
+  },
+  {
+   "name": "Customer Support",
+   "comment_count": 15,
+   "share_pct": 3.0,
+   "sentiment": {
+    "positive": 26.7,
+    "negative": 60.0,
+    "neutral": 13.3
+   }
+  },
+  {
+   "name": "Import & Export",
+   "comment_count": 12,
+   "share_pct": 2.4,
+   "sentiment": {
+    "positive": 8.3,
+    "negative": 75.0,
+    "neutral": 16.7
+   }
+  },
+  {
+   "name": "Reports & Dashboards",
+   "comment_count": 11,
+   "share_pct": 2.2,
+   "sentiment": {
+    "positive": 18.2,
+    "negative": 72.7,
+    "neutral": 9.1
+   }
+  }
+ ],
+ "top_pain_points": [
+  "Performance & Reliability",
+  "Integrations & API",
+  "Boards & Tasks",
+  "Billing & Pricing",
+  "Permissions & Sharing"
+ ]
+}

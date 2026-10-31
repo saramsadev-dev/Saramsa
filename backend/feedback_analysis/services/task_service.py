@@ -14,6 +14,32 @@ from ..schemas.analysis_data_schema import validate_analysis_data
 logger = logging.getLogger(__name__)
 
 
+def _dump_matches_for_evaluation(analysis_id, pipeline_result, aspects) -> None:
+    """Write per-comment classifications to SARAMSA_EVAL_DUMP_DIR (evaluation
+    runs only; unset in every deployed environment). The saved analysis keeps
+    only aggregates, which can't be scored comment by comment."""
+    dump_dir = os.getenv("SARAMSA_EVAL_DUMP_DIR")
+    if not dump_dir:
+        return
+    try:
+        os.makedirs(dump_dir, exist_ok=True)
+        rows = []
+        for m in pipeline_result.matches:
+            rows.append({
+                "comment_id": m.comment_id,
+                "text": m.comment_text,
+                "aspects": list(m.matched_aspects),
+                "sentiment": getattr(m.comment_sentiment, "sentiment", None) or getattr(m.comment_sentiment, "label", None),
+                "aspect_sentiments": {a: s.sentiment for a, s in (m.aspect_sentiments or {}).items()},
+                "rationale": m.rationale,
+            })
+        with open(os.path.join(dump_dir, f"{analysis_id}.json"), "w", encoding="utf-8") as fh:
+            json.dump({"analysis_id": analysis_id, "aspects": list(aspects or []), "matches": rows,
+                       "failed_comments": pipeline_result.failed_comments}, fh, ensure_ascii=False)
+    except Exception:
+        logger.warning("Evaluation dump failed", exc_info=True)
+
+
 class TaskService:
     """Service for managing background tasks."""
 
@@ -324,6 +350,8 @@ class TaskService:
                 "work_item_count": len(pipeline_result.work_items),
             },
         )
+
+        _dump_matches_for_evaluation(analysis_id, pipeline_result, resolved_aspects)
 
         # 3. Convert pipeline result to expected format
         normalized_result = self._convert_pipeline_result_to_schema(pipeline_result, comments)

@@ -246,15 +246,17 @@ def classify_columns(headers: List[str], rows: List[Dict[str, Any]],
     deployment = get_azure_deployment_name()
     t0 = time.perf_counter()
     try:
+        from aiCore.services.rate_limit import call_with_rate_limit_retry
+
         client = get_azure_client().get_client()
-        completion = client.chat.completions.create(
+        completion = call_with_rate_limit_retry(lambda: client.chat.completions.create(
             model=deployment,
             messages=[
                 {"role": "system", "content": "You classify spreadsheet columns. You always return a single valid JSON object and nothing else."},
                 {"role": "user", "content": _build_prompt(headers, sample)},
             ],
             response_format={"type": "json_object"},
-        )
+        ))
         _record_usage(
             completion, deployment, (time.perf_counter() - t0) * 1000,
             project_id, user_id, organization_id,
