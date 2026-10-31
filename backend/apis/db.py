@@ -65,21 +65,26 @@ engine: Engine = _build_engine()
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, autoflush=True, future=True)
 
 # Query counter used by the performance middleware (replacement for
-# django.db.connection.queries).
-_query_count: contextvars.ContextVar[int] = contextvars.ContextVar("db_query_count", default=0)
+# django.db.connection.queries). The contextvar holds a mutable cell so counts
+# made in worker threads (sync route handlers run in a thread pool with a copy
+# of the context) are visible to the middleware that reset it.
+_query_count: contextvars.ContextVar[Optional[list]] = contextvars.ContextVar("db_query_count", default=None)
 
 
 @event.listens_for(Engine, "before_cursor_execute")
 def _count_query(conn, cursor, statement, parameters, context, executemany):  # pragma: no cover - trivial
-    _query_count.set(_query_count.get() + 1)
+    cell = _query_count.get()
+    if cell is not None:
+        cell[0] += 1
 
 
 def query_count() -> int:
-    return _query_count.get()
+    cell = _query_count.get()
+    return cell[0] if cell is not None else 0
 
 
 def reset_query_count() -> None:
-    _query_count.set(0)
+    _query_count.set([0])
 
 
 _atomic_session: contextvars.ContextVar[Optional[Session]] = contextvars.ContextVar("atomic_session", default=None)

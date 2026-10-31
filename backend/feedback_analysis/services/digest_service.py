@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
+from apis.infrastructure.email import EmailMultiAlternatives
 from django.db.models import Count, Q
 
 from authentication.models import UserAccount

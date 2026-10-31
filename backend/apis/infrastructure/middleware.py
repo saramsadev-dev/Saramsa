@@ -1,184 +1,204 @@
-import os
-import uuid
-import time
-import logging
+"""ASGI middleware: Azure host fix-up, request correlation and security logging.
+
+Pure ASGI (not BaseHTTPMiddleware) so contextvars set here are visible to the
+route handlers and streaming responses are not buffered.
+"""
+
 import ipaddress
-from django.utils.deprecation import MiddlewareMixin
+import logging
+import os
+import time
+import uuid
+
 from opentelemetry import trace
+
 from ..observability.context import request_id_var, token_usage_var
 
 logger = logging.getLogger(__name__)
 
-class AzureHostValidationMiddleware(MiddlewareMixin):
-    """
-    Middleware to handle Azure App Service internal health check IPs.
-    
-    Azure health checks come from internal IPs (169.254.x.x) which aren't in ALLOWED_HOSTS.
-    This middleware fixes the HTTP_HOST header for Azure internal requests by using
-    the X-Forwarded-Host header or the WEBSITE_HOSTNAME environment variable.
-    """
-    
-    def __init__(self, get_response):
-        super().__init__(get_response)
-        self.get_response = get_response
-        self.is_azure = bool(os.environ.get('WEBSITE_INSTANCE_ID'))
-        self.website_hostname = os.environ.get('WEBSITE_HOSTNAME', '')
-    
-    def process_request(self, request):
-        """Fix host header for Azure internal health checks"""
-        if not self.is_azure:
-            return None
-        
-        # Get the raw host from the request
-        raw_host = request.META.get('HTTP_HOST', '')
-        if not raw_host:
-            return None
-        
-        host = raw_host.split(':')[0]  # Remove port if present
-        
-        # Check if host is an Azure internal IP (169.254.0.0/16)
-        try:
-            ip = ipaddress.ip_address(host)
-            if ip.is_private and str(ip).startswith('169.254.'):
-                # This is an Azure internal health check
-                # Try to use X-Forwarded-Host first
-                forwarded_host = request.META.get('HTTP_X_FORWARDED_HOST', '')
-                if forwarded_host:
-                    # Extract hostname from forwarded host (may include port)
-                    forwarded_hostname = forwarded_host.split(':')[0].split(',')[0].strip()
-                    request.META['HTTP_HOST'] = forwarded_hostname
-                    logger.debug(f"Fixed Azure health check host using X-Forwarded-Host: {host} -> {forwarded_hostname}")
-                elif self.website_hostname:
-                    # Use the site's actual hostname from environment
-                    request.META['HTTP_HOST'] = self.website_hostname
-                    logger.debug(f"Fixed Azure health check host using WEBSITE_HOSTNAME: {host} -> {self.website_hostname}")
-                else:
-                    # Fallback to .azurewebsites.net pattern
-                    request.META['HTTP_HOST'] = '.azurewebsites.net'
-                    logger.debug(f"Fixed Azure health check host using fallback: {host} -> .azurewebsites.net")
-        except (ValueError, ipaddress.AddressValueError):
-            # Not an IP address, let Django handle it normally
-            pass
-        
-        return None
+
+def _header(scope, name: bytes) -> str:
+    for key, value in scope.get("headers", []):
+        if key == name:
+            return value.decode("latin-1")
+    return ""
 
 
-class RequestResponseLoggingMiddleware(MiddlewareMixin):
-    """
-    Lightweight middleware for request correlation - OpenTelemetry handles detailed logging
-    """
-    
-    def __init__(self, get_response):
-        super().__init__(get_response)
-        self.get_response = get_response
+def _set_header(scope, name: bytes, value: str) -> None:
+    headers = [(k, v) for k, v in scope.get("headers", []) if k != name]
+    headers.append((name, value.encode("latin-1")))
+    scope["headers"] = headers
 
-    def process_request(self, request):
-        """Set up request correlation ID"""
-        # Start timing
-        request.start_time = time.time()
-        
-        # Correlation ID: use incoming or generate
-        request_id = (
-            request.headers.get('X-Request-ID')
-            or request.headers.get('X-Correlation-ID')
-            or str(uuid.uuid4())
-        )
-        request.request_id = request_id
+
+class AzureHostValidationMiddleware:
+    """Azure App Service health checks arrive from internal IPs (169.254.x.x),
+    which aren't in ALLOWED_HOSTS. Rewrite the Host header for those requests
+    from X-Forwarded-Host or WEBSITE_HOSTNAME."""
+
+    def __init__(self, app):
+        self.app = app
+        self.is_azure = bool(os.environ.get("WEBSITE_INSTANCE_ID"))
+        self.website_hostname = os.environ.get("WEBSITE_HOSTNAME", "")
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and self.is_azure:
+            raw_host = _header(scope, b"host")
+            host = raw_host.split(":")[0]
+            try:
+                ip = ipaddress.ip_address(host)
+                if ip.is_private and str(ip).startswith("169.254."):
+                    forwarded = _header(scope, b"x-forwarded-host")
+                    if forwarded:
+                        new_host = forwarded.split(":")[0].split(",")[0].strip()
+                    elif self.website_hostname:
+                        new_host = self.website_hostname
+                    else:
+                        new_host = ".azurewebsites.net"
+                    _set_header(scope, b"host", new_host)
+                    logger.debug(f"Fixed Azure health check host: {host} -> {new_host}")
+            except (ValueError, ipaddress.AddressValueError):
+                pass
+        await self.app(scope, receive, send)
+
+
+class RequestResponseLoggingMiddleware:
+    """Request correlation: X-Request-ID in/out, GenAI token usage on the
+    active OTel span, and contextvars cleared after each request."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request_id = _header(scope, b"x-request-id") or _header(scope, b"x-correlation-id") or str(uuid.uuid4())
+        scope.setdefault("state", {})["request_id"] = request_id
         request_id_var.set(request_id)
-        
-        return None
 
-    def process_response(self, request, response):
-        """Add request ID to response headers, enrich OTel span, and clean up context."""
-        # Echo X-Request-ID in response for client correlation
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                headers = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"x-request-id"]
+                headers.append((b"x-request-id", request_id.encode("latin-1")))
+                message["headers"] = headers
+                self._enrich_span()
+            await send(message)
+
         try:
-            if hasattr(request, 'request_id') and request.request_id:
-                response.headers['X-Request-ID'] = request.request_id
-        except Exception:
-            pass
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            try:
+                request_id_var.set(None)
+                token_usage_var.set(None)
+                from ..observability.context import organization_id_var, user_id_var
+                user_id_var.set(None)
+                organization_id_var.set(None)
+            except Exception:
+                pass
 
-        # Enrich the active OTel span with token usage from the request context
+    @staticmethod
+    def _enrich_span():
         try:
             token_usage = token_usage_var.get()
             if token_usage:
                 span = trace.get_current_span()
                 if span and span.is_recording():
-                    for key in ('user_id', 'project_id', 'task_type', 'model',
-                                'input_tokens', 'output_tokens', 'total_tokens',
-                                'cost_usd', 'latency_ms'):
+                    for key in ("user_id", "project_id", "task_type", "model", "input_tokens", "output_tokens",
+                                "total_tokens", "cost_usd", "latency_ms"):
                         val = token_usage.get(key)
                         if val is not None:
                             span.set_attribute(f"saramsa.genai.{key}", val)
         except Exception:
             pass
 
-        # Clear contextvars to avoid leaking across pooled requests.
+
+class SecurityLoggingMiddleware:
+    """Log authentication attempts (login/register) with the client IP."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            path = scope.get("path", "")
+            if path.endswith("/login/") or path.endswith("/register/"):
+                logger.info(
+                    "Authentication attempt",
+                    extra={"method": scope.get("method"), "path": path, "client_ip": _client_ip(scope)},
+                )
+        await self.app(scope, receive, send)
+
+
+def _client_ip(scope) -> str:
+    forwarded = _header(scope, b"x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    client = scope.get("client")
+    return client[0] if client else "unknown"
+
+
+class PerformanceMonitoringMiddleware:
+    """Log requests slower than 5 seconds."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        start = time.time()
         try:
-            request_id_var.set(None)
-            token_usage_var.set(None)
-            from ..observability.context import user_id_var, organization_id_var
-            user_id_var.set(None)
-            organization_id_var.set(None)
-        except Exception:
-            pass
-
-        return response
-
-
-class PerformanceMonitoringMiddleware(MiddlewareMixin):
-    """
-    Basic performance monitoring - OpenTelemetry provides detailed metrics
-    """
-    
-    def __init__(self, get_response):
-        super().__init__(get_response)
-        self.get_response = get_response
-
-    def process_request(self, request):
-        """Start performance monitoring"""
-        request.perf_start = time.time()
-        return None
-
-    def process_response(self, request, response):
-        """Log only high duration requests"""
-        if hasattr(request, 'perf_start'):
-            duration = time.time() - request.perf_start
-            
-            # Log only requests taking more than 5 seconds
+            await self.app(scope, receive, send)
+        finally:
+            duration = time.time() - start
             if duration > 5.0:
                 logger.warning(
                     "Slow request",
-                    extra={"method": request.method, "path": request.path, "duration_ms": round(duration * 1000, 1)},
+                    extra={"method": scope.get("method"), "path": scope.get("path"),
+                           "duration_ms": round(duration * 1000, 1)},
                 )
-        
-        return response
 
 
-class SecurityLoggingMiddleware(MiddlewareMixin):
-    """
-    Basic security event logging - OpenTelemetry captures detailed request data
-    """
-    
-    def __init__(self, get_response):
-        super().__init__(get_response)
-        self.get_response = get_response
+class SecurityHeadersMiddleware:
+    """What Django's SecurityMiddleware + XFrameOptionsMiddleware did: HTTPS
+    redirect (behind the Azure proxy, via X-Forwarded-Proto), HSTS, nosniff,
+    referrer policy and X-Frame-Options."""
 
-    def process_request(self, request):
-        """Log critical security events only"""
-        # Log authentication attempts
-        if request.path.endswith('/login/') or request.path.endswith('/register/'):
-            logger.info(
-                "Authentication attempt",
-                extra={"method": request.method, "path": request.path, "client_ip": self._get_client_ip(request)},
-            )
-        
-        return None
+    def __init__(self, app, *, ssl_redirect: bool, hsts_seconds: int, production: bool):
+        self.app = app
+        self.ssl_redirect = ssl_redirect
+        self.hsts_seconds = hsts_seconds
+        self.production = production
 
-    def _get_client_ip(self, request):
-        """Extract client IP address from request"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        proto = _header(scope, b"x-forwarded-proto") or scope.get("scheme", "http")
+        secure = proto == "https"
+        if self.ssl_redirect and not secure:
+            host = _header(scope, b"host")
+            query = scope.get("query_string", b"").decode("latin-1")
+            location = f"https://{host}{scope.get('path', '/')}" + (f"?{query}" if query else "")
+            await send({"type": "http.response.start", "status": 301,
+                        "headers": [(b"location", location.encode("latin-1")), (b"content-length", b"0")]})
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                present = {k.lower() for k, _ in headers}
+                extra = [(b"x-frame-options", b"DENY")]
+                if self.production:
+                    extra += [(b"x-content-type-options", b"nosniff"),
+                              (b"referrer-policy", b"strict-origin-when-cross-origin")]
+                    if secure and self.hsts_seconds:
+                        extra.append((b"strict-transport-security",
+                                      f"max-age={self.hsts_seconds}; includeSubDomains; preload".encode()))
+                headers += [(k, v) for k, v in extra if k not in present]
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)

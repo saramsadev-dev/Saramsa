@@ -3,14 +3,22 @@ Standardized error handling for the application.
 Provides consistent error responses and logging.
 """
 
+import inspect
 from functools import wraps
 from typing import Any, Callable
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.exceptions import ValidationError as DRFValidationError
-from django.core.exceptions import ValidationError as DjangoValidationError
-from .response import StandardResponse
-from django.conf import settings
+from starlette import status
+from apis.config import settings
+from .exceptions import APIException, ValidationError as DRFValidationError, api_exception_response
+from .response import Response, StandardResponse
+
+
+class DjangoValidationError(Exception):
+    """Kept so existing ``except DjangoValidationError`` clauses still work."""
+
+    def __init__(self, message=None, params=None):
+        self.messages = message if isinstance(message, list) else [str(message)]
+        self.message_dict = message if isinstance(message, dict) else None
+        super().__init__(message)
 import logging
 
 logger = logging.getLogger(__name__)
@@ -34,6 +42,12 @@ def _extract_validation_errors(detail: Any) -> list[dict]:
 
 # Added verbose logs
 def handle_service_errors(func: Callable) -> Callable:
+    if inspect.iscoroutinefunction(func):
+        return handle_async_service_errors(func)
+    return _handle_sync_service_errors(func)
+
+
+def _handle_sync_service_errors(func: Callable) -> Callable:
     """
     Decorator to handle service layer errors and return standardized responses.
     
@@ -47,6 +61,16 @@ def handle_service_errors(func: Callable) -> Callable:
     def wrapper(*args, **kwargs):
         try:
             return func(*args, **kwargs)
+        except APIException as e:
+            if not isinstance(e, DRFValidationError):
+                return api_exception_response(e)
+            func_name = getattr(func, '__name__', 'unknown_function')
+            logger.warning(f"Validation error in {func_name}: {e}")
+            errors = _extract_validation_errors(getattr(e, "detail", None))
+            return StandardResponse.validation_error(
+                detail="One or more fields are invalid.",
+                errors=errors if errors else None,
+            )
         except DRFValidationError as e:
             # Serializer/request validation errors
             func_name = getattr(func, '__name__', 'unknown_function')
@@ -156,6 +180,16 @@ def handle_async_service_errors(func: Callable) -> Callable:
     async def wrapper(*args, **kwargs):
         try:
             return await func(*args, **kwargs)
+        except APIException as e:
+            if not isinstance(e, DRFValidationError):
+                return api_exception_response(e)
+            func_name = getattr(func, '__name__', 'unknown_function')
+            logger.warning(f"Validation error in {func_name}: {e}")
+            errors = _extract_validation_errors(getattr(e, "detail", None))
+            return StandardResponse.validation_error(
+                detail="One or more fields are invalid.",
+                errors=errors if errors else None,
+            )
         except DRFValidationError as e:
             func_name = getattr(func, '__name__', 'unknown_function')
             logger.warning(f"Validation error in {func_name}: {e}")

@@ -1,9 +1,73 @@
 import os
-from rest_framework.response import Response
-from rest_framework import status
+import datetime as _dt
+import decimal
+import uuid
+
+from fastapi.responses import JSONResponse
+from starlette import status
 from typing import Any, Optional, Dict, List
 from datetime import datetime, timezone
 from ..observability.context import request_id_var
+
+def jsonable_encoder(obj: Any) -> Any:
+    """Convert to JSON-safe values exactly as DRF's JSONEncoder rendered them
+    (datetimes to millisecond precision with a 'Z' suffix, Decimal as float,
+    UUID as str, timedelta as total seconds)."""
+    if obj is None or isinstance(obj, (str, bool, int, float)):
+        return obj
+    if isinstance(obj, dict):
+        return {str(k) if not isinstance(k, str) else k: jsonable_encoder(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple, set, frozenset)):
+        return [jsonable_encoder(v) for v in obj]
+    if isinstance(obj, _dt.datetime):
+        rep = obj.isoformat()
+        if obj.microsecond:
+            rep = rep[:23] + rep[26:]
+        if rep.endswith("+00:00"):
+            rep = rep[:-6] + "Z"
+        return rep
+    if isinstance(obj, _dt.date):
+        return obj.isoformat()
+    if isinstance(obj, _dt.time):
+        rep = obj.isoformat()
+        return rep[:12] if obj.microsecond else rep
+    if isinstance(obj, _dt.timedelta):
+        return str(obj.total_seconds())
+    if isinstance(obj, decimal.Decimal):
+        return float(obj)
+    if isinstance(obj, uuid.UUID):
+        return str(obj)
+    if isinstance(obj, bytes):
+        return obj.decode()
+    if hasattr(obj, "tolist"):
+        return obj.tolist()
+    if hasattr(obj, "model_dump"):
+        return jsonable_encoder(obj.model_dump())
+    if hasattr(obj, "__iter__"):
+        return [jsonable_encoder(v) for v in obj]
+    return str(obj)
+
+
+class Response(JSONResponse):
+    """JSONResponse that, like DRF's Response, exposes the payload as ``.data``
+    and serializes datetimes/UUIDs/Decimals."""
+
+    def __init__(self, data: Any = None, status: int = 200, headers: Optional[Dict[str, str]] = None, **kwargs):
+        self.data = data
+        super().__init__(content=jsonable_encoder(data), status_code=status, headers=headers, **kwargs)
+
+    def render(self, content: Any) -> bytes:
+        return super().render(jsonable_encoder(self.data) if self.data is not None else content)
+
+    async def __call__(self, scope, receive, send) -> None:
+        # DRF code mutates ``response.data`` after construction; re-render so
+        # the body sent always matches ``.data``.
+        body = self.render(None)
+        if body != self.body:
+            self.body = body
+            self.headers["content-length"] = str(len(body))
+        await super().__call__(scope, receive, send)
+
 
 class StandardResponse:
     """

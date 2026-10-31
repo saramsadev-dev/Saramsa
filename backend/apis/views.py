@@ -2,22 +2,23 @@
 Core API views for system monitoring and health checks.
 """
 
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from fastapi import APIRouter, Depends
+
+from apis.core.request import ApiRequest, api_request
 from apis.core.response import StandardResponse
 from apis.infrastructure.performance_middleware import get_performance_summary
 from apis.infrastructure.cache_service import get_cache_service
 from apis.infrastructure.storage_service import storage_service
 from aiCore.services.openai_client import get_azure_client
-from django.conf import settings
 import logging
 
 logger = logging.getLogger(__name__)
 
+router = APIRouter()
 
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def root_liveness(request):
+
+@router.get("/")
+def root_liveness(request: ApiRequest = Depends(api_request(auth="optional"))):
     """Liveness probe for `/`. Deliberately does no work.
 
     Azure App Service's AlwaysOn pings the site root every 5 minutes to keep
@@ -39,9 +40,8 @@ def root_liveness(request):
     )
 
 
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def health_check(request):
+@router.get("/api/health/")
+def health_check(request: ApiRequest = Depends(api_request(auth="optional"))):
     """
     System health check endpoint.
     
@@ -146,9 +146,8 @@ def health_check(request):
         status_code=status_code
     )
 
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def performance_metrics(request):
+@router.get("/api/performance/")
+def performance_metrics(request: ApiRequest = Depends(api_request())):
     """
     Get performance metrics and statistics.
     
@@ -170,9 +169,8 @@ def performance_metrics(request):
             status_code=500
         )
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def reset_performance_stats(request):
+@router.post("/api/performance/reset/")
+def reset_performance_stats(request: ApiRequest = Depends(api_request())):
     """
     Reset performance statistics (admin only).
     """

@@ -1,5 +1,22 @@
-from rest_framework import permissions
 from apis.infrastructure.storage_service import storage_service
+
+
+class BasePermission:
+    """DRF-style permission: ``has_permission(request, view) -> bool``."""
+
+    message = None
+
+    def has_permission(self, request, view):
+        return True
+
+
+class AllowAny(BasePermission):
+    pass
+
+
+class IsAuthenticated(BasePermission):
+    def has_permission(self, request, view):
+        return bool(getattr(request.user, 'is_authenticated', False))
 
 
 def _get_role_from_user(user):
@@ -93,12 +110,11 @@ def _get_project_id_from_request(request, view):
 
     insight_id = kwargs.get('insight_id') or data.get('insight_id')
     if insight_id:
+        from sqlalchemy import select
+        from apis.db import session_scope
         from feedback_analysis.models import Insight
-        project_id = (
-            Insight.objects.filter(id=str(insight_id))
-            .values_list('project_id', flat=True)
-            .first()
-        )
+        with session_scope() as s:
+            project_id = s.scalar(select(Insight.project_id).where(Insight.id == str(insight_id)))
         if project_id:
             return str(project_id)
 
@@ -136,7 +152,7 @@ def _get_project_role_name(role):
     return role
 
 
-class ProjectRolePermission(permissions.BasePermission):
+class ProjectRolePermission(BasePermission):
     """Base permission enforcing project-level roles."""
     min_role = 'viewer'
 
@@ -193,7 +209,7 @@ class IsProjectOwner(ProjectRolePermission):
     min_role = 'owner'
 
 
-class IsAdmin(permissions.BasePermission):
+class IsAdmin(BasePermission):
     def has_permission(self, request, view):
         user = getattr(request, 'user', None)
         if not getattr(user, 'is_authenticated', False):
@@ -201,7 +217,7 @@ class IsAdmin(permissions.BasePermission):
         return _get_role_from_user(user) == 'admin'
 
 
-class IsUser(permissions.BasePermission):
+class IsUser(BasePermission):
     def has_permission(self, request, view):
         user = getattr(request, 'user', None)
         if not getattr(user, 'is_authenticated', False):
@@ -209,7 +225,7 @@ class IsUser(permissions.BasePermission):
         return _get_role_from_user(user) == 'user'
 
 
-class IsAdminOrUser(permissions.BasePermission):
+class IsAdminOrUser(BasePermission):
     def has_permission(self, request, view):
         user = getattr(request, 'user', None)
         if not getattr(user, 'is_authenticated', False):
@@ -217,12 +233,12 @@ class IsAdminOrUser(permissions.BasePermission):
         return _get_role_from_user(user) in ['admin', 'user']
 
 
-class NoAuthentication(permissions.BasePermission):
+class NoAuthentication(BasePermission):
     def has_permission(self, request, view):
         return True
 
 
-class IsSuperAdmin(permissions.BasePermission):
+class IsSuperAdmin(BasePermission):
     def has_permission(self, request, view):
         user = getattr(request, 'user', None)
         if not getattr(user, 'is_authenticated', False):

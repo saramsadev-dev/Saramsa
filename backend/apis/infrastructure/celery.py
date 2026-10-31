@@ -1,11 +1,10 @@
-import os
-import ssl
-import sys
 import logging
+import sys
+
 from celery import Celery
-from celery.schedules import crontab
 from celery.signals import worker_process_init, beat_init, setup_logging, task_prerun, task_postrun
 
+from apis.config import settings
 from ..observability.bootstrap import setup_observability
 
 
@@ -31,116 +30,74 @@ def _clear_task_log_context(**_kwargs):
 
 @setup_logging.connect
 def _configure_celery_logging(**_kwargs):
-    """Apply Django's LOGGING dict to the celery worker.
+    """Apply our LOGGING dict to the celery worker.
 
-    Celery normally hijacks Python's root logger when a worker starts —
-    that silently overrides Django's dictConfig and all our per-logger
-    handlers (e.g. `apis.pipeline` → celery.log via
-    ConcurrentRotatingFileHandler). The result is task processing that
-    runs invisibly while logs are routed nowhere we look.
-
-    By connecting to the `setup_logging` signal we take over logging
-    configuration ourselves: Celery sees a handler is registered and
-    skips its own hijack, leaving Django's LOGGING dict authoritative
-    for both the backend and the worker. Phase/heartbeat lines from the
-    worker now land in the same celery.log file the backend writes to.
+    Celery normally hijacks Python's root logger when a worker starts, which
+    silently overrides our dictConfig and every per-logger handler (e.g.
+    `apis.pipeline` -> celery.log). Connecting to `setup_logging` makes Celery
+    skip its own hijack, so the same LOGGING config drives the API and the
+    worker and phase/heartbeat lines land in celery.log.
     """
-    from logging.config import dictConfig
-    from django.conf import settings
-    dictConfig(settings.LOGGING)
+    from apis.logging_config import configure_logging
+    configure_logging()
 
-# Set the default Django settings module for the 'celery' program.
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'apis.settings')
 
-app = Celery('saramsa')
+app = Celery('saramsa', include=['feedback_analysis.tasks', 'feedback_analysis.services.task_service'])
 
-# Windows compatibility: Use 'solo' pool on Windows (single process, no forking)
-# On Unix/Linux, use default 'prefork' pool for better performance
 logger = logging.getLogger(__name__)
+
+app.conf.update(
+    broker_url=settings.CELERY_BROKER_URL,
+    result_backend=settings.CELERY_RESULT_BACKEND,
+    broker_transport_options=settings.CELERY_BROKER_TRANSPORT_OPTIONS,
+    result_backend_transport_options=settings.CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS,
+    redis_socket_timeout=5,
+    redis_socket_connect_timeout=5,
+    redis_retry_on_timeout=True,
+    redis_socket_keepalive=True,
+    redis_backend_health_check_interval=30,
+    accept_content=['json'],
+    task_serializer='json',
+    result_serializer='json',
+    timezone='UTC',
+    task_default_queue=settings.CELERY_TASK_DEFAULT_QUEUE,
+    task_default_exchange=settings.CELERY_TASK_DEFAULT_QUEUE,
+    task_default_routing_key=settings.CELERY_TASK_DEFAULT_QUEUE,
+    task_publish_retry=True,
+    task_publish_retry_policy={
+        'max_retries': 1,  # 2 attempts; worst-case publish ~10s, not ~16s
+        'interval_start': 0,
+        'interval_step': 0.5,
+        'interval_max': 1,
+    },
+    # Reliability: ack a task only AFTER it finishes, so a worker that dies
+    # mid-task doesn't silently lose the job (the broker re-delivers it). The
+    # task is idempotent (TaskService skips an analysis that already has saved
+    # results). reject_on_worker_lost re-delivers on a hard kill too. Safe
+    # because task_time_limit (35m) < broker visibility_timeout (60m).
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    task_always_eager=settings.CELERY_TASK_ALWAYS_EAGER,
+    task_eager_propagates=True,
+    broker_connection_retry_on_startup=True,
+    # Belt-and-suspenders with the setup_logging handler above.
+    worker_hijack_root_logger=False,
+    # Ensure events are sent so Celery Ops / Flower can observe runs
+    worker_send_task_events=True,
+    task_send_sent_event=True,
+    # Task timeouts so a hung task can't block the queue forever (concurrency=1).
+    # Soft limit (30min): SIGTERM, task can clean up. Hard limit (35min): SIGKILL.
+    # Large analyses (150+ comments) take 23-24 minutes.
+    task_soft_time_limit=1800,
+    task_time_limit=2100,
+    # Clean up task results from Redis after 24 hours.
+    result_expires=86400,
+)
+
+# Windows compatibility: 'solo' pool (single process, no forking).
 if sys.platform == 'win32':
     app.conf.worker_pool = 'solo'
     logger.info("Running on Windows - using 'solo' worker pool")
-
-# Get URLs from environment BEFORE Django settings (Azure Redis)
-broker_url = os.getenv('CELERY_BROKER_URL')
-result_backend = os.getenv('CELERY_RESULT_BACKEND')
-
-# Add SSL certificate requirements to Redis URLs for Azure Redis
-if broker_url and broker_url.startswith('rediss://'):
-    # Append ssl_cert_reqs parameter to URL if not already present
-    if 'ssl_cert_reqs' not in broker_url:
-        separator = '&' if '?' in broker_url else '?'
-        # Use CERT_NONE as the value (required by Celery Redis backend)
-        broker_url = f"{broker_url}{separator}ssl_cert_reqs=CERT_NONE"
-        # Update environment variable for settings.py
-        os.environ['CELERY_BROKER_URL'] = broker_url
-    app.conf.broker_url = broker_url
-    app.conf.broker_transport_options = {'ssl_cert_reqs': ssl.CERT_NONE}
-    
-if result_backend and result_backend.startswith('rediss://'):
-    # Append ssl_cert_reqs parameter to URL if not already present
-    if 'ssl_cert_reqs' not in result_backend:
-        separator = '&' if '?' in result_backend else '?'
-        # Use CERT_NONE as the value (required by Celery Redis backend)
-        result_backend = f"{result_backend}{separator}ssl_cert_reqs=CERT_NONE"
-        # Update environment variable for settings.py
-        os.environ['CELERY_RESULT_BACKEND'] = result_backend
-    app.conf.result_backend = result_backend
-    app.conf.result_backend_transport_options = {'ssl_cert_reqs': ssl.CERT_NONE}
-
-app.config_from_object('django.conf:settings', namespace='CELERY')
-
-# Suppress deprecation warning about broker_connection_retry
-app.conf.broker_connection_retry_on_startup = True
-
-# Belt-and-suspenders: prevent celery's root-logger hijack even if the
-# setup_logging signal handler above somehow doesn't fire (e.g., import
-# order edge cases). Together they guarantee Django's LOGGING dict is the
-# single source of truth for both backend and worker.
-app.conf.worker_hijack_root_logger = False
-
-# Re-apply Windows pool setting after config loading (in case settings.py overrides it)
-if sys.platform == 'win32':
-    app.conf.worker_pool = 'solo'
-
-# Force re-set URLs and SSL options after config loading to ensure they persist
-if broker_url and broker_url.startswith('rediss://'):
-    # Re-read from environment in case settings.py modified it
-    updated_broker_url = os.getenv('CELERY_BROKER_URL', broker_url)
-    if 'ssl_cert_reqs' not in updated_broker_url:
-        separator = '&' if '?' in updated_broker_url else '?'
-        updated_broker_url = f"{updated_broker_url}{separator}ssl_cert_reqs=CERT_NONE"
-    app.conf.broker_url = updated_broker_url
-    app.conf.broker_transport_options = {'ssl_cert_reqs': ssl.CERT_NONE}
-    
-if result_backend and result_backend.startswith('rediss://'):
-    # Re-read from environment in case settings.py modified it
-    updated_result_backend = os.getenv('CELERY_RESULT_BACKEND', result_backend)
-    if 'ssl_cert_reqs' not in updated_result_backend:
-        separator = '&' if '?' in updated_result_backend else '?'
-        updated_result_backend = f"{updated_result_backend}{separator}ssl_cert_reqs=CERT_NONE"
-    app.conf.result_backend = updated_result_backend
-    app.conf.result_backend_transport_options = {'ssl_cert_reqs': ssl.CERT_NONE}
-
-# Load task modules from all registered Django apps.
-app.autodiscover_tasks()
-
-# Ensure events are sent so Celery Ops / Flower can observe runs
-app.conf.worker_send_task_events = True
-app.conf.task_send_sent_event = True
-
-# Task timeout configuration to prevent hung tasks from blocking the queue forever
-# With concurrency=1, one stuck task blocks all other tasks indefinitely.
-# Soft limit (1800s / 30min): Send SIGTERM, task can cleanup gracefully
-# Hard limit (2100s / 35min): Send SIGKILL, forcefully terminate the task
-# Large analysis tasks (150+ comments) take 23-24 minutes; these limits catch genuinely hung tasks
-# while allowing normal processing to complete.
-app.conf.task_soft_time_limit = 1800  # 30 minutes soft timeout
-app.conf.task_time_limit = 2100  # 35 minutes hard timeout
-
-# Task result expiration - clean up old task results from Redis after 24 hours
-# Prevents Redis from filling up with stale task metadata
-app.conf.result_expires = 86400  # 24 hours
 
 
 # Initialize OpenTelemetry inside each forked worker process — prefork workers
@@ -163,27 +120,19 @@ def _init_otel_beat(**_kwargs):
 #   unsnooze-candidates    "Unsnoozed 0 candidates" every day for 30 days.
 #                          Replaced, not deleted: an elapsed snooze is now
 #                          derived at read time in
-#                          WorkItemRepository.effective_status_q, which also
-#                          closes the 23-hour window where an expired snooze
-#                          stayed hidden until the 09:00 sweep.
+#                          WorkItemRepository.effective_status_q.
 #
-#   weekly-digest-email    sent=0 skipped=10 failed=1. The skips were correct
-#                          (no activity to report), but the feature has never
-#                          successfully delivered an email, and failed=1 is a
-#                          real fault. Unscheduled rather than deleted —
-#                          digest_service.py is intact. Re-enable once
-#                          send_digest_email is fixed and the render verified.
+#   weekly-digest-email    sent=0 skipped=10 failed=1. Unscheduled rather than
+#                          deleted — digest_service.py is intact. Re-enable
+#                          once send_digest_email is fixed and the render verified.
 #
-#   cleanup-expired-invites  Superseded by the admin "revoke" button, which
-#                          already exists end to end (revoke_invite ->
-#                          OrganizationInvitesView -> WorkspacePage.tsx).
-#                          Expired invites now stay 'pending'; the service
-#                          layer already rejects them at lookup, so this is
-#                          cosmetic. Revisit when the user count makes
-#                          unbounded 'pending' rows worth a nightly UPDATE.
+#   cleanup-expired-invites  Superseded by the admin "revoke" button. Expired
+#                          invites stay 'pending'; the service layer already
+#                          rejects them at lookup.
 #
-# To restore any of them, add the entry back here and re-add the @shared_task.
+# To restore any of them, add the entry back here and re-add the task.
 app.conf.beat_schedule = {}
+
 
 @app.task(bind=True, ignore_result=True)
 def debug_task(self):

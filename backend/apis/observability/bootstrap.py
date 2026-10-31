@@ -1,24 +1,15 @@
 """Single entry point for starting telemetry.
 
 Every process that should report telemetry calls ``setup_observability()`` and
-nothing else. Four do today: the gunicorn API (``apis/wsgi.py``), each forked
-Celery worker and the beat scheduler (``apis/infrastructure/celery.py``), and
-the celery_ops uvicorn process (``start_celery.py``). ``apis/asgi.py`` calls it
-too, so switching servers does not silently drop telemetry.
+nothing else: the API (``apis/main.py``), each forked Celery worker and the
+beat scheduler (``apis/infrastructure/celery.py``), and the celery_ops uvicorn
+process (``start_celery.py``).
 
 Startup order is the reason this exists rather than each caller invoking
-``setup_otel()`` itself:
-
-  * The log pipeline attaches an export handler to the app loggers, so Django's
-    LOGGING config has to be applied first.
-  * Django request spans come from a middleware inserted at
-    ``settings.MIDDLEWARE[0]``, and ``WSGIHandler.__init__`` snapshots that list
-    into a fixed chain. Instrumentation must therefore happen before any
-    handler is constructed.
-
-``django.setup()`` applies LOGGING without building a handler, which satisfies
-both. Callers only need to invoke this before constructing their application
-object.
+``setup_otel()`` itself: the log pipeline attaches an export handler to the app
+loggers, so the LOGGING config (``apis/logging_config.py``) has to be applied
+first. HTTP request spans come from the ASGI middleware that
+``apis.infrastructure.otel.instrument_asgi_app`` wraps around the FastAPI app.
 
 Idempotent: a second call is a no-op. Celery emits ``worker_process_init`` per
 forked child, and a process that has already initialised must not build a
@@ -34,15 +25,15 @@ _lock = threading.Lock()
 _initialised = False
 
 
-def setup_observability(*, django_setup: bool = True) -> bool:
+def setup_observability(*, django_setup: bool = True, configure_logs: bool | None = None) -> bool:
     """Start telemetry for this process. Returns True if it ran, False if
     already initialised.
 
     Parameters
     ----------
     django_setup:
-        Call ``django.setup()`` first so the LOGGING config is applied. Pass
-        False only from a caller that has already done so.
+        Apply the LOGGING config first (the name is kept from the Django era).
+        Pass False only from a caller that has already configured logging.
     """
     global _initialised
 
@@ -52,16 +43,14 @@ def setup_observability(*, django_setup: bool = True) -> bool:
             return False
         _initialised = True
 
-    if django_setup:
+    if configure_logs if configure_logs is not None else django_setup:
         try:
-            import django
+            from apis.logging_config import configure_logging
 
-            # Idempotent, so calling it here and again inside
-            # get_wsgi_application()/get_asgi_application() is harmless.
-            django.setup()
+            configure_logging()
         except Exception:
             # Telemetry must never prevent a process from starting.
-            logger.warning("django.setup() failed during observability setup", exc_info=True)
+            logger.warning("Logging configuration failed during observability setup", exc_info=True)
 
     try:
         from apis.infrastructure.otel import setup_otel

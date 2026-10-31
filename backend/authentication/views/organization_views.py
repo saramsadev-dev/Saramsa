@@ -480,7 +480,7 @@ def _build_invite_url(request, token: str) -> str:
 def _send_invite_email(*, to_email: str, inviter_name: str, org_name: str, invite_url: str, role: str) -> None:
     """Reuse the same Azure Communication Email path the OTP flow uses."""
     from django.conf import settings
-    from django.core.mail import EmailMultiAlternatives
+    from apis.infrastructure.email import EmailMultiAlternatives
 
     subject = f"{inviter_name} invited you to {org_name} on Saramsa"
     text_body = (

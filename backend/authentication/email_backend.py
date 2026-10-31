@@ -3,18 +3,20 @@ import os
 from typing import Iterable
 
 from azure.communication.email import EmailClient
-from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
-from django.core.mail.backends.base import BaseEmailBackend
+from apis.config import settings
+
+
+class ImproperlyConfigured(Exception):
+    pass
 
 logger = logging.getLogger(__name__)
 
 
-class AzureEmailBackend(BaseEmailBackend):
-    """Django email backend backed by Azure Communication Services Email."""
+class AzureEmailBackend:
+    """Email backend backed by Azure Communication Services Email."""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, fail_silently: bool = False, **kwargs):
+        self.fail_silently = fail_silently
         self.connection_string = os.getenv("AZURE_EMAIL_CONNECTION_STRING") or getattr(
             settings, "AZURE_EMAIL_CONNECTION_STRING", ""
         )

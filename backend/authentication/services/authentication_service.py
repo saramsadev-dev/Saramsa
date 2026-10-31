@@ -8,11 +8,11 @@ password management, and user profile operations.
 from typing import Dict, List, Optional, Any
 from datetime import datetime, timezone
 import uuid
-from django.contrib.auth.hashers import make_password, check_password
+from apis.core.passwords import make_password, check_password
 from ..repositories import UserRepository
 import logging
-from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
+from apis.config import settings
+from apis.infrastructure.email import EmailMultiAlternatives
 
 logger = logging.getLogger(__name__)
 
@@ -141,12 +141,14 @@ class AuthenticationService:
 
     def change_password(self, email: str, new_password: str) -> bool:
         """Set a new hashed password for the user identified by email."""
+        from sqlalchemy import select
+        from apis.db import session_scope
         from authentication.models import UserAccount
-        user = UserAccount.objects.filter(email=email).first()
-        if not user:
-            return False
-        user.set_password(new_password)
-        user.save(update_fields=["password", "updated_at"])
+        with session_scope() as s:
+            user = s.scalars(select(UserAccount).where(UserAccount.email == email).limit(1)).first()
+            if not user:
+                return False
+            user.set_password(new_password)
         return True
 
     def send_password_reset_email(self, email: str, reset_link: str) -> bool:

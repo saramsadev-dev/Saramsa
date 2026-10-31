@@ -1,8 +1,11 @@
-from django.contrib.auth.backends import BaseBackend
-from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework.exceptions import AuthenticationFailed
-from .services import get_user_service
+"""Bearer-token authentication for API requests."""
+
 import logging
+
+from apis.core.exceptions import AuthenticationFailed
+from apis.core.jwt_tokens import AccessToken, TokenError
+
+from .services import get_user_service
 
 logger = logging.getLogger(__name__)
 
@@ -45,60 +48,44 @@ class AppUser:
         return self.is_staff
 
 
-class AppJWTAuthentication(JWTAuthentication):
+def user_from_token(validated_token) -> AppUser:
+    user_id = validated_token.get('user_id')
+    if not user_id:
+        raise AuthenticationFailed('Token contains no user_id claim')
+
+    user_data = get_user_service().get_user_by_id(user_id)
+    if not user_data:
+        raise AuthenticationFailed('User not found')
+
+    if not user_data.get('is_active', True):
+        raise AuthenticationFailed('User account is disabled')
+
+    try:
+        from apis.observability.context import set_request_identity
+        set_request_identity(user_id, (user_data.get('profile') or {}).get('active_organization_id'))
+    except Exception:
+        pass
+
+    return AppUser(user_data)
+
+
+def authenticate_request(request) -> None:
+    """Set ``request.user``/``request.auth`` from an ``Authorization: Bearer`` header.
+
+    Same rules as SimpleJWT's JWTAuthentication: no header (or another scheme)
+    leaves the request anonymous; a malformed or invalid token is a 401.
     """
-    Extends simplejwt's JWTAuthentication to load users from
-    UserAccount (PostgreSQL) instead of Django's auth_user table.
-    """
-
-    def get_user(self, validated_token):
-        user_id = validated_token.get('user_id')
-        if not user_id:
-            raise AuthenticationFailed('Token contains no user_id claim')
-
-        user_service = get_user_service()
-        user_data = user_service.get_user_by_id(user_id)
-        if not user_data:
-            raise AuthenticationFailed('User not found')
-
-        if not user_data.get('is_active', True):
-            raise AuthenticationFailed('User account is disabled')
-
-        try:
-            from apis.observability.context import set_request_identity
-            set_request_identity(user_id, (user_data.get('profile') or {}).get('active_organization_id'))
-        except Exception:
-            pass
-
-        return AppUser(user_data)
-
-
-class AppAuthenticationBackend(BaseBackend):
-    """Custom authentication backend for PostgreSQL users."""
-
-    def authenticate(self, request, username=None, password=None):
-        if username is None or password is None:
-            return None
-
-        try:
-            user_service = get_user_service()
-            user_data = user_service.authenticate_user(username, password)
-            if user_data:
-                return AppUser(user_data)
-            return None
-        except Exception:
-            logger.exception("Failed to authenticate user")
-            return None
-
-    def get_user(self, user_id):
-        try:
-            user_service = get_user_service()
-            user_data = user_service.get_user_by_id(user_id)
-            if not user_data and user_id.startswith('user_'):
-                user_data = user_service.get_user_by_id(user_id[5:])
-            if user_data:
-                return AppUser(user_data)
-            return None
-        except Exception:
-            logger.exception("Failed to get user")
-            return None
+    header = request.headers.get('authorization', '')
+    if not header:
+        return
+    parts = header.split()
+    if not parts or parts[0] != 'Bearer':
+        return
+    if len(parts) != 2:
+        raise AuthenticationFailed('Authorization header must contain two space-delimited values')
+    try:
+        token = AccessToken.decode(parts[1])
+    except TokenError as exc:
+        raise AuthenticationFailed('Given token not valid for any token type') from exc
+    request.user = user_from_token(token)
+    request.auth = token

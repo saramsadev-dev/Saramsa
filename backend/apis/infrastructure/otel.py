@@ -4,7 +4,7 @@ OpenTelemetry + Azure Application Insights setup.
 Configures three signal pipelines when a valid App Insights connection string
 is present:
 
-  1. **Traces** — Django, Psycopg2, Requests auto-instrumentation + custom
+  1. **Traces** — ASGI (FastAPI), Psycopg2, Requests auto-instrumentation + custom
      GenAI spans created by ``usage_logging.log_token_usage``.
   2. **Metrics** — GenAI counters (token usage, LLM call count) and histograms
      (LLM latency) with ``user_id / project_id / task_type`` dimensions.
@@ -225,37 +225,29 @@ def setup_otel():
 # ── Auto-instrumentors (isolated so one failure doesn't block others) ──
 
 def _instrument_django():
+    """Kept as a no-op hook: HTTP spans now come from the ASGI middleware that
+    ``instrument_asgi_app`` installs on the FastAPI app."""
+    return None
+
+
+def instrument_asgi_app(app):
+    """Wrap the FastAPI app so every request records a server span.
+
+    Excludes ONLY ``/`` (Azure AlwaysOn's keep-warm ping, 288/day); it returns
+    a constant 200 and its span says nothing the access log doesn't.
+    /api/health/ stays instrumented: it checks the database and cache, so its
+    duration and status are real signal. ``OTEL_PYTHON_FASTAPI_EXCLUDED_URLS``
+    overrides the exclusion without a redeploy (matched with re.search against
+    the full URL, so the pattern pins "host root, nothing after it").
+    """
     try:
-        from opentelemetry.instrumentation.django import DjangoInstrumentor
+        from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 
-        # Exclude ONLY `/` — Azure AlwaysOn's keep-warm ping, 288/day. It
-        # returns a constant 200 and touches nothing, so its span can say
-        # exactly one thing ("the process is running") that the access log
-        # already says.
-        #
-        # /api/health/ is deliberately NOT excluded. It checks the database
-        # and cache, so its span duration and status code are real signal — a
-        # health check going from 200/50ms to 500/5000ms is early warning, and
-        # excluding it would throw that away to save a few hundred rows a day
-        # against a 5 GB free tier.
-        #
-        # Matched with re.search against `request.build_absolute_uri("?")` —
-        # the FULL URI with a trailing "?", e.g. "https://host/?" — NOT
-        # request.path. Path-anchored patterns like "^/$" read correctly,
-        # match nothing, and disable the exclusion with no error anywhere.
-        # `://[^/]+/\?$` pins "host root, nothing after it", so it cannot
-        # swallow real endpoints. See apis/tests/test_liveness.py.
-        #
-        # setdefault, not assignment, so Azure app settings can override it
-        # without a redeploy.
-        os.environ.setdefault(
-            "OTEL_PYTHON_DJANGO_EXCLUDED_URLS", r"://[^/]+/\?$"
-        )
-
-        DjangoInstrumentor().instrument()
-        logger.info("Django instrumentation enabled")
+        excluded = os.environ.get("OTEL_PYTHON_FASTAPI_EXCLUDED_URLS", r"://[^/]+/$")
+        return OpenTelemetryMiddleware(app, excluded_urls=excluded)
     except Exception as e:
-        logger.warning(f"Django instrumentation failed: {e}")
+        logger.warning(f"ASGI instrumentation failed: {e}")
+        return app
 
 
 def _instrument_psycopg2():
