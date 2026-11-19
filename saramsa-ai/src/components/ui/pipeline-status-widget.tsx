@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/store/rootReducer";
 import { apiRequest } from "@/lib/apiRequest";
@@ -10,6 +10,7 @@ import type { AnalysisRunStatus, AnalysisRunSummary, Page } from "@/types/api";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, ChevronDown, GitBranch, Loader2 } from 'lucide-react';
 import { cn } from "./utils";
+import { useVisiblePolling } from "@/lib/useVisiblePolling";
 
 type StageStatus = "idle" | "pending" | "running" | "success" | "error" | "partial" | "cancelled";
 
@@ -81,12 +82,11 @@ export function PipelineStatusWidget() {
   const [apiTasks, setApiTasks] = useState<TaskItem[]>([]);
   const activeProjectId = currentProject?.id ?? projectId ?? null;
 
-  useEffect(() => {
-    let isMounted = true;
-    if (!activeProjectId) {
-      setApiTasks([]);
-      return;
-    }
+  const projectRef = useRef(activeProjectId);
+
+  const refreshRuns = useCallback(async () => {
+    if (!activeProjectId) return;
+    const projectAtStart = activeProjectId;
 
     const STATUS_MAP: Record<AnalysisRunStatus, StageStatus> = {
       queued: "pending",
@@ -125,20 +125,25 @@ export function PipelineStatusWidget() {
           { limit: 15 },
         );
         const page = response.data as Page<AnalysisRunSummary> | undefined;
-        if (!isMounted || !Array.isArray(page?.items)) return;
+        if (projectRef.current !== projectAtStart || !Array.isArray(page?.items)) return;
         setApiTasks(dedupeTasks(page.items.map(mapRun)));
       } catch {
         // Keep the last known list
       }
     };
 
-    fetchTasks();
-    const interval = setInterval(fetchTasks, 30000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
+    await fetchTasks();
   }, [activeProjectId]);
+
+  useEffect(() => {
+    projectRef.current = activeProjectId;
+    if (!activeProjectId) setApiTasks([]);
+  }, [activeProjectId]);
+
+  // Poll quickly only while a run is queued or running; never in a hidden tab
+  // (every request wakes the database, which otherwise scales to zero).
+  const hasActiveRuns = apiTasks.some((t) => t.status === "running" || t.status === "pending");
+  useVisiblePolling(refreshRuns, hasActiveRuns ? 30_000 : 5 * 60_000, Boolean(activeProjectId));
 
   useEffect(() => {
     if (typeof document === "undefined") return;

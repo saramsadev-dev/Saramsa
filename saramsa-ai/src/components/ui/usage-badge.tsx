@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Zap } from "lucide-react";
 import { getUsage, type UsageSummary } from "@/lib/billingService";
+import { useVisiblePolling } from "@/lib/useVisiblePolling";
 
 function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -22,23 +23,15 @@ export function UsageBadge() {
   }, []);
 
   useEffect(() => {
-    // Initial fetch
-    fetchUsage();
-
-    // Listen for custom event to refetch usage after analysis completes
-    const handleRefetch = () => {
-      fetchUsage();
-    };
-    window.addEventListener('usage-updated', handleRefetch);
-
-    // Poll every 30 seconds as fallback
-    const interval = setInterval(fetchUsage, 30000);
-
-    return () => {
-      window.removeEventListener('usage-updated', handleRefetch);
-      clearInterval(interval);
-    };
+    // Refetch right after an analysis completes
+    window.addEventListener('usage-updated', fetchUsage);
+    return () => window.removeEventListener('usage-updated', fetchUsage);
   }, [fetchUsage]);
+
+  // Fallback refresh; paused in hidden tabs so a forgotten tab doesn't keep the
+  // database awake. Usage only changes when an analysis runs, which also fires
+  // 'usage-updated'.
+  useVisiblePolling(fetchUsage, 5 * 60_000);
 
   if (!usage) return null;
 
