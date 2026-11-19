@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Short laptop viewports (browser chrome + Windows scaling). `shorter` is declared last so it wins when both match. */
+@custom-variant short (@media (max-height: 720px));
+@custom-variant shorter (@media (max-height: 620px));
+
 /* Tailwind CSS v4 custom variant for dark mode */
 @custom-variant dark (&:is(.dark *));
 
@@ -146,6 +150,25 @@
     @apply bg-background text-foreground;
     font-family: var(--font-sans), system-ui, sans-serif;
     overflow-x: hidden;
+  }
+  /* Tailwind v4 dropped the pointer cursor on buttons; every clickable control gets it back. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="radio"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
   }
 }
 

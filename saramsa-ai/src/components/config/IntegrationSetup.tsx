@@ -224,7 +224,7 @@ const EASE_IN = [0.4, 0, 1, 1] as const;
 const INSTANT = { duration: 0 };
 
 const inputClass =
-  'h-10 w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-400 outline-none transition ' +
+  'h-10 short:h-9 shorter:h-8 w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-400 outline-none transition ' +
   'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] ' +
   'dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:placeholder-zinc-600 dark:focus:border-zinc-700';
 
@@ -355,8 +355,8 @@ export function IntegrationSetup() {
   const buttonTransition = reduceMotion ? INSTANT : { duration: 0.25, ease: EASE_OUT, delay: 0.3 };
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1120px] flex-col px-4 text-zinc-700 antialiased sm:px-6 dark:text-zinc-300">
-      <header className="flex justify-end pt-4">
+    <div className="relative mx-auto flex min-h-full w-full max-w-[1120px] flex-col px-4 text-zinc-700 antialiased sm:px-6 dark:text-zinc-300">
+      <header className="absolute right-4 top-4 z-10 sm:right-6">
         <button
           type="button"
           onClick={() => router.push(NEXT_ROUTE)}
@@ -366,8 +366,8 @@ export function IntegrationSetup() {
         </button>
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 pb-10 pt-2">
-        <h1 className="text-center text-[26px] font-medium tracking-tight text-zinc-900 sm:text-[30px] dark:text-zinc-50">
+      <main className="flex flex-1 flex-col items-center justify-center gap-6 py-10 short:gap-4 short:py-6 shorter:gap-3 shorter:py-3">
+        <h1 className="text-center text-[26px] font-medium tracking-tight text-zinc-900 sm:text-[30px] short:sm:text-[26px] shorter:sm:text-[22px] dark:text-zinc-50">
           Send work items to{' '}
           <span key={current} className={cn('inline-block', styles.fade)}>
             {tool.name}
@@ -410,7 +410,7 @@ export function IntegrationSetup() {
 
         {/* On desktop the stage reserves the open form's height, so opening it never moves the heading. */}
         <LayoutGroup>
-          <div className="flex w-full flex-col items-center gap-6 lg:min-h-[428px] lg:flex-row lg:justify-center lg:gap-8">
+          <div className="flex w-full flex-col items-center gap-6 lg:min-h-[428px] short:lg:min-h-[364px] shorter:lg:min-h-[336px] lg:flex-row lg:justify-center lg:gap-8">
             <motion.div
               layout="position"
               transition={{ layout: glideTransition }}
@@ -435,7 +435,7 @@ export function IntegrationSetup() {
                       </span>
                     )}
                   </div>
-                  <div key={current} className={cn(styles.fade, 'p-5 sm:p-6')}>
+                  <div key={current} className={cn(styles.fade, 'p-5 sm:p-6 short:sm:p-5 shorter:sm:p-4')}>
                     {tool.preview}
                   </div>
                 </div>
@@ -447,7 +447,7 @@ export function IntegrationSetup() {
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1, transition: buttonTransition }}
-                  className="mt-7 flex h-10 justify-center"
+                  className="mt-7 flex h-10 justify-center short:mt-5 shorter:mt-4"
                 >
                   {loaded &&
                     (account ? (
@@ -483,14 +483,14 @@ export function IntegrationSetup() {
                   initial={{ opacity: 0, x: 48 }}
                   animate={{ opacity: 1, x: 0, transition: enterTransition }}
                   exit={{ opacity: 0, x: 48, transition: exitTransition }}
-                  className="flex w-full flex-col rounded-2xl bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 lg:w-[440px] lg:shrink-0 dark:bg-[#0f0f11] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800"
+                  className="flex w-full flex-col rounded-2xl bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 lg:w-[440px] lg:shrink-0 short:p-4 dark:bg-[#0f0f11] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800"
                 >
-                  <div className="mb-4 flex items-center gap-3">
+                  <div className="mb-4 flex items-center gap-3 short:mb-3">
                     {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
                     <img src={tool.logo} alt="" className={cn('h-6 w-6', tool.logoClass)} />
                     <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-50">{tool.name}</h2>
                   </div>
-                  <div className="grid gap-3">
+                  <div className="grid gap-3 short:gap-2">
                     {tool.fields.map((field, i) => (
                       <div key={field.name} className="grid min-w-0 gap-1.5">
                         <div className="flex items-baseline justify-between gap-3 text-xs text-zinc-500">
@@ -548,9 +548,9 @@ export function IntegrationSetup() {
                     </p>
                   )}
 
-                  <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-600">Stored encrypted. Only used to create items.</p>
+                  <p className="mt-3 text-xs text-zinc-500 short:mt-2 dark:text-zinc-600">Stored encrypted. Only used to create items.</p>
 
-                  <div className="mt-auto flex flex-col gap-1.5 pt-5">
+                  <div className="mt-auto flex flex-col gap-1.5 pt-5 short:pt-3">
                     <button
                       type="submit"
                       disabled={!filled || busy}
