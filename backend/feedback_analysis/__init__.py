@@ -1,1 +1,0 @@
-# Feedback Analysis Django App

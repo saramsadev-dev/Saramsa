@@ -1,11 +1,18 @@
-"""Alembic environment. The database URL comes from ``apis.config`` (DATABASE_URL),
-never from alembic.ini, so migrations always target the same database as the app."""
+"""Alembic environment. The database URL comes from ``app.core.config`` (DATABASE_URL),
+never from alembic.ini, so migrations always target the same database as the app.
+
+A caller may pass an open connection in ``config.attributes["connection"]``
+(``app.cli migrate`` does, to hold its advisory lock on the same connection).
+"""
 
 from logging.config import fileConfig
 
 from alembic import context
+from sqlalchemy import create_engine, pool
+from sqlalchemy.engine import make_url
 
-from apis.db import Base, engine, import_all_models
+from app.core.config import get_settings
+from app.core.db import Base, import_all_models
 
 config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
@@ -15,13 +22,22 @@ import_all_models()
 target_metadata = Base.metadata
 
 
+def _database_url():
+    url = make_url(config.attributes.get("database_url") or get_settings().database_url)
+    if url.drivername in ("postgres", "postgresql"):
+        url = url.set(drivername="postgresql+psycopg2")
+    return url
+
+
+def _configure(**kwargs) -> None:
+    context.configure(target_metadata=target_metadata, compare_type=True, compare_server_default=True, **kwargs)
+
+
 def run_migrations_offline() -> None:
-    context.configure(
-        url=str(engine.url.render_as_string(hide_password=False)),
-        target_metadata=target_metadata,
+    _configure(
+        url=_database_url().render_as_string(hide_password=False),
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        compare_type=True,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -32,12 +48,16 @@ def run_migrations_online() -> None:
     if connection is not None:
         _run(connection)
         return
-    with engine.connect() as connection:
-        _run(connection)
+    engine = create_engine(_database_url(), poolclass=pool.NullPool)
+    try:
+        with engine.connect() as connection:
+            _run(connection)
+    finally:
+        engine.dispose()
 
 
 def _run(connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+    _configure(connection=connection)
     with context.begin_transaction():
         context.run_migrations()
 

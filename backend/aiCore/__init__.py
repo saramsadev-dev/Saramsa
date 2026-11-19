@@ -1,1 +1,0 @@
-# AI Core Django App
