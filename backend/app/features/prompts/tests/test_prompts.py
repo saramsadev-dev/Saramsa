@@ -25,11 +25,12 @@ def _set(client, admin, key, content, workspace_id=None):
 
 
 def test_every_key_has_a_default_template():
-    assert set(PROMPT_KEYS) == {"sentiment", "sentiment_confidence", "work_items", "narration", "clarification"}
+    assert set(PROMPT_KEYS) == {"classification", "sentiment", "sentiment_confidence", "work_items", "narration", "clarification"}
     for key in PROMPT_KEYS:
         assert default_prompt(key).strip()
     assert "{aspects}" in default_prompt("sentiment") and "{comments}" in default_prompt("sentiment")
     assert "{narration_input}" in default_prompt("narration")
+    assert "{max_features}" in default_prompt("classification")
     # The locked output schema is embedded in the confidence-aware prompt.
     assert '"comment_id": number (required, 0-based index)' in default_prompt("sentiment_confidence")
 

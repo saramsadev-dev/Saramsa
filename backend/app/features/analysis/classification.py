@@ -1,0 +1,218 @@
+"""Classifying one comment: which product features it is about and the sentiment about each.
+
+One model call per comment (gpt-5-mini, JSON mode). The system prompt is the ``classification``
+template (admins may override it); the user message lists the features by name and carries the
+comment, prefixed with its context attributes (``[Plan: Pro | Platform: iOS]``). Names the model
+returns that are not in the list are dropped, so a comment can only ever carry known features.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from app.core.config import get_settings
+from app.features.product_features import ProductFeature
+from app.infrastructure.llm import CircuitOpenError, LlmError, UsageContext, complete
+
+logger = logging.getLogger(__name__)
+
+TASK_TYPE = "analysis_classification"
+CONFIDENCES = ("high", "medium", "low")
+
+#: Display labels for common context columns (attribute keys are lower_snake column names).
+_LABELS = {
+    "feature area": "Feature",
+    "subscription type": "Plan",
+    "subscription": "Plan",
+    "user type": "Persona",
+    "customer type": "Persona",
+    "user sentiment": "User-labeled sentiment",
+    "sentiment": "User-labeled sentiment",
+    "stars": "Rating",
+}
+
+
+def _norm(value: Any) -> str:
+    return " ".join(str(value).lower().split())
+
+
+def _label(key: str) -> str:
+    words = " ".join(key.replace("_", " ").replace("-", " ").split())
+    return _LABELS.get(words.lower(), words[:1].upper() + words[1:])
+
+
+def compose_text(text: str, attributes: dict[str, Any] | None) -> str:
+    """The comment as the model sees it: context attributes in a bracket line, then the text."""
+    parts = [
+        f"{_label(key)}: {' '.join(str(value).split())}"
+        for key, value in (attributes or {}).items()
+        if value is not None and str(value).strip()
+    ]
+    return f"[{' | '.join(parts)}]\n{text}" if parts else text
+
+
+def normalize_sentiment(value: Any) -> str:
+    """``positive`` / ``negative`` / ``neutral``, or ``none`` for no opinion (or anything unreadable)."""
+    v = str(value or "").lower().strip()
+    for sentiment in ("positive", "negative", "neutral"):
+        if v.startswith(sentiment[:3]):
+            return sentiment
+    return "none"
+
+
+@dataclass(frozen=True)
+class Classification:
+    sentiment: str
+    feature_keys: tuple[str, ...]
+    feature_sentiments: dict[str, str]
+    feature_confidences: dict[str, str]
+    rationale: str | None = None
+
+
+@dataclass(frozen=True)
+class WorkItem:
+    """One comment to classify: its place in the dataset, its id and the text the model sees."""
+
+    index: int
+    item_id: uuid.UUID
+    text: str
+
+
+@dataclass
+class Outcome:
+    item: WorkItem
+    classification: Classification | None = None
+    error: str | None = None
+
+
+@dataclass
+class BatchOutcome:
+    batch_index: int
+    outcomes: list[Outcome] = field(default_factory=list)
+    #: Azure OpenAI's circuit breaker is open: the batch stopped and the run should too.
+    circuit_open: bool = False
+
+    @property
+    def failed(self) -> list[Outcome]:
+        return [o for o in self.outcomes if o.classification is None]
+
+
+def _transient(exc: LlmError) -> bool:
+    status = exc.upstream_status
+    return status is None or status == 408 or status >= 500
+
+
+class Classifier:
+    """Classifies comments against one taxonomy version. Thread-safe: holds no mutable state."""
+
+    def __init__(self, system_prompt: str, features: Sequence[ProductFeature], context: UsageContext):
+        settings = get_settings()
+        self.max_features = settings.analysis_max_features_per_comment
+        self.system = system_prompt.replace("{max_features}", str(self.max_features))
+        self.features = tuple(features)
+        self.context = context
+        self._lookup: dict[str, str] = {}
+        for feature in self.features:
+            self._lookup.setdefault(_norm(feature.name), feature.key)
+            self._lookup.setdefault(_norm(feature.key), feature.key)
+        # Names with their scope, as JSON so a description can't be mistaken for part of a name.
+        self._feature_list = json.dumps(
+            [{"name": f.name, "covers": f.description} if f.description else {"name": f.name} for f in self.features],
+            ensure_ascii=False,
+            indent=1,
+        )
+
+    def messages(self, text: str) -> list[dict[str, str]]:
+        user = (
+            f'Feature categories (answer with their "name" values):\n{self._feature_list}\n\n'
+            f'Feedback comment:\n"""\n{text}\n"""\n\n'
+            "Return JSON exactly in this shape:\n"
+            '{"matched": [{"aspect": "<exact category name>", "confidence": "high|medium|low", '
+            '"sentiment": "positive|negative|neutral|none"}], '
+            '"overall_sentiment": "positive|negative|neutral|none"}'
+        )
+        return [{"role": "system", "content": self.system}, {"role": "user", "content": user}]
+
+    def parse(self, content: str) -> Classification:
+        """Read the model's answer. Unreadable JSON counts as "about no feature, no opinion"."""
+        try:
+            data = json.loads(content)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            logger.warning("Classification answer was not a JSON object; treating the comment as unmapped")
+            data = {}
+        overall = normalize_sentiment(data.get("overall_sentiment"))
+        keys: list[str] = []
+        sentiments: dict[str, str] = {}
+        confidences: dict[str, str] = {}
+        matched = data.get("matched")
+        for entry in matched if isinstance(matched, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            key = self._lookup.get(_norm(entry.get("aspect", "")))
+            if key is None or key in keys:
+                continue
+            keys.append(key)
+            sentiments[key] = normalize_sentiment(entry.get("sentiment", overall))
+            confidence = str(entry.get("confidence") or "").lower().strip()
+            confidences[key] = confidence if confidence in CONFIDENCES else "medium"
+            if len(keys) >= self.max_features:
+                break
+        rationale = str(data.get("rationale") or "").strip()[:500] or None
+        return Classification(
+            sentiment=overall,
+            feature_keys=tuple(keys),
+            feature_sentiments=sentiments,
+            feature_confidences=confidences,
+            rationale=rationale,
+        )
+
+    def classify(self, text: str) -> Classification:
+        """One comment. Retries transient failures (timeouts, 5xx) with backoff; raises
+        ``CircuitOpenError`` at once and ``LlmError`` when the comment can't be classified."""
+        if not text.strip():
+            return Classification("none", (), {}, {})
+        settings = get_settings()
+        attempts = settings.analysis_item_max_retries + 1
+        for attempt in range(attempts):
+            try:
+                result = complete(
+                    self.messages(text),
+                    context=self.context,
+                    max_tokens=settings.analysis_classify_max_tokens,
+                    json_mode=True,
+                    reasoning_effort=settings.analysis_reasoning_effort or None,
+                    timeout=settings.analysis_classify_timeout_seconds,
+                )
+            except CircuitOpenError:
+                raise
+            except LlmError as exc:
+                if attempt + 1 < attempts and _transient(exc):
+                    time.sleep(settings.analysis_retry_backoff_seconds * 2**attempt)
+                    continue
+                raise
+            return self.parse(result.text)
+        raise AssertionError("unreachable")
+
+    def classify_batch(self, batch_index: int, items: Sequence[WorkItem]) -> BatchOutcome:
+        """Classify a batch one comment at a time. A failed comment is recorded and the batch goes
+        on; an open circuit breaker stops it (the remaining comments are left unclassified)."""
+        outcome = BatchOutcome(batch_index)
+        for item in items:
+            try:
+                outcome.outcomes.append(Outcome(item, classification=self.classify(item.text)))
+            except CircuitOpenError as exc:
+                outcome.circuit_open = True
+                outcome.outcomes.append(Outcome(item, error=exc.message))
+                break
+            except LlmError as exc:
+                logger.warning("Could not classify a comment: %s", exc.message, extra={"item_id": str(item.item_id)})
+                outcome.outcomes.append(Outcome(item, error=exc.message))
+        return outcome

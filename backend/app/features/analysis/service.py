@@ -1,0 +1,592 @@
+"""Analysis runs: classifying a feedback dataset against the project's product features,
+aggregating the results and narrating them.
+
+A run is started over HTTP (editor+, one ``ANALYSIS`` quota unit) and executed by the
+``analysis.run`` job:
+
+1. Load the dataset's items (``feedback.iter_items``).
+2. Make sure there are features: the active taxonomy, or a discovery when the project has none or
+   the run asks to rediscover. The version used is pinned on the run.
+3. Classify every item that has no ``comment_extractions`` row yet, in batches of
+   ``ANALYSIS_BATCH_SIZE``; up to ``ANALYSIS_CONCURRENCY`` batches run in parallel (one model call
+   per comment). Each finished batch is committed with its counters: that is the checkpoint a
+   resumed job or a retry continues from. Cancellation is checked between batches.
+4. If under 30% of comments matched a feature, ``product_features.should_regenerate`` decides
+   whether to extend or replace the features; the run then classifies everything again with the
+   new version (once per run).
+5. Aggregate, narrate, and finish as ``completed``, or ``partial`` when some comments could not be
+   classified (they are retried by ``POST .../retry``). More than ``ANALYSIS_MAX_FAILURE_RATE``
+   failed, nothing classified, an open circuit breaker or a failed narration fail the run; its
+   extractions are kept, so a retry only does what is missing. There is no dead-letter queue.
+
+The quota is charged when a run starts and never refunded; retries continue the same run and are
+not charged again (their model calls still count as LLM tokens).
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.db import utcnow
+from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
+from app.features.analysis import narration
+from app.features.analysis import repository as repo
+from app.features.analysis.aggregation import Record, aggregate, finish_keywords, mapping_rate
+from app.features.analysis.classification import TASK_TYPE as CLASSIFY_TASK
+from app.features.analysis.classification import BatchOutcome, Classifier, WorkItem, compose_text
+from app.features.analysis.models import ACTIVE_STATUSES, RETRYABLE_STATUSES, AnalysisRun
+from app.features.analysis.schemas import (
+    ExtractionFeature,
+    ExtractionOut,
+    ProgressOut,
+    RunIn,
+    RunOut,
+    RunRename,
+    RunResults,
+    RunSummaryOut,
+)
+from app.features.billing import QuotaKind, check_quota, consume_quota
+from app.features.feedback import FeedbackItemInfo, get_dataset, get_items, iter_items
+from app.features.product_features import (
+    Regeneration,
+    TaxonomyInfo,
+    discover_taxonomy,
+    get_active_taxonomy,
+    get_taxonomy,
+    record_analysis,
+    should_regenerate,
+)
+from app.features.projects import ProjectContext, get_project
+from app.features.prompts import resolve_prompt
+from app.infrastructure.llm import UsageContext
+from app.jobs import enqueue
+
+logger = logging.getLogger(__name__)
+
+RUN_JOB = "analysis.run"
+#: Below this share of mapped comments the run asks ``should_regenerate`` what to do.
+AUTO_REGENERATE_BELOW = 0.30
+
+
+class AnalysisFailed(AppError):
+    status_code, code, default_message = 422, "analysis_failed", "The analysis failed"
+
+
+# --- Public views for other slices ---------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RunInfo:
+    """A run as other slices see it. ``results`` is the stored results JSON (snake_case keys, the
+    shape of ``schemas.RunResults``), None until the run finished."""
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    dataset_id: uuid.UUID | None
+    taxonomy_id: uuid.UUID | None
+    display_number: int
+    name: str
+    status: str
+    items_total: int
+    items_classified: int
+    items_failed: int
+    results: dict | None
+    created_at: datetime
+    completed_at: datetime | None
+
+
+@dataclass(frozen=True)
+class FeatureSentiment:
+    key: str
+    sentiment: str
+    confidence: str | None
+
+
+@dataclass(frozen=True)
+class ExtractionInfo:
+    """One classified comment. ``text`` / ``attributes`` come from the feedback item (None / {} if
+    it was deleted). ``features`` is empty for a comment about none of the features."""
+
+    feedback_item_id: uuid.UUID
+    text: str | None
+    attributes: dict
+    sentiment: str
+    features: tuple[FeatureSentiment, ...]
+
+
+def _info(run: AnalysisRun) -> RunInfo:
+    return RunInfo(
+        id=run.id, project_id=run.project_id, dataset_id=run.dataset_id, taxonomy_id=run.taxonomy_id,
+        display_number=run.display_number, name=run.name, status=run.status, items_total=run.items_total,
+        items_classified=run.items_classified, items_failed=run.items_failed, results=run.results,
+        created_at=run.created_at, completed_at=run.completed_at,
+    )
+
+
+def get_run(session: Session, run_id: uuid.UUID, *, project_id: uuid.UUID) -> RunInfo:
+    """The run, if it belongs to ``project_id`` (``NotFound`` otherwise)."""
+    run = repo.get_project_run(session, project_id, run_id)
+    if run is None:
+        raise NotFound("Analysis run not found")
+    return _info(run)
+
+
+def latest_completed_run(session: Session, project_id: uuid.UUID) -> RunInfo | None:
+    """The project's newest ``completed`` or ``partial`` run."""
+    run = repo.latest_finished(session, project_id)
+    return _info(run) if run else None
+
+
+def iter_extractions(session: Session, run_id: uuid.UUID, *, batch_size: int = 1000) -> Iterator[ExtractionInfo]:
+    """Every comment the run classified, with its text, read ``batch_size`` rows at a time."""
+    chunk: list = []
+    for row in repo.iter_extractions(session, run_id, batch_size=batch_size):
+        chunk.append(row)
+        if len(chunk) >= batch_size:
+            yield from _extraction_infos(session, chunk)
+            chunk = []
+    if chunk:
+        yield from _extraction_infos(session, chunk)
+
+
+def _extraction_infos(session: Session, rows: list) -> Iterator[ExtractionInfo]:
+    items = get_items(session, [r.feedback_item_id for r in rows])
+    for row in rows:
+        item = items.get(row.feedback_item_id)
+        yield ExtractionInfo(
+            feedback_item_id=row.feedback_item_id,
+            text=item.text if item else None,
+            attributes=item.attributes if item else {},
+            sentiment=row.sentiment,
+            features=tuple(
+                FeatureSentiment(key, row.feature_sentiments.get(key, row.sentiment), row.feature_confidences.get(key))
+                for key in row.feature_keys
+            ),
+        )
+
+
+# --- HTTP-facing operations ----------------------------------------------------------------------
+
+
+def _progress(run: AnalysisRun) -> ProgressOut:
+    return ProgressOut(
+        items_total=run.items_total, items_classified=run.items_classified, items_failed=run.items_failed,
+        batches_total=run.batches_total, batches_done=run.batches_done, batches_failed=run.batches_failed,
+    )
+
+
+def _summary_fields(run: AnalysisRun) -> dict:
+    return dict(
+        id=run.id, project_id=run.project_id, dataset_id=run.dataset_id, taxonomy_id=run.taxonomy_id,
+        display_number=run.display_number, name=run.name, status=run.status, error=run.error,
+        rediscover_features=run.rediscover_features, progress=_progress(run), requested_by_id=run.requested_by_id,
+        started_at=run.started_at, completed_at=run.completed_at, created_at=run.created_at, updated_at=run.updated_at,
+    )
+
+
+def _out(run: AnalysisRun) -> RunOut:
+    results = RunResults.model_validate(run.results) if run.results else None
+    return RunOut(**_summary_fields(run), results=results)
+
+
+def _run_or_404(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> AnalysisRun:
+    run = repo.get_project_run(session, ctx.id, run_id)
+    if run is None:
+        raise NotFound("Analysis run not found")
+    return run
+
+
+def start_run(session: Session, ctx: ProjectContext, body: RunIn) -> RunOut:
+    """Create a run of a dataset, charge the analysis quota and queue the job."""
+    dataset = get_dataset(session, body.dataset_id, project_id=ctx.id)
+    if dataset.item_count == 0:
+        raise ValidationFailed("This dataset has no feedback yet")
+    check_quota(session, ctx.workspace_id, QuotaKind.ANALYSIS)
+    run = AnalysisRun(
+        project_id=ctx.id,
+        dataset_id=dataset.id,
+        display_number=repo.next_display_number(session, ctx.id),
+        name=body.name or f"Run {utcnow():%Y-%m-%d %H:%M} UTC",
+        status="queued",
+        rediscover_features=body.rediscover_features,
+        items_total=dataset.item_count,
+        requested_by_id=ctx.user.id,
+    )
+    repo.add(session, run)
+    consume_quota(session, ctx.workspace_id, QuotaKind.ANALYSIS)
+    session.commit()
+    enqueue(RUN_JOB, {"analysis_run_id": str(run.id)})
+    session.refresh(run)  # an inline runner has already run it
+    return _out(run)
+
+
+def list_runs(session: Session, ctx: ProjectContext, *, limit: int, offset: int) -> dict:
+    rows, total = repo.list_runs(session, ctx.id, limit=limit, offset=offset)
+    return {
+        "items": [RunSummaryOut(**_summary_fields(r)) for r in rows], "total": total, "limit": limit, "offset": offset,
+    }
+
+
+def get_run_out(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> RunOut:
+    return _out(_run_or_404(session, ctx, run_id))
+
+
+def latest_run_out(session: Session, ctx: ProjectContext) -> RunOut:
+    run = repo.latest_finished(session, ctx.id)
+    if run is None:
+        raise NotFound("This project has no finished analysis yet")
+    return _out(run)
+
+
+def rename_run(session: Session, ctx: ProjectContext, run_id: uuid.UUID, body: RunRename) -> RunOut:
+    run = _run_or_404(session, ctx, run_id)
+    run.name = body.name
+    session.commit()
+    return _out(run)
+
+
+def delete_run(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> None:
+    run = _run_or_404(session, ctx, run_id)
+    if run.status in ACTIVE_STATUSES:
+        raise Conflict("The run is still in progress; cancel it first", details={"status": run.status})
+    repo.delete_run(session, run)
+    session.commit()
+
+
+def cancel_run(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> RunOut:
+    """Stop a queued or running run. The job finishes the batches in flight and starts no more."""
+    _run_or_404(session, ctx, run_id)
+    run = repo.get_run(session, run_id, for_update=True)
+    session.refresh(run)
+    if run.status not in ACTIVE_STATUSES:
+        raise Conflict(f"The run is already {run.status}", details={"status": run.status})
+    run.status = "cancelled"
+    run.completed_at = utcnow()
+    session.commit()
+    return _out(run)
+
+
+def retry_run(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> RunOut:
+    """Continue a partial, failed or cancelled run: classify what has no result yet, then
+    aggregate and narrate again."""
+    run = _run_or_404(session, ctx, run_id)
+    if run.status not in RETRYABLE_STATUSES:
+        raise Conflict(f"A {run.status} run can't be retried", details={"status": run.status})
+    if run.dataset_id is None:
+        raise ValidationFailed("The run's dataset was deleted")
+    check_quota(session, ctx.workspace_id, QuotaKind.LLM_TOKENS)
+    run.status = "queued"
+    run.error = None
+    run.completed_at = None
+    session.commit()
+    enqueue(RUN_JOB, {"analysis_run_id": str(run.id)})
+    session.refresh(run)
+    return _out(run)
+
+
+def list_extractions(
+    session: Session,
+    ctx: ProjectContext,
+    run_id: uuid.UUID,
+    *,
+    feature: str | None,
+    sentiment: str | None,
+    limit: int,
+    offset: int,
+) -> dict:
+    run = _run_or_404(session, ctx, run_id)
+    rows, total = repo.list_extractions(session, run.id, feature=feature, sentiment=sentiment, limit=limit, offset=offset)
+    taxonomy = get_taxonomy(session, run.taxonomy_id) if run.taxonomy_id else None
+    names = {f.key: f.name for f in taxonomy.features} if taxonomy else {}
+    items = get_items(session, [r.feedback_item_id for r in rows])
+    out = []
+    for row in rows:
+        item = items.get(row.feedback_item_id)
+        out.append(ExtractionOut(
+            feedback_item_id=row.feedback_item_id,
+            text=item.text if item else None,
+            attributes=item.attributes if item else {},
+            sentiment=row.sentiment,
+            features=[
+                ExtractionFeature(
+                    key=key, name=names.get(key, key),
+                    sentiment=row.feature_sentiments.get(key, row.sentiment),
+                    confidence=row.feature_confidences.get(key),
+                )
+                for key in row.feature_keys
+            ],
+            rationale=row.rationale,
+            batch_index=row.batch_index,
+        ))
+    return {"items": out, "total": total, "limit": limit, "offset": offset}
+
+
+# --- The job -------------------------------------------------------------------------------------
+
+
+def execute_run(session: Session, run_id: uuid.UUID) -> str | None:
+    """Run (or continue) a queued or running run; anything else is left alone. Returns the
+    status it ends in (None for an unknown run). Failures are recorded on the run."""
+    run = repo.get_run(session, run_id, for_update=True)
+    if run is None or run.status not in ACTIVE_STATUSES:
+        session.rollback()
+        return run.status if run else None
+    run.status = "running"
+    run.started_at = run.started_at or utcnow()
+    run.error = None
+    session.commit()
+    try:
+        _pipeline(session, run)
+    except Exception as exc:
+        session.rollback()
+        if isinstance(exc, AppError):
+            message = exc.message
+            logger.warning("Analysis run failed: %s", message, extra={"analysis_run_id": str(run_id)})
+        else:
+            message = "Unexpected error while analysing the feedback"
+            logger.exception("Analysis run crashed", extra={"analysis_run_id": str(run_id)})
+        _finish(session, run_id, "failed", error=message[:2000])
+    status = repo.current_status(session, run_id)
+    session.commit()
+    return status
+
+
+def _finish(session: Session, run_id: uuid.UUID, status: str, **values) -> bool:
+    """Set the final status unless the run was cancelled or deleted meanwhile."""
+    run = repo.get_run(session, run_id, for_update=True)
+    if run is None:
+        session.rollback()
+        return False
+    session.refresh(run)
+    if run.status != "running":
+        session.rollback()
+        return False
+    run.status = status
+    run.completed_at = utcnow()
+    for name, value in values.items():
+        setattr(run, name, value)
+    session.commit()
+    return True
+
+
+def _pipeline(session: Session, run: AnalysisRun) -> None:
+    project = get_project(session, run.project_id)
+    if project is None:
+        raise NotFound("The project no longer exists")
+    if run.dataset_id is None:
+        raise AnalysisFailed("The run's dataset was deleted")
+    dataset = get_dataset(session, run.dataset_id, project_id=run.project_id)
+
+    def context(task_type: str) -> UsageContext:
+        return UsageContext(
+            task_type=task_type, workspace_id=project.workspace_id, project_id=project.id, user_id=run.requested_by_id
+        )
+
+    items = list(iter_items(session, dataset.id))
+    if not items:
+        raise AnalysisFailed("The dataset has no feedback")
+    run.items_total = len(items)
+    taxonomy = _ensure_taxonomy(session, run, dataset.id, context)
+    if not taxonomy.features:
+        raise AnalysisFailed("The project has no features to classify feedback into")
+
+    while True:
+        stopped = _classify_pending(session, run, items, taxonomy, project.workspace_id, context(CLASSIFY_TASK))
+        if stopped == "cancelled":
+            return
+        if stopped == "circuit_open":
+            raise AnalysisFailed("Azure OpenAI is unavailable; retry the run later")
+        records = _records(session, run.id, items)
+        refreshed = _maybe_refresh_taxonomy(session, run, dataset.id, taxonomy, records, context)
+        if refreshed is None:
+            break
+        taxonomy = refreshed
+
+    failed = len(items) - len(records)
+    run.items_classified, run.items_failed = len(records), failed
+    session.commit()
+    if not records:
+        raise AnalysisFailed("No comment could be classified")
+    if failed / len(items) > get_settings().analysis_max_failure_rate:
+        raise AnalysisFailed(f"{failed} of {len(items)} comments could not be classified")
+
+    results = aggregate(taxonomy.features, records, items_total=len(items), failed=failed)
+    evidence = [
+        {"aspect_key": key, "sentiment": r.feature_sentiments.get(key, r.sentiment), "text": r.text,
+         "confidence": r.feature_confidences.get(key, "")}
+        for r in records for key in r.feature_keys
+    ]
+    template = resolve_prompt(session, "narration", workspace_id=project.workspace_id)
+    narration.apply(results, narration.narrate(template, results, evidence, context=context(narration.TASK_TYPE)))
+    finish_keywords(results)
+    results["domain"] = taxonomy.domain
+    _finish(session, run.id, "partial" if failed else "completed", results=results)
+
+
+def _ensure_taxonomy(
+    session: Session, run: AnalysisRun, dataset_id: uuid.UUID, context: Callable[[str], UsageContext]
+) -> TaxonomyInfo:
+    """The taxonomy version the run uses: pinned on its first execution (discovering one when the
+    project has none, or when the run asks to rediscover) and counted towards the cooldown."""
+    if run.taxonomy_id is not None:
+        pinned = get_taxonomy(session, run.taxonomy_id)
+        if pinned is not None:
+            return pinned
+    taxonomy = get_active_taxonomy(session, run.project_id)
+    if taxonomy is None or (run.rediscover_features and not run.taxonomy_refreshed):
+        taxonomy = discover_taxonomy(session, run.project_id, dataset_id, context=context("taxonomy_discovery"))
+        run.taxonomy_refreshed = True
+    run.taxonomy_id = taxonomy.id
+    taxonomy = record_analysis(session, taxonomy.id)
+    session.commit()
+    return taxonomy
+
+
+def _maybe_refresh_taxonomy(
+    session: Session,
+    run: AnalysisRun,
+    dataset_id: uuid.UUID,
+    taxonomy: TaxonomyInfo,
+    records: Sequence[Record],
+    context: Callable[[str], UsageContext],
+) -> TaxonomyInfo | None:
+    """After a poorly mapped pass (under 30%), extend or replace the features as
+    ``should_regenerate`` decides, and start the classification over. Once per run; a failed
+    discovery keeps the current features. Returns the new version, or None to go on."""
+    rate = mapping_rate(records)
+    if run.taxonomy_refreshed or rate is None or rate >= AUTO_REGENERATE_BELOW:
+        return None
+    decision = should_regenerate(taxonomy, rate)
+    run.taxonomy_refreshed = True
+    session.commit()
+    if decision == Regeneration.KEEP:
+        return None
+    logger.info(
+        "Few comments matched the features; %s them", decision.value,
+        extra={"analysis_run_id": str(run.id), "mapping_rate": round(rate, 3)},
+    )
+    try:
+        refreshed = discover_taxonomy(
+            session, run.project_id, dataset_id, context=context("taxonomy_discovery"),
+            extend=decision == Regeneration.EXTEND,
+        )
+    except AppError as exc:
+        session.rollback()
+        logger.warning("Feature rediscovery failed; keeping the current features: %s", exc.message)
+        return None
+    run.taxonomy_id = refreshed.id
+    refreshed = record_analysis(session, refreshed.id)
+    repo.delete_extractions(session, run.id)
+    run.items_classified = 0
+    session.commit()
+    return refreshed
+
+
+def _classify_pending(
+    session: Session,
+    run: AnalysisRun,
+    items: Sequence[FeedbackItemInfo],
+    taxonomy: TaxonomyInfo,
+    workspace_id: uuid.UUID,
+    context: UsageContext,
+) -> str | None:
+    """Classify the items without an extraction, committing batch by batch. Returns None when
+    done, ``"cancelled"`` when the run was cancelled (or deleted) meanwhile, ``"circuit_open"``
+    when Azure OpenAI is down."""
+    settings = get_settings()
+    done = repo.extracted_item_ids(session, run.id)
+    pending = [
+        WorkItem(index, item.id, compose_text(item.text, item.attributes))
+        for index, item in enumerate(items)
+        if item.id not in done
+    ]
+    size = settings.analysis_batch_size
+    batches = [pending[i:i + size] for i in range(0, len(pending), size)]
+    run.batches_total, run.batches_done, run.batches_failed = len(batches), 0, 0
+    run.items_classified, run.items_failed = len(done), 0
+    session.commit()
+    if not batches:
+        return None
+
+    classifier = Classifier(resolve_prompt(session, "classification", workspace_id=workspace_id), taxonomy.features, context)
+    queue = iter(enumerate(batches))
+    stopped: str | None = None
+    with ThreadPoolExecutor(max_workers=min(settings.analysis_concurrency, len(batches))) as pool:
+        in_flight: set[Future] = set()
+
+        def submit_next() -> None:
+            nxt = next(queue, None)
+            if nxt is not None:
+                in_flight.add(pool.submit(classifier.classify_batch, *nxt))
+
+        for _ in range(settings.analysis_concurrency):
+            submit_next()
+        while in_flight:
+            finished, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+            for future in finished:
+                in_flight.discard(future)
+                outcome = future.result()
+                _save_batch(session, run, outcome)
+                if outcome.circuit_open:
+                    stopped = "circuit_open"
+            if stopped is None and repo.current_status(session, run.id) != "running":
+                stopped = "cancelled"
+            session.commit()
+            if stopped is None:
+                for _ in finished:
+                    submit_next()
+    return stopped
+
+
+def _save_batch(session: Session, run: AnalysisRun, outcome: BatchOutcome) -> None:
+    now = utcnow()
+    rows = [
+        {
+            "id": uuid.uuid4(),
+            "created_at": now,
+            "updated_at": now,
+            "run_id": run.id,
+            "feedback_item_id": o.item.item_id,
+            "item_index": o.item.index,
+            "batch_index": outcome.batch_index,
+            "sentiment": o.classification.sentiment,
+            "feature_keys": list(o.classification.feature_keys),
+            "feature_sentiments": o.classification.feature_sentiments,
+            "feature_confidences": o.classification.feature_confidences,
+            "rationale": o.classification.rationale,
+        }
+        for o in outcome.outcomes
+        if o.classification is not None
+    ]
+    repo.add_extractions(session, rows)
+    failed = len(outcome.failed)
+    run.batches_done += 1
+    run.batches_failed += 1 if failed else 0
+    run.items_classified += len(rows)
+    run.items_failed += failed
+    session.commit()
+
+
+def _records(session: Session, run_id: uuid.UUID, items: Sequence[FeedbackItemInfo]) -> list[Record]:
+    by_id = {item.id: item for item in items}
+    position = {item.id: index for index, item in enumerate(items)}
+    records = []
+    for row in repo.iter_extractions(session, run_id):
+        item = by_id.get(row.feedback_item_id)
+        if item is None:
+            continue
+        records.append(Record(
+            item_id=item.id, text=item.text, attributes=item.attributes, sentiment=row.sentiment,
+            feature_keys=tuple(row.feature_keys), feature_sentiments=dict(row.feature_sentiments),
+            feature_confidences=dict(row.feature_confidences),
+        ))
+    records.sort(key=lambda r: position[r.item_id])
+    return records

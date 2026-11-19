@@ -8,7 +8,7 @@ from pydantic import Field, field_validator
 
 from app.core.schemas import ApiModel
 
-PromptKey = Literal["sentiment", "sentiment_confidence", "work_items", "narration", "clarification"]
+PromptKey = Literal["classification", "sentiment", "sentiment_confidence", "work_items", "narration", "clarification"]
 
 
 class PromptOverrideOut(ApiModel):

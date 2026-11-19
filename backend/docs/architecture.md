@@ -214,10 +214,11 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
 
 ## Feedback
 
-- `from app.features.feedback import get_dataset, iter_items, count_items` — the only way other
+- `from app.features.feedback import get_dataset, iter_items, count_items, get_items` — the only way other
   slices (analysis) read feedback. `get_dataset(session, dataset_id, *, project_id) -> DatasetInfo`
   (404 unless the dataset is in that project); `iter_items(session, dataset_id, *, batch_size=1000)`
-  yields `FeedbackItemInfo(id, text, author, posted_at, attributes, external_id)` in dataset order.
+  yields `FeedbackItemInfo(id, text, author, posted_at, attributes, external_id)` in dataset order;
+  `get_items(session, item_ids)` returns the ones that exist, by id (one query, for a page of results).
   `attributes` holds an upload's context columns (plan, platform, rating...): an analysis prompt
   composes them with the text itself.
 - Every import path applies the same gates: at most `FEEDBACK_MAX_ITEMS_PER_UPLOAD` items, English
@@ -229,7 +230,8 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
 
 - `from app.features.product_features import get_active_taxonomy, discover_taxonomy, should_regenerate, record_analysis, ...`
   — the features ("aspects" in legacy) a project's feedback is classified into, as a versioned
-  taxonomy with one active version. `get_active_taxonomy(session, project_id) -> TaxonomyInfo | None`;
+  taxonomy with one active version. `get_active_taxonomy(session, project_id) -> TaxonomyInfo | None`
+  (`get_taxonomy(session, taxonomy_id)` reads any version);
   `TaxonomyInfo.features` is a tuple of `ProductFeature(key, name, description, keywords)`: store
   `key` per comment, show and prompt with `name` as is (never re-case it), give the classifier
   `description`.
@@ -242,3 +244,27 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   mapped), `EXTEND` (30-70%, or 10-30% during the cooldown) or `REPLACE` (10-30% after it, under
   10% always). Replacing an existing taxonomy starts a cooldown: 24 hours and 3 analyses
   (`record_analysis`) before the next replacement. Users may force one through the API.
+
+## Analysis
+
+- `POST /api/v1/projects/{id}/analysis-runs` (editor, one `ANALYSIS` quota unit) creates an
+  `analysis_runs` row and enqueues `analysis.run` `{analysis_run_id}` (2 h timeout, 1 retry). The job
+  pins the taxonomy version (discovering one first when the project has none, or with
+  `rediscoverFeatures`), classifies each comment with one gpt-5-mini call (`classification` prompt:
+  features + sentiment per feature, the item's attributes composed in as `[Plan: Pro | ...]`), in
+  batches of `ANALYSIS_BATCH_SIZE`, `ANALYSIS_CONCURRENCY` batches at a time. Every finished batch
+  commits its `comment_extractions` rows: that table is the checkpoint, so a re-run job or
+  `POST .../retry` only classifies items without a row. Cancellation is checked between batches.
+- Under 30% mapped, `should_regenerate` may extend/replace the features and the run classifies
+  again (once). Then aggregation (per-feature counts, TF-IDF keywords, samples, dimensions) and one
+  narration call (`narration` prompt). Some comments failed: `partial`; more than
+  `ANALYSIS_MAX_FAILURE_RATE`, an open circuit breaker or a failed narration: `failed`, keeping the
+  extractions for a retry. No dead-letter queue.
+- `from app.features.analysis import get_run, latest_completed_run, iter_extractions, RunInfo, ...`
+  — insights and work items read analysis only through these: `get_run(session, run_id, *,
+  project_id) -> RunInfo` (404 outside the project), `latest_completed_run(session, project_id)`
+  (newest `completed`/`partial`), `RunInfo.results` (aggregates, snake_case), and
+  `iter_extractions(session, run_id)` yielding `ExtractionInfo(feedback_item_id, text, attributes,
+  sentiment, features: (FeatureSentiment(key, sentiment, confidence), ...))`.
+- Tests script Azure OpenAI per prompt type with `azure` (`app/features/analysis/tests/conftest.py`)
+  and use `deferred_jobs` to run a queued job themselves (crash/resume, cancel mid-run).

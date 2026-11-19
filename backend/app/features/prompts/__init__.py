@@ -6,7 +6,7 @@ Public interface for other slices:
   template to use (workspace override > platform override > default). Callers fill
   in the template's placeholders themselves.
 - ``default_prompt(key) -> str``: the built-in template.
-- ``PROMPT_KEYS``: ``sentiment``, ``sentiment_confidence``, ``work_items``, ``narration``,
+- ``PROMPT_KEYS``: ``classification`` (per-comment features + sentiment, used by analysis runs), ``sentiment``, ``sentiment_confidence``, ``work_items``, ``narration``,
   ``clarification``.
 """
 

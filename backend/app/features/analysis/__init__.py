@@ -1,0 +1,43 @@
+"""Analysis: classifying a feedback dataset against the project's product features, then
+aggregating and narrating the results, as analysis runs (``analysis_runs``) with one
+``comment_extractions`` row per classified comment.
+
+Public interface for other slices (insights, work_items read analysis only through these):
+
+- ``get_run(session, run_id, *, project_id) -> RunInfo``: ``NotFound`` (404) unless the run is in
+  that project. ``RunInfo``: ``id``, ``project_id``, ``dataset_id``, ``taxonomy_id``,
+  ``display_number``, ``name``, ``status`` (``queued`` / ``running`` / ``completed`` / ``partial`` /
+  ``failed`` / ``cancelled``), ``items_total``, ``items_classified``, ``items_failed``, ``results``,
+  ``created_at``, ``completed_at``.
+- ``latest_completed_run(session, project_id) -> RunInfo | None``: the newest ``completed`` or
+  ``partial`` run.
+- ``RunInfo.results``: the aggregated results (snake_case JSON, shape of ``RunResults``):
+  ``totals``, ``overall`` (sentiment shares), ``features`` (per feature: ``key``, ``name``,
+  ``description``, ``comment_count``, ``sentiment_counts``, ``sentiment`` shares, ``keywords``,
+  ``sample_comments``), ``positive_keywords``, ``negative_keywords``, ``insights``, ``dimensions``,
+  ``domain``. None until the run finished.
+- ``iter_extractions(session, run_id, *, batch_size=1000) -> Iterator[ExtractionInfo]``: every
+  classified comment: ``feedback_item_id``, ``text``, ``attributes``, ``sentiment``
+  (``positive`` / ``negative`` / ``neutral`` / ``none``), ``features`` (``FeatureSentiment(key,
+  sentiment, confidence)``; feature keys of the run's taxonomy version, empty when unmapped).
+"""
+
+from app.features.analysis.schemas import RunResults
+from app.features.analysis.service import (
+    ExtractionInfo,
+    FeatureSentiment,
+    RunInfo,
+    get_run,
+    iter_extractions,
+    latest_completed_run,
+)
+
+__all__ = [
+    "ExtractionInfo",
+    "FeatureSentiment",
+    "RunInfo",
+    "RunResults",
+    "get_run",
+    "iter_extractions",
+    "latest_completed_run",
+]

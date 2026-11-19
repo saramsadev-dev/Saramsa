@@ -202,6 +202,12 @@ def get_active_taxonomy(session: Session, project_id: uuid.UUID) -> TaxonomyInfo
     return _info(row) if row else None
 
 
+def get_taxonomy(session: Session, taxonomy_id: uuid.UUID) -> TaxonomyInfo | None:
+    """Any version by id, active or not (an analysis keeps using the version it started with)."""
+    row = repo.get(session, taxonomy_id)
+    return _info(row) if row else None
+
+
 def record_analysis(session: Session, taxonomy_id: uuid.UUID) -> TaxonomyInfo:
     """Count one analysis that used this taxonomy towards the cooldown. Does not commit."""
     row = repo.increment_analyses(session, taxonomy_id)

@@ -111,6 +111,40 @@ class Settings(BaseSettings):
     discovery_umap_components: int = 10
     discovery_max_features: int = 12
 
+    # Analysis runs. Feedback items are classified in batches of ANALYSIS_BATCH_SIZE (the unit
+    # that is committed, counted and checked for cancellation); up to ANALYSIS_CONCURRENCY
+    # batches run at once, one model call per comment in each. The LLM_ASPECT_* / LLM_PARTIAL_*
+    # / NARRATION_* names are the legacy env names.
+    analysis_batch_size: int = Field(25, ge=1)
+    analysis_concurrency: int = Field(
+        20, ge=1, validation_alias=AliasChoices("ANALYSIS_CONCURRENCY", "LLM_ASPECT_CONCURRENCY")
+    )
+    analysis_max_features_per_comment: int = Field(
+        3, ge=1, validation_alias=AliasChoices("ANALYSIS_MAX_FEATURES_PER_COMMENT", "LLM_ASPECT_MAX_ASPECTS")
+    )
+    analysis_reasoning_effort: str = Field(
+        "low", validation_alias=AliasChoices("ANALYSIS_REASONING_EFFORT", "LLM_ASPECT_REASONING")
+    )
+    analysis_classify_max_tokens: int = Field(
+        2000, validation_alias=AliasChoices("ANALYSIS_CLASSIFY_MAX_TOKENS", "LLM_ASPECT_MAX_TOKENS")
+    )
+    analysis_classify_timeout_seconds: float = Field(
+        60.0, validation_alias=AliasChoices("ANALYSIS_CLASSIFY_TIMEOUT_SECONDS", "LLM_ASPECT_REQUEST_TIMEOUT")
+    )
+    # Retries of one comment after a transient failure (timeout, 5xx); 429s are retried by the
+    # shared rate-limit gate on top of this. Backoff: base * 2**attempt seconds.
+    analysis_item_max_retries: int = Field(
+        4, ge=0, validation_alias=AliasChoices("ANALYSIS_ITEM_MAX_RETRIES", "LLM_ASPECT_MAX_RETRIES")
+    )
+    analysis_retry_backoff_seconds: float = 1.0
+    # A run whose failed share of comments is above this is failed instead of partial.
+    analysis_max_failure_rate: float = Field(
+        0.5, ge=0, le=1, validation_alias=AliasChoices("ANALYSIS_MAX_FAILURE_RATE", "LLM_PARTIAL_MAX_FAILURE_RATE")
+    )
+    narration_max_attempts: int = Field(3, ge=1)
+    narration_max_tokens: int = 8000
+    narration_retry_token_step: int = 4000
+
     # Monthly quotas per workspace; a workspace's subscription may override them.
     quota_analysis_per_month: int = 50
     quota_work_items_per_month: int = 100

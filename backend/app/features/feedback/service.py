@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import BinaryIO
@@ -475,20 +475,29 @@ def count_items(session: Session, dataset_id: uuid.UUID) -> int:
     return repo.count_items(session, dataset_id)
 
 
+def _item_info(item: FeedbackItem) -> FeedbackItemInfo:
+    return FeedbackItemInfo(
+        id=item.id,
+        text=item.text,
+        author=item.author,
+        posted_at=item.posted_at,
+        attributes=dict(item.attributes or {}),
+        external_id=item.external_id,
+    )
+
+
 def iter_items(session: Session, dataset_id: uuid.UUID, *, batch_size: int = 1000) -> Iterator[FeedbackItemInfo]:
     """Every item of the dataset in dataset order, read ``batch_size`` rows at a time."""
     after: tuple[int, uuid.UUID] | None = None
     while True:
         batch: list[FeedbackItem] = repo.items_after(session, dataset_id, after, batch_size)
         for item in batch:
-            yield FeedbackItemInfo(
-                id=item.id,
-                text=item.text,
-                author=item.author,
-                posted_at=item.posted_at,
-                attributes=dict(item.attributes or {}),
-                external_id=item.external_id,
-            )
+            yield _item_info(item)
         if len(batch) < batch_size:
             return
         after = (batch[-1].position, batch[-1].id)
+
+
+def get_items(session: Session, item_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, FeedbackItemInfo]:
+    """The items with these ids that still exist, by id (one query; for a page of results)."""
+    return {item.id: _item_info(item) for item in repo.items_by_ids(session, list(dict.fromkeys(item_ids)))}

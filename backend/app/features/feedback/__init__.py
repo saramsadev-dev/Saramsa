@@ -13,6 +13,8 @@ Public interface for other slices (the analysis slice reads feedback only throug
   lower_snake key; compose them into the prompt as needed. Text is already PII-masked when
   masking is enabled.
 - ``count_items(session, dataset_id) -> int``.
+- ``get_items(session, item_ids) -> dict[uuid, FeedbackItemInfo]``: the items that still exist, by id
+  (one query; for showing a page of analysed comments).
 """
 
 from app.features.feedback.service import (
@@ -20,7 +22,8 @@ from app.features.feedback.service import (
     FeedbackItemInfo,
     count_items,
     get_dataset,
+    get_items,
     iter_items,
 )
 
-__all__ = ["DatasetInfo", "FeedbackItemInfo", "count_items", "get_dataset", "iter_items"]
+__all__ = ["DatasetInfo", "FeedbackItemInfo", "count_items", "get_dataset", "get_items", "iter_items"]

@@ -138,6 +138,12 @@ def items_after(
     return list(session.scalars(query.order_by(FeedbackItem.position, FeedbackItem.id).limit(limit)))
 
 
+def items_by_ids(session: Session, item_ids: Sequence[uuid.UUID]) -> list[FeedbackItem]:
+    if not item_ids:
+        return []
+    return list(session.scalars(select(FeedbackItem).where(FeedbackItem.id.in_(list(item_ids)))))
+
+
 def count_items(session: Session, dataset_id: uuid.UUID) -> int:
     return session.scalar(select(func.count()).select_from(FeedbackItem).where(FeedbackItem.dataset_id == dataset_id)) or 0
 

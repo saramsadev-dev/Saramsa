@@ -11,6 +11,7 @@ Public interface for other slices (the analysis slice):
   ``created_at``. ``ProductFeature``: ``key`` (stable id to store per comment), ``name`` (display
   name, exactly as discovered or typed: use it in prompts and on screen as is), ``description``
   (one-line scope to show the classifier), ``keywords`` (customer words for it).
+- ``get_taxonomy(session, taxonomy_id) -> TaxonomyInfo | None``: any version, active or not.
 - ``discover_taxonomy(session, project_id, dataset_id, *, context, extend=False) -> TaxonomyInfo``:
   discover the features in a dataset (read through ``feedback.iter_items``) and save them as the
   new active version; ``extend=True`` appends new ones instead of replacing. Does not commit.
@@ -30,6 +31,7 @@ from app.features.product_features.service import (
     TaxonomyInfo,
     discover_taxonomy,
     get_active_taxonomy,
+    get_taxonomy,
     is_cooldown_active,
     record_analysis,
     should_regenerate,
@@ -44,6 +46,7 @@ __all__ = [
     "TaxonomyInfo",
     "discover_taxonomy",
     "get_active_taxonomy",
+    "get_taxonomy",
     "is_cooldown_active",
     "record_analysis",
     "should_regenerate",
