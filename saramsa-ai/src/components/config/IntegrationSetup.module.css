@@ -29,21 +29,6 @@
   }
 }
 
-.slideIn {
-  animation: slideIn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(32px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 .dot {
   width: 6px;
   height: 6px;
@@ -54,9 +39,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fade {
-    animation: none;
-  }
-  .slideIn {
     animation: none;
   }
 }

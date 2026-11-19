@@ -72,7 +72,7 @@ describe('IntegrationSetup', () => {
     await user.click(screen.getByRole('radio', { name: 'Linear' }))
     expect(screen.getByRole('heading', { name: 'Send work items to Linear' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Linear' })).toHaveAttribute('aria-checked', 'true')
-    await user.click(screen.getByRole('button', { name: 'Connect Linear' }))
+    await user.click(await screen.findByRole('button', { name: 'Connect Linear' }))
     expect(screen.getByLabelText('API key')).toBeInTheDocument()
     expect(screen.queryByLabelText('Site')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Get token' })).toHaveAttribute(
@@ -119,7 +119,7 @@ describe('IntegrationSetup', () => {
     ])
     expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
     expect(screen.getByText('acme.atlassian.net', { selector: '[data-account]' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Site')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByLabelText('Site')).not.toBeInTheDocument())
   })
 
   test('connecting Linear posts only the API key', async () => {
@@ -307,7 +307,7 @@ describe('IntegrationSetup', () => {
     await user.click(screen.getByRole('button', { name: 'Connect' }))
 
     await user.click(screen.getByRole('radio', { name: 'Linear' }))
-    await user.click(screen.getByRole('button', { name: 'Connect Linear' }))
+    await user.click(await screen.findByRole('button', { name: 'Connect Linear' }))
     rejectJira(apiError(422, 'provider_rejected', 'Jira site "acme.atlassian.net" was not found'))
 
     await waitFor(() => expect(screen.queryByText('Checking…')).not.toBeInTheDocument())

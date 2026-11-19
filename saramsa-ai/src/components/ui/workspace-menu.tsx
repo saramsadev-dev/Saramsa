@@ -113,7 +113,7 @@ export function WorkspaceMenu() {
         type="button"
         variant="ghost"
         onClick={() => setOpen((v) => !v)}
-        className="h-9 px-3 gap-2 text-sm font-medium text-foreground hover:bg-secondary/60"
+        className="h-8 px-2.5 gap-2 text-sm font-medium text-foreground hover:bg-secondary/60"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${activeName} — account and workspace menu`}

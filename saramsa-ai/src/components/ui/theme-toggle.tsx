@@ -4,8 +4,9 @@ import { useTheme } from 'next-themes';
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/components/ui/utils';
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const [mounted, setMounted] = useState(false);
   const { theme, setTheme } = useTheme();
 
@@ -13,7 +14,7 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <div className="w-10 h-10 rounded-xl bg-muted animate-pulse" />
+      <div className={cn('w-10 h-10 rounded-xl bg-muted animate-pulse', className)} />
     );
   }
 
@@ -25,7 +26,7 @@ export function ThemeToggle() {
       onClick={() => setTheme(isLight ? 'dark' : 'light')}
       variant="ghost"
       size="icon"
-      className="h-11 w-11 rounded-full border border-border/70 bg-card/90 hover:bg-accent/70 transition-all duration-300 group"
+      className={cn('h-11 w-11 rounded-full border border-border/70 bg-card/90 hover:bg-accent/70 transition-all duration-300 group', className)}
       aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
     >
       {isDark ? (

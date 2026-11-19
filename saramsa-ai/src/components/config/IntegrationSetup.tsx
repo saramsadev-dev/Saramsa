@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/components/ui/utils';
 import { getApiErrorMessage } from '@/lib/apiRequest';
 import { forceUnlockBodyScroll } from '@/lib/bodyScrollLock';
@@ -218,6 +219,10 @@ function connectBody(provider: WorkProvider, v: Values, workspaceGid: string): C
   }
 }
 
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_IN = [0.4, 0, 1, 1] as const;
+const INSTANT = { duration: 0 };
+
 const inputClass =
   'h-10 w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-400 outline-none transition ' +
   'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] ' +
@@ -225,10 +230,13 @@ const inputClass =
 
 export function IntegrationSetup() {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const [current, setCurrent] = useState<WorkProvider>('jira');
   const [accounts, setAccounts] = useState<Partial<Record<WorkProvider, IntegrationAccount>>>({});
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
+  // True from opening until the form's exit animation has finished.
+  const [formPresent, setFormPresent] = useState(false);
   const [values, setValues] = useState<Values>(EMPTY_VALUES);
   const [workspaces, setWorkspaces] = useState<AsanaWorkspace[] | null>(null);
   const [workspaceGid, setWorkspaceGid] = useState('');
@@ -270,7 +278,7 @@ export function IntegrationSetup() {
   }, []);
 
   useEffect(() => {
-    if (open) firstInputRef.current?.focus();
+    if (open) firstInputRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   const resetForm = () => {
@@ -341,14 +349,14 @@ export function IntegrationSetup() {
     }
   };
 
+  const enterTransition = reduceMotion ? INSTANT : { duration: 0.45, ease: EASE_OUT, delay: 0.1 };
+  const exitTransition = reduceMotion ? INSTANT : { duration: 0.28, ease: EASE_IN };
+  const glideTransition = reduceMotion ? INSTANT : { duration: 0.5, ease: EASE_OUT };
+  const buttonTransition = reduceMotion ? INSTANT : { duration: 0.25, ease: EASE_OUT, delay: 0.3 };
+
   return (
-    <div
-      className={cn(
-        'mx-auto flex min-h-full w-full max-w-[680px] flex-col px-4 text-zinc-700 antialiased transition-[max-width] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] sm:px-6 dark:text-zinc-300',
-        open && 'lg:max-w-[1120px]',
-      )}
-    >
-      <header className="flex justify-end pt-8">
+    <div className="mx-auto flex min-h-full w-full max-w-[1120px] flex-col px-4 text-zinc-700 antialiased sm:px-6 dark:text-zinc-300">
+      <header className="flex justify-end pt-4">
         <button
           type="button"
           onClick={() => router.push(NEXT_ROUTE)}
@@ -358,8 +366,8 @@ export function IntegrationSetup() {
         </button>
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-9 pb-24 pt-6">
-        <h1 className="text-center text-[28px] font-medium tracking-tight text-zinc-900 sm:text-[34px] dark:text-zinc-50">
+      <main className="flex flex-1 flex-col items-center justify-center gap-6 pb-10 pt-2">
+        <h1 className="text-center text-[26px] font-medium tracking-tight text-zinc-900 sm:text-[30px] dark:text-zinc-50">
           Send work items to{' '}
           <span key={current} className={cn('inline-block', styles.fade)}>
             {tool.name}
@@ -400,77 +408,89 @@ export function IntegrationSetup() {
           })}
         </div>
 
-        <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-stretch">
-        <div
-          className={cn(
-            'w-full min-w-0 transition-[width] duration-500 ease-[cubic-bezier(.2,.7,.2,1)]',
-            open && 'lg:flex lg:w-[56%] lg:flex-col lg:justify-center',
-          )}
-        >
-        <section
-          aria-live="polite"
-          className={cn(styles.stage, 'w-full')}
-          style={{ '--glow': tool.glow } as CSSProperties}
-        >
-          <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#0f0f11] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800">
-            <div className="flex items-center gap-2 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800/80">
-              {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
-              <img src={tool.logo} alt="" className={cn('h-4 w-4', tool.logoClass)} />
-              <span className="truncate text-xs text-zinc-500">{tool.path}</span>
-              {account && (
-                <span className="ml-auto flex min-w-0 items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-                  <span className={cn(styles.dot, 'shrink-0')} />
-                  <span data-account className="truncate">
-                    {tool.accountLabel(account)}
-                  </span>
-                </span>
+        {/* On desktop the stage reserves the open form's height, so opening it never moves the heading. */}
+        <LayoutGroup>
+          <div className="flex w-full flex-col items-center gap-6 lg:min-h-[428px] lg:flex-row lg:justify-center lg:gap-8">
+            <motion.div
+              layout="position"
+              transition={{ layout: glideTransition }}
+              className="relative w-full lg:w-[min(600px,calc(100%-472px))] lg:shrink-0"
+            >
+              <section
+                aria-live="polite"
+                className={cn(styles.stage, 'w-full')}
+                style={{ '--glow': tool.glow } as CSSProperties}
+              >
+                <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#0f0f11] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800">
+                  <div className="flex items-center gap-2 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800/80">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
+                    <img src={tool.logo} alt="" className={cn('h-4 w-4', tool.logoClass)} />
+                    <span className="truncate text-xs text-zinc-500">{tool.path}</span>
+                    {account && (
+                      <span className="ml-auto flex min-w-0 items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                        <span className={cn(styles.dot, 'shrink-0')} />
+                        <span data-account className="truncate">
+                          {tool.accountLabel(account)}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                  <div key={current} className={cn(styles.fade, 'p-5 sm:p-6')}>
+                    {tool.preview}
+                  </div>
+                </div>
+              </section>
+
+              {/* Leaves in the same frame the form mounts and returns once the form has gone,
+                  so each open or close is a single glide of the card. */}
+              {!formPresent && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, transition: buttonTransition }}
+                  className="mt-7 flex h-10 justify-center"
+                >
+                  {loaded &&
+                    (account ? (
+                      <button
+                        type="button"
+                        onClick={() => router.push(NEXT_ROUTE)}
+                        className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]"
+                      >
+                        Continue
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(true);
+                          setFormPresent(true);
+                        }}
+                        className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]"
+                      >
+                        Connect {tool.name}
+                      </button>
+                    ))}
+                </motion.div>
               )}
-            </div>
-            <div key={current} className={cn(styles.fade, 'p-5 sm:p-6')}>
-              {tool.preview}
-            </div>
-          </div>
-        </section>
+            </motion.div>
 
-          {!open && (
-            <div className="mt-9 flex h-10 justify-center">
-              {loaded &&
-                (account ? (
-                  <button
-                    type="button"
-                    onClick={() => router.push(NEXT_ROUTE)}
-                    className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]"
-                  >
-                    Continue
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setOpen(true)}
-                    className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]"
-                  >
-                    Connect {tool.name}
-                  </button>
-                ))}
-            </div>
-          )}
-        </div>
-
+            <AnimatePresence onExitComplete={() => setFormPresent(false)}>
               {open && (
-                <form
+                <motion.form
+                  key="connect-form"
                   noValidate
                   onSubmit={submit}
-                  className={cn(
-                    styles.slideIn,
-                    'flex w-full flex-col rounded-2xl bg-white p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 lg:w-[44%] dark:bg-[#0f0f11] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800',
-                  )}
+                  initial={{ opacity: 0, x: 48 }}
+                  animate={{ opacity: 1, x: 0, transition: enterTransition }}
+                  exit={{ opacity: 0, x: 48, transition: exitTransition }}
+                  className="flex w-full flex-col rounded-2xl bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 lg:w-[440px] lg:shrink-0 dark:bg-[#0f0f11] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800"
                 >
-                  <div className="mb-6 flex items-center gap-3">
+                  <div className="mb-4 flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
                     <img src={tool.logo} alt="" className={cn('h-6 w-6', tool.logoClass)} />
                     <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-50">{tool.name}</h2>
                   </div>
-                  <div className="grid gap-4">
+                  <div className="grid gap-3">
                     {tool.fields.map((field, i) => (
                       <div key={field.name} className="grid min-w-0 gap-1.5">
                         <div className="flex items-baseline justify-between gap-3 text-xs text-zinc-500">
@@ -523,19 +543,19 @@ export function IntegrationSetup() {
                   </div>
 
                   {error && (
-                    <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+                    <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
                       {error}
                     </p>
                   )}
 
-                  <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-600">Stored encrypted. Only used to create items.</p>
+                  <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-600">Stored encrypted. Only used to create items.</p>
 
-                  <div className="mt-auto flex flex-col gap-2 pt-6">
+                  <div className="mt-auto flex flex-col gap-1.5 pt-5">
                     <button
                       type="submit"
                       disabled={!filled || busy}
                       className={cn(
-                        'h-11 w-full rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:hover:bg-orange-500',
+                        'h-10 w-full rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:hover:bg-orange-500',
                         busy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
                       )}
                     >
@@ -547,14 +567,16 @@ export function IntegrationSetup() {
                         setOpen(false);
                         resetForm();
                       }}
-                      className="h-10 w-full rounded-lg text-sm text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                      className="h-9 w-full rounded-lg text-sm text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
                     >
                       Cancel
                     </button>
                   </div>
-                </form>
+                </motion.form>
               )}
-        </div>
+            </AnimatePresence>
+          </div>
+        </LayoutGroup>
       </main>
     </div>
   );

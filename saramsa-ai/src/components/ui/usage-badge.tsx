@@ -42,7 +42,7 @@ export function UsageBadge() {
 
   return (
     <div
-      className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-secondary/60 dark:bg-secondary/30 border border-border/40 text-xs"
+      className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary/60 dark:bg-secondary/30 border border-border/40 text-xs"
       title={`${llm_tokens_used.toLocaleString()} / ${llm_token_limit.toLocaleString()} tokens used this month`}
     >
       <Zap className="w-3.5 h-3.5 text-saramsa-brand shrink-0" />
