@@ -7,10 +7,19 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+# Dotted backend paths still present in deployed App Service settings.
+_LEGACY_EMAIL_BACKENDS = {
+    "django.core.mail.backends.console.EmailBackend": "console",
+    "django.core.mail.backends.smtp.EmailBackend": "smtp",
+    "django.core.mail.backends.locmem.EmailBackend": "memory",
+    "authentication.email_backend.AzureEmailBackend": "acs",
+    "locmem": "memory",
+}
 
 
 class Settings(BaseSettings):
@@ -36,6 +45,58 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_per_minute: int = 120
     upload_max_bytes: int = 50 * 1024 * 1024
+
+    # Azure OpenAI. The AZURE_ENDPOINT_URL-style names are the legacy env names.
+    azure_openai_endpoint: str = Field("", validation_alias=AliasChoices("AZURE_OPENAI_ENDPOINT", "AZURE_ENDPOINT_URL"))
+    azure_openai_api_key: str = Field("", validation_alias=AliasChoices("AZURE_OPENAI_API_KEY", "AZURE_API_KEY"))
+    azure_openai_api_version: str = Field(
+        "2025-04-01-preview", validation_alias=AliasChoices("AZURE_OPENAI_API_VERSION", "AZURE_API_VERSION")
+    )
+    azure_openai_deployment: str = Field(
+        "gpt-5-mini", validation_alias=AliasChoices("AZURE_OPENAI_DEPLOYMENT", "AZURE_DEPLOYMENT_NAME")
+    )
+    # Embeddings default to the chat resource when no separate endpoint is set.
+    azure_openai_embedding_endpoint: str = ""
+    azure_openai_embedding_api_key: str = ""
+    azure_openai_embedding_deployment: str = "text-embedding-3-small"
+    embedding_dimensions: int | None = None
+    embedding_batch_size: int = 64
+
+    llm_request_timeout_seconds: float = 180.0
+    llm_max_completion_tokens: int = 4000
+    llm_circuit_failure_threshold: int = 5
+    llm_circuit_reset_timeout: float = 30.0
+    llm_rate_limit_max_retries: int = 8
+    llm_rate_limit_max_wait_s: float = 60.0
+    # JSON object {"model": {"input_per_1k": "...", "output_per_1k": "...", ...}}
+    llm_pricing_json: str = ""
+    llm_pricing_version: str = ""
+
+    # Email
+    email_backend: Literal["console", "smtp", "acs", "memory"] = "console"
+    default_from_email: str = "no-reply@saramsa.ai"
+    email_host: str = ""
+    email_port: int = 587
+    email_host_user: str = ""
+    email_host_password: str = ""
+    email_use_tls: bool = True
+    email_use_ssl: bool = False
+    azure_email_connection_string: str = ""
+
+    # Observability (OpenTelemetry → Azure Monitor / console)
+    applicationinsights_connection_string: str = ""
+    otel_console_exporter: bool = False
+    otel_service_name: str = Field(
+        "saramsa-backend", validation_alias=AliasChoices("OTEL_SERVICE_NAME", "WEBSITE_SITE_NAME")
+    )
+    otel_excluded_urls: str = Field(
+        r"://[^/]+/$", validation_alias=AliasChoices("OTEL_EXCLUDED_URLS", "OTEL_PYTHON_FASTAPI_EXCLUDED_URLS")
+    )
+
+    @field_validator("email_backend", mode="before")
+    @classmethod
+    def _map_legacy_email_backend(cls, value: object) -> object:
+        return _LEGACY_EMAIL_BACKENDS.get(value, value) if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def _require_secret_outside_local(self) -> "Settings":

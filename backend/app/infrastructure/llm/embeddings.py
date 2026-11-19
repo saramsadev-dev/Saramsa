@@ -1,0 +1,68 @@
+"""Text embeddings through the Azure OpenAI embeddings deployment."""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from app.core.config import get_settings
+from app.infrastructure.llm.client import get_embedding_client
+from app.infrastructure.llm.errors import CircuitOpenError, LlmError
+from app.infrastructure.llm.guard import call_azure
+from app.infrastructure.llm.usage import UsageContext, build_record, emit
+
+
+def embed(texts: list[str], *, context: UsageContext) -> list[list[float]]:
+    """One vector per input text, in input order.
+
+    Inputs are sent in batches of ``embedding_batch_size``; each batch reports
+    one usage record. Empty strings are sent as a single space (the API rejects
+    them) so the output stays aligned with the input. ``embedding_dimensions``
+    truncates vectors where the deployment supports it.
+    """
+    if not texts:
+        return []
+    settings = get_settings()
+    client = get_embedding_client().with_options(timeout=settings.llm_request_timeout_seconds)
+    vectors: list[list[float]] = []
+    for start in range(0, len(texts), settings.embedding_batch_size):
+        batch = [t if t and t.strip() else " " for t in texts[start : start + settings.embedding_batch_size]]
+        vectors.extend(_embed_batch(client, batch, context))
+    return vectors
+
+
+def _embed_batch(client: Any, batch: list[str], context: UsageContext) -> list[list[float]]:
+    settings = get_settings()
+    deployment = settings.azure_openai_embedding_deployment
+    kwargs: dict[str, Any] = {"model": deployment, "input": batch}
+    if settings.embedding_dimensions:
+        kwargs["dimensions"] = settings.embedding_dimensions
+
+    started = time.perf_counter()
+    try:
+        try:
+            response = call_azure(lambda: client.embeddings.create(**kwargs))
+        except LlmError as exc:
+            # Some deployments reject the dimensions parameter.
+            if not ("dimensions" in kwargs and exc.upstream_status == 400 and "dimension" in str(exc).lower()):
+                raise
+            kwargs.pop("dimensions")
+            response = call_azure(lambda: client.embeddings.create(**kwargs))
+    except LlmError as exc:
+        if not isinstance(exc, CircuitOpenError):
+            emit(build_record(
+                context=context, model=deployment, operation="embedding",
+                latency_ms=(time.perf_counter() - started) * 1000, error=str(exc)[:2000],
+            ))
+        raise
+
+    input_tokens = int(getattr(response.usage, "prompt_tokens", 0) or 0)
+    emit(build_record(
+        context=context,
+        model=response.model or deployment,
+        operation="embedding",
+        latency_ms=(time.perf_counter() - started) * 1000,
+        input_tokens=input_tokens,
+        total_tokens=int(getattr(response.usage, "total_tokens", 0) or input_tokens),
+    ))
+    return [item.embedding for item in sorted(response.data, key=lambda d: d.index)]

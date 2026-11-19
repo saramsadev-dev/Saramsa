@@ -84,6 +84,24 @@ backend/app/
 - Job progress and results that users see are stored in our own tables
   (for example `analysis_runs.status`), never read back from Hatchet.
 
+## LLM calls
+
+- Features call Azure OpenAI only through `app.infrastructure.llm`:
+  `complete(prompt, context=...)` / `await acomplete(...)` for chat (returns
+  `CompletionResult(text, usage, finish_reason)`) and `embed(texts, context=...)`.
+  Never build an `openai` client in a feature: the shared circuit breaker and
+  429 gate only protect calls that go through this module.
+- Every call passes a `UsageContext(task_type=..., workspace_id=..., project_id=...,
+  user_id=...)` naming who pays for it. Infrastructure never looks attribution up.
+- Each request produces one `LlmCallRecord` (tokens, Decimal costs from
+  `llm/pricing.py`, success/error) delivered to listeners registered with
+  `register_usage_listener(fn)`. A feature that needs usage (billing writes
+  `llm_usage`) registers its listener in a module listed in `JOB_MODULES` so both
+  the API and the worker load it. Listeners run in the caller's thread and must
+  be quick; their exceptions are logged, never raised.
+- `LlmError` (502), `CircuitOpenError` (503) and `LlmEmptyResponse` are
+  `AppError`s, so an unhandled one becomes a standard error response.
+
 ## Tests
 
 - Tests run against a real Postgres (`TEST_DATABASE_URL`). Every table is

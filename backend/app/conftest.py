@@ -21,6 +21,19 @@ os.environ.update(
         "SECRET_KEY": "test-secret-key",
         "JOB_RUNNER": "inline",
         "RATE_LIMIT_ENABLED": "false",
+        "EMAIL_BACKEND": "memory",
+        "AZURE_EMAIL_CONNECTION_STRING": "",
+        "APPLICATIONINSIGHTS_CONNECTION_STRING": "",
+        "OTEL_CONSOLE_EXPORTER": "false",
+        # Azure OpenAI never gets a real request from tests: point at a dead
+        # host; tests that call the LLM script the HTTP exchange (fake_azure).
+        "AZURE_OPENAI_ENDPOINT": "https://azure-openai.invalid",
+        "AZURE_OPENAI_API_KEY": "test-key",
+        "AZURE_OPENAI_DEPLOYMENT": "gpt-5-mini",
+        "AZURE_OPENAI_EMBEDDING_ENDPOINT": "",
+        "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": "text-embedding-3-small",
+        "LLM_PRICING_JSON": "",
+        "LLM_PRICING_VERSION": "",
     }
 )
 

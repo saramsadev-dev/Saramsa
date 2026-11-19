@@ -9,9 +9,11 @@ import importlib
 import os
 
 from app.features import JOB_MODULES
+from app.infrastructure.observability import setup_observability
 
 
 def main() -> None:
+    setup_observability()
     for module in JOB_MODULES:
         importlib.import_module(module)
 

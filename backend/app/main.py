@@ -15,12 +15,14 @@ from app.core import health
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.features import JOB_MODULES, ROUTER_MODULES
+from app.infrastructure.observability import instrument_app, setup_observability
 
 API_PREFIX = "/api/v1"
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    telemetry = settings.environment != "test" and setup_observability(settings)
     docs = settings.environment != "production"
     app = FastAPI(
         title="Saramsa API",
@@ -48,6 +50,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    if telemetry:
+        instrument_app(app, settings)
     return app
 
 
