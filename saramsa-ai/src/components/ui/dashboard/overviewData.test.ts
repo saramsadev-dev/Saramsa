@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { buildCloudWords, countKeywordMentions, sortFeaturesByPain, trendDelta } from './overviewData'
+import { buildCloudWords, countKeywordMentions, sortFeaturesByPain } from './overviewData'
 import { countCsvRows } from './fileRows'
 import type { FeatureSentiment } from '@/types/analysis'
 
@@ -38,16 +38,6 @@ describe('buildCloudWords', () => {
     expect(words.find((w) => w.text === 'search')?.tone).toBe('negative')
     expect(words.find((w) => w.text === 'slow')?.count).toBe(3)
     expect(words[1].text).toBe('slow')
-  })
-})
-
-describe('trendDelta', () => {
-  test('null with fewer than two runs, else the rounded change of the last two', () => {
-    expect(trendDelta([{ runId: 'a', date: '', negative: 40 }])).toBeNull()
-    expect(trendDelta([
-      { runId: 'a', date: '', negative: 31.2 },
-      { runId: 'b', date: '', negative: 46.4 },
-    ])).toBe(15)
   })
 })
 

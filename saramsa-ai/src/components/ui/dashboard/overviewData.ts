@@ -51,11 +51,3 @@ export function buildCloudWords(negative: string[], positive: string[], comments
   });
   return ordered;
 }
-
-export type TrendPoint = { runId: string; date: string; negative: number };
-
-/** Change in negative share, in points, from the previous run to the newest one. */
-export function trendDelta(points: TrendPoint[]): number | null {
-  if (points.length < 2) return null;
-  return Math.round(points[points.length - 1].negative - points[points.length - 2].negative);
-}

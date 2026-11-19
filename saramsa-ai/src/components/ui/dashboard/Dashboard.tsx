@@ -428,10 +428,6 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const runName = selectedEntry ? runDisplayName(selectedEntry, selectedIndex, analysisHistory.length) : analysisData?.name;
   const isLoadingRun = fetchingAnalysisById || isSwitchingAnalysis;
   const isRunning = selectedEntry?.status === HISTORY_STATUS.ANALYZING || isViewingActiveAnalysis;
-  const finishedIds = analysisHistory
-    .filter((e) => e.status === 'completed' || e.status === 'partial')
-    .map((e) => e.id)
-    .join(',');
   const featureNames = useMemo(
     () => Object.fromEntries((analysisData?.analysisData?.features ?? []).map((f) => [f.featureId, f.name])),
     [analysisData?.analysisData?.features],
@@ -519,11 +515,9 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
         <div className="mt-5">
           {hasResults ? (
             <ProjectOverview
-              projectId={projectId}
               analysis={analysisData}
               workItems={runWorkItems}
               comments={loadedComments}
-              trendKey={finishedIds}
               onFeatureClick={setOpenFeature}
             />
           ) : (

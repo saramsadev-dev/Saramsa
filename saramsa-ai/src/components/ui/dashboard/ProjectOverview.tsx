@@ -1,11 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { apiRequest } from '@/lib/apiRequest';
-import { endpoints } from '@/lib/endpoints';
+import { useMemo } from 'react';
 import type { AnalysisData, FeatureSentiment, SentimentBreakdown } from '@/types/analysis';
 import type { WorkItem } from '@/types/api';
-import { buildCloudWords, sortFeaturesByPain, trendDelta, type TrendPoint } from './overviewData';
+import { buildCloudWords, sortFeaturesByPain } from './overviewData';
 
 const POS = '#22c55e';
 const NEG = '#ef4444';
@@ -43,16 +41,13 @@ function Legend({ items }: { items: Array<[string, string]> }) {
 }
 
 interface ProjectOverviewProps {
-  projectId: string;
   analysis: AnalysisData;
   workItems: WorkItem[];
   comments: string[] | null;
-  /** Changes whenever the project's set of finished runs changes, to refetch the trend. */
-  trendKey: string;
   onFeatureClick: (feature: FeatureSentiment) => void;
 }
 
-export function ProjectOverview({ projectId, analysis, workItems, comments, trendKey, onFeatureClick }: ProjectOverviewProps) {
+export function ProjectOverview({ analysis, workItems, comments, onFeatureClick }: ProjectOverviewProps) {
   const data = analysis.analysisData;
   const features = useMemo(() => sortFeaturesByPain(data.features), [data.features]);
   const sent = workItems.filter((w) => w.pushStatus === 'pushed').length;
@@ -115,7 +110,6 @@ export function ProjectOverview({ projectId, analysis, workItems, comments, tren
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <FeatureBars features={features} />
         <OverallDonut overall={data.overall} total={data.counts.total} />
-        <NegativeTrend projectId={projectId} trendKey={trendKey} />
         <WordCloud negative={data.negative_keywords} positive={data.positive_keywords} comments={comments} />
       </div>
     </div>
@@ -205,78 +199,6 @@ function OverallDonut({ overall, total }: { overall: SentimentBreakdown; total: 
   );
 }
 
-type TrendRun = { runId: string; completedAt: string | null; sentiment: SentimentBreakdown };
-
-function NegativeTrend({ projectId, trendKey }: { projectId: string; trendKey: string }) {
-  const [points, setPoints] = useState<TrendPoint[] | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    apiRequest('get', endpoints.trends.list(projectId))
-      .then((res) => {
-        if (!active) return;
-        const runs = ((res.data as { runs?: TrendRun[] })?.runs ?? []).filter((r) => r.completedAt);
-        setPoints(runs.map((r) => ({ runId: r.runId, date: r.completedAt as string, negative: r.sentiment.negative })));
-      })
-      .catch(() => active && setPoints([]));
-    return () => {
-      active = false;
-    };
-  }, [projectId, trendKey]);
-
-  const W = 300;
-  const H = 120;
-  const delta = points ? trendDelta(points) : null;
-  const values = points?.map((p) => p.negative) ?? [];
-  const lo = Math.max(0, Math.floor((Math.min(...values, 100) - 5) / 10) * 10);
-  const hi = Math.min(100, Math.ceil((Math.max(...values, 0) + 5) / 10) * 10);
-  const x = (i: number) => 16 + (i * (W - 32)) / Math.max(1, (points?.length ?? 1) - 1);
-  const y = (v: number) => H - 18 - ((v - lo) / Math.max(1, hi - lo)) * (H - 34);
-
-  return (
-    <div className={`p-5 ${card}`}>
-      <div className="flex items-baseline">
-        <div className="text-sm text-zinc-800 dark:text-zinc-200">Negative share over time</div>
-        {delta !== null && (
-          <div className={`${mono} ml-auto text-xs ${delta > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
-            {delta > 0 ? '+' : ''}
-            {delta} pts
-          </div>
-        )}
-      </div>
-      {points === null ? (
-        <div className="mt-3 h-[120px] animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />
-      ) : points.length < 2 ? (
-        <div className="grid h-[120px] place-items-center text-center text-sm text-zinc-500">Run another analysis to see the trend</div>
-      ) : (
-        <svg className="mt-3 w-full" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Negative share over time">
-          {[lo, (lo + hi) / 2, hi].map((v) => (
-            <line key={v} x1="16" x2={W - 16} y1={y(v)} y2={y(v)} className="stroke-zinc-200 dark:stroke-[#1f1f23]" />
-          ))}
-          <polyline
-            points={points.map((p, i) => `${x(i)},${y(p.negative)}`).join(' ')}
-            fill="none"
-            stroke={NEG}
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          {points.map((p, i) => (
-            <g key={p.runId}>
-              <title>{`${shortDate(p.date)}: ${pct(p.negative)} negative`}</title>
-              <circle cx={x(i)} cy={y(p.negative)} r="3" className="fill-white dark:fill-[#0a0a0a]" stroke={NEG} strokeWidth="2" />
-              {(points.length <= 6 || i === 0 || i === points.length - 1) && (
-                <text x={x(i)} y={H - 2} textAnchor="middle" className="fill-zinc-500" fontSize="10">
-                  {shortDate(p.date)}
-                </text>
-              )}
-            </g>
-          ))}
-        </svg>
-      )}
-    </div>
-  );
-}
-
 function WordCloud({ negative, positive, comments }: { negative: string[]; positive: string[]; comments: string[] | null }) {
   const words = useMemo(() => buildCloudWords(negative, positive, comments ?? []), [negative, positive, comments]);
   const counts = words.map((w) => w.count);
@@ -286,7 +208,7 @@ function WordCloud({ negative, positive, comments }: { negative: string[]; posit
   const varied = new Set(counts.filter((c) => c > 0)).size > 1;
   const weight = (count: number) => (varied ? count / max : count > 0 ? 0.3 : 0);
   return (
-    <div className={`p-5 lg:col-span-2 ${card}`}>
+    <div className={`p-5 lg:col-span-3 ${card}`}>
       <div className="flex items-center">
         <div className="text-sm text-zinc-800 dark:text-zinc-200">Word cloud</div>
         <Legend items={[['Complaints', NEG], ['Praise', POS]]} />
