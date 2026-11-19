@@ -1,0 +1,573 @@
+"""Work items: generating them from a finished analysis run, reviewing them, and pushing them to the
+project's linked tracker.
+
+Generation is a job (``work_items.generate`` ``{user_story_id}``): ``POST .../user-stories`` checks
+the ``WORK_ITEM_GENERATION`` quota, creates a queued user story, charges one unit and enqueues. The
+job reads the run's classified comments through the analysis exports and runs
+``generation.pipeline``; the items and the ``completed`` status are written in one commit, so a
+crashed job leaves no partial set and a re-run starts clean. The quota is not refunded when a
+generation fails.
+
+Review: ``pending`` → ``approved`` / ``dismissed`` / ``snoozed`` (until a date; it reads as
+``pending`` again once that passes, decided when reading) / ``merged`` (absorbed by another item).
+
+Push: the project's tracker external link (``projects.external_links``) names the tracker project;
+the workspace's account for that provider (or the link's ``integrationAccountId``) pushes it through
+``integrations.push_work_item``. The created item's id, key and URL are written back on the work
+item in the same request; a failure stores ``push_status = failed`` and the provider's message,
+and pushing again retries it. An item is pushed at most once (409 afterwards).
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from dataclasses import asdict
+from datetime import datetime, timedelta
+
+from sqlalchemy.orm import Session
+
+from app.core.db import utcnow
+from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
+from app.features.analysis import get_run, iter_extractions
+from app.features.billing import QuotaKind, check_quota, consume_quota
+from app.features.integrations import WorkItemPayload, find_account, push_work_item
+from app.features.projects import ProjectContext, get_project
+from app.features.prompts import resolve_prompt
+from app.features.work_items import repository as repo
+from app.features.work_items.generation.pipeline import GenerationFailed, JsonModel, generate
+from app.features.work_items.generation.schemas import UNMAPPED_KEY, GeneratedItem
+from app.features.work_items.models import ACTIVE_STORY_STATUSES, UserStory, WorkItem, WorkItemQualityRule
+from app.features.work_items.schemas import (
+    BulkApproveOut,
+    BulkDeleteOut,
+    BulkPushIn,
+    BulkPushOut,
+    DismissIn,
+    ExternalRefOut,
+    IdsIn,
+    ItemQuality,
+    MergeIn,
+    PushIn,
+    QualityCheckOut,
+    QualityIssue,
+    QualityRules,
+    SnoozeIn,
+    StatsOut,
+    UserStoryIn,
+    UserStoryOut,
+    UserStoryUpdate,
+    WorkItemOut,
+    WorkItemUpdate,
+)
+from app.infrastructure.llm import UsageContext
+from app.jobs import enqueue
+
+logger = logging.getLogger(__name__)
+
+GENERATE_JOB = "work_items.generate"
+ANALYST_TASK = "work_item_generation"
+MERGE_TASK = "work_item_merge"
+TRACKERS = ("azure", "jira", "asana", "linear")
+FINISHED_RUN_STATUSES = ("completed", "partial")
+
+#: The analyst's item kinds as tracker types.
+_TRACKER_TYPE = {"bug": "bug", "improvement": "story", "feature_request": "feature", "strength": "task"}
+
+
+class TrackerNotLinked(AppError):
+    status_code, code, default_message = 422, "tracker_not_linked", "This project is not linked to a work tracker"
+
+
+# --- Output -------------------------------------------------------------------------------------
+
+
+def _status(item: WorkItem, now: datetime) -> str:
+    if item.status == "snoozed" and item.snoozed_until is not None and item.snoozed_until <= now:
+        return "pending"
+    return item.status
+
+
+def _item_out(item: WorkItem, now: datetime | None = None) -> WorkItemOut:
+    external = None
+    if item.external_id:
+        external = ExternalRefOut(provider=item.external_provider or "", id=item.external_id, key=item.external_key, url=item.external_url)
+    return WorkItemOut(
+        id=item.id, project_id=item.project_id, user_story_id=item.user_story_id, title=item.title,
+        description=item.description, acceptance_criteria=item.acceptance_criteria,
+        business_value=item.business_value, effort=item.effort, type=item.type, priority=item.priority,
+        severity=item.severity, category=item.category, feature_key=item.feature_key, tags=list(item.tags or []),
+        evidence=item.evidence or [], affected_segments=item.affected_segments or {},
+        priority_breakdown=item.priority_breakdown or None, status=_status(item, now or utcnow()),
+        snoozed_until=item.snoozed_until, dismiss_reason=item.dismiss_reason, merged_into_id=item.merged_into_id,
+        status_changed_at=item.status_changed_at, status_changed_by_id=item.status_changed_by_id,
+        push_status=item.push_status, push_error=item.push_error, pushed_at=item.pushed_at, external=external,
+        created_at=item.created_at, updated_at=item.updated_at,
+    )
+
+
+def _story_out(story: UserStory, count: int) -> UserStoryOut:
+    return UserStoryOut(
+        id=story.id, project_id=story.project_id, analysis_run_id=story.analysis_run_id, title=story.title,
+        status=story.status, error=story.error, requested_by_id=story.requested_by_id, work_item_count=count,
+        report=story.report or {}, created_at=story.created_at, completed_at=story.completed_at,
+    )
+
+
+def _story_or_404(session: Session, ctx: ProjectContext, story_id: uuid.UUID) -> UserStory:
+    story = repo.get_story(session, ctx.id, story_id)
+    if story is None:
+        raise NotFound("User story not found")
+    return story
+
+
+def _item_or_404(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> WorkItem:
+    item = repo.get_item(session, ctx.id, item_id, for_update=True)
+    if item is None:
+        raise NotFound("Work item not found")
+    return item
+
+
+# --- User stories (generation) ------------------------------------------------------------------
+
+
+def start_generation(session: Session, ctx: ProjectContext, body: UserStoryIn) -> UserStoryOut:
+    """Create a user story from a finished run, charge the quota and queue the generation."""
+    run = get_run(session, body.analysis_run_id, project_id=ctx.id)
+    if run.status not in FINISHED_RUN_STATUSES:
+        raise ValidationFailed("Work items can only be generated from a finished analysis run")
+    check_quota(session, ctx.workspace_id, QuotaKind.WORK_ITEM_GENERATION)
+    story = UserStory(
+        project_id=ctx.id,
+        analysis_run_id=run.id,
+        title=body.title or f"Work items from {run.name}",
+        status="queued",
+        requested_by_id=ctx.user.id,
+    )
+    repo.add(session, story)
+    consume_quota(session, ctx.workspace_id, QuotaKind.WORK_ITEM_GENERATION)
+    session.commit()
+    enqueue(GENERATE_JOB, {"user_story_id": str(story.id)})
+    session.refresh(story)  # an inline runner has already run it
+    return _story_out(story, repo.item_counts(session, [story.id]).get(story.id, 0))
+
+
+def list_stories(session: Session, ctx: ProjectContext, *, analysis_run_id: uuid.UUID | None, limit: int, offset: int) -> dict:
+    rows, total = repo.list_stories(session, ctx.id, analysis_run_id=analysis_run_id, limit=limit, offset=offset)
+    counts = repo.item_counts(session, [s.id for s in rows])
+    return {"items": [_story_out(s, counts.get(s.id, 0)) for s in rows], "total": total, "limit": limit, "offset": offset}
+
+
+def get_story(session: Session, ctx: ProjectContext, story_id: uuid.UUID) -> UserStoryOut:
+    story = _story_or_404(session, ctx, story_id)
+    return _story_out(story, repo.item_counts(session, [story.id]).get(story.id, 0))
+
+
+def rename_story(session: Session, ctx: ProjectContext, story_id: uuid.UUID, body: UserStoryUpdate) -> UserStoryOut:
+    story = _story_or_404(session, ctx, story_id)
+    title = body.title.strip()
+    if not title:
+        raise ValidationFailed("The title cannot be empty")
+    story.title = title
+    session.commit()
+    return get_story(session, ctx, story_id)
+
+
+def delete_story(session: Session, ctx: ProjectContext, story_id: uuid.UUID) -> None:
+    """Delete the story and its work items."""
+    repo.delete_obj(session, _story_or_404(session, ctx, story_id))
+    session.commit()
+
+
+def bulk_delete_stories(session: Session, ctx: ProjectContext, body: IdsIn) -> BulkDeleteOut:
+    stories = repo.stories_in(session, ctx.id, body.ids)
+    for story in stories:
+        session.delete(story)
+    session.commit()
+    deleted = {s.id for s in stories}
+    return BulkDeleteOut(deleted=[i for i in body.ids if i in deleted], not_found=[i for i in body.ids if i not in deleted])
+
+
+# --- The job ------------------------------------------------------------------------------------
+
+
+def execute_generation(session: Session, story_id: uuid.UUID) -> str | None:
+    """Generate the story's work items unless it already finished; returns its final status
+    (None if it no longer exists)."""
+    story = repo.lock_story(session, story_id)
+    if story is None or story.status not in ACTIVE_STORY_STATUSES:
+        session.rollback()
+        return story.status if story else None
+    story.status, story.error = "running", None
+    session.commit()
+
+    try:
+        items, report, names = _generate(session, story)
+    except Exception as exc:
+        session.rollback()
+        if isinstance(exc, AppError):
+            message = exc.message
+        elif isinstance(exc, GenerationFailed):
+            message = str(exc)
+        else:
+            message = "Unexpected error while generating work items"
+            logger.exception("Work-item generation crashed", extra={"user_story_id": str(story_id)})
+        logger.warning("Work-item generation failed: %s", message, extra={"user_story_id": str(story_id)})
+        return _finish(session, story_id, "failed", error=message[:2000])
+
+    story = repo.lock_story(session, story_id)
+    if story is None:  # deleted while generating
+        session.rollback()
+        return None
+    repo.delete_story_items(session, story_id)
+    repo.add_all(session, [_work_item(story, item, names) for item in items])
+    return _finish(session, story_id, "completed", report=report)
+
+
+def _finish(session: Session, story_id: uuid.UUID, status: str, **values) -> str | None:
+    story = repo.lock_story(session, story_id)
+    if story is None:
+        session.rollback()
+        return None
+    story.status = status
+    story.completed_at = utcnow()
+    for name, value in values.items():
+        setattr(story, name, value)
+    session.commit()
+    return status
+
+
+def _generate(session: Session, story: UserStory) -> tuple[list[GeneratedItem], dict, dict[str, str]]:
+    project = get_project(session, story.project_id)
+    if project is None:
+        raise NotFound("The project no longer exists")
+    if story.analysis_run_id is None:
+        raise GenerationFailed("The analysis run was deleted")
+    run = get_run(session, story.analysis_run_id, project_id=story.project_id)
+    features = (run.results or {}).get("features") or []
+    extractions = list(iter_extractions(session, run.id))
+    template = resolve_prompt(session, "work_items", workspace_id=project.workspace_id)
+    user_id = story.requested_by_id
+    session.commit()  # no transaction held open across the model calls
+
+    def context(task_type: str) -> UsageContext:
+        return UsageContext(task_type=task_type, workspace_id=project.workspace_id, project_id=project.id, user_id=user_id)
+
+    model = JsonModel()
+    result = generate(
+        extractions, features, template=template,
+        analyst_llm=model.bind(context(ANALYST_TASK)), merge_llm=model.bind(context(MERGE_TASK)),
+    )
+    names = {f["key"]: f.get("name") or f["key"] for f in features}
+    return result.items, {**result.report, "llm_calls": model.calls}, names
+
+
+def _work_item(story: UserStory, item: GeneratedItem, feature_names: dict[str, str]) -> WorkItem:
+    feature_key = None if item.theme == UNMAPPED_KEY else item.theme
+    tags = [t for t in (feature_names.get(feature_key) if feature_key else None, item.category) if t]
+    return WorkItem(
+        project_id=story.project_id,
+        user_story_id=story.id,
+        title=item.title,
+        description=item.description,
+        acceptance_criteria=item.acceptance_criteria,
+        business_value=item.business_value,
+        type=_TRACKER_TYPE.get(item.type, "task"),
+        priority=item.priority,
+        severity=item.severity,
+        category=item.category,
+        feature_key=feature_key,
+        tags=tags,
+        evidence=item.evidence,
+        affected_segments=item.affected_segments,
+        priority_breakdown=asdict(item.priority_breakdown),
+    )
+
+
+# --- Reading and editing work items -------------------------------------------------------------
+
+
+def list_items(
+    session: Session,
+    ctx: ProjectContext,
+    *,
+    status: str | None,
+    feature_key: str | None,
+    user_story_id: uuid.UUID | None,
+    priority: str | None,
+    limit: int,
+    offset: int,
+) -> dict:
+    now = utcnow()
+    rows, total = repo.list_items(
+        session, ctx.id, now=now, status=status, feature_key=feature_key, user_story_id=user_story_id,
+        priority=priority, limit=limit, offset=offset,
+    )
+    return {"items": [_item_out(i, now) for i in rows], "total": total, "limit": limit, "offset": offset}
+
+
+def get_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> WorkItemOut:
+    item = repo.get_item(session, ctx.id, item_id)
+    if item is None:
+        raise NotFound("Work item not found")
+    return _item_out(item)
+
+
+def update_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body: WorkItemUpdate) -> WorkItemOut:
+    item = _item_or_404(session, ctx, item_id)
+    changes = body.model_dump(exclude_unset=True)
+    for name in ("title", "type", "priority", "tags"):
+        if name in changes and changes[name] is None:
+            raise ValidationFailed(f"{name} cannot be null")
+    if "title" in changes:
+        changes["title"] = changes["title"].strip()
+        if not changes["title"]:
+            raise ValidationFailed("The title cannot be empty")
+    if "tags" in changes:
+        changes["tags"] = list(dict.fromkeys(t.strip() for t in changes["tags"] if t.strip()))
+    for name in ("description", "acceptance_criteria", "business_value", "effort"):
+        if name in changes and changes[name] is None:
+            changes[name] = ""
+    for name, value in changes.items():
+        setattr(item, name, value)
+    session.commit()
+    return _item_out(item)
+
+
+def delete_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> None:
+    repo.delete_obj(session, _item_or_404(session, ctx, item_id))
+    session.commit()
+
+
+def bulk_delete_items(session: Session, ctx: ProjectContext, body: IdsIn) -> BulkDeleteOut:
+    """Delete exactly the selected items of this project; nothing else is touched."""
+    deleted = set(repo.delete_items(session, ctx.id, body.ids))
+    session.commit()
+    return BulkDeleteOut(deleted=[i for i in body.ids if i in deleted], not_found=[i for i in body.ids if i not in deleted])
+
+
+def stats(session: Session, ctx: ProjectContext) -> StatsOut:
+    now = utcnow()
+    week_start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    return StatsOut(**repo.status_counts(session, ctx.id, now=now, week_start=week_start))
+
+
+# --- Review -------------------------------------------------------------------------------------
+
+
+def _set_status(item: WorkItem, ctx: ProjectContext, status: str) -> None:
+    if item.status == "merged":
+        raise Conflict("This work item was merged into another one")
+    item.status = status
+    item.status_changed_at = utcnow()
+    item.status_changed_by_id = ctx.user.id
+    item.snoozed_until = None
+    item.dismiss_reason = None
+
+
+def approve(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> WorkItemOut:
+    item = _item_or_404(session, ctx, item_id)
+    _set_status(item, ctx, "approved")
+    session.commit()
+    return _item_out(item)
+
+
+def dismiss(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body: DismissIn) -> WorkItemOut:
+    item = _item_or_404(session, ctx, item_id)
+    _set_status(item, ctx, "dismissed")
+    item.dismiss_reason = body.reason
+    session.commit()
+    return _item_out(item)
+
+
+def snooze(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body: SnoozeIn) -> WorkItemOut:
+    item = _item_or_404(session, ctx, item_id)
+    _set_status(item, ctx, "snoozed")
+    item.snoozed_until = utcnow() + timedelta(days=body.days)
+    session.commit()
+    return _item_out(item)
+
+
+def bulk_approve(session: Session, ctx: ProjectContext, body: IdsIn) -> BulkApproveOut:
+    """Approve the selected items (merged ones are left as they are)."""
+    items = {i.id: i for i in repo.items_in(session, ctx.id, body.ids)}
+    for item in items.values():
+        if item.status != "merged":
+            _set_status(item, ctx, "approved")
+    session.commit()
+    now = utcnow()
+    return BulkApproveOut(
+        items=[_item_out(items[i], now) for i in dict.fromkeys(body.ids) if i in items],
+        not_found=[i for i in body.ids if i not in items],
+    )
+
+
+def merge(session: Session, ctx: ProjectContext, body: MergeIn) -> WorkItemOut:
+    """The source is absorbed by the target: its evidence is added to the target's and it is
+    marked ``merged``. Both are checked before anything changes."""
+    if body.source_id == body.target_id:
+        raise ValidationFailed("A work item cannot be merged into itself")
+    source = _item_or_404(session, ctx, body.source_id)
+    target = _item_or_404(session, ctx, body.target_id)
+    if "merged" in (source.status, target.status):
+        raise Conflict("A merged work item cannot be merged again")
+    seen = {e.get("feedback_item_id") for e in target.evidence or []}
+    target.evidence = [*(target.evidence or []), *(e for e in source.evidence or [] if e.get("feedback_item_id") not in seen)]
+    _set_status(source, ctx, "merged")
+    source.merged_into_id = target.id
+    session.commit()
+    return _item_out(target)
+
+
+# --- Quality rules ------------------------------------------------------------------------------
+
+
+def _rules(session: Session, project_id: uuid.UUID) -> QualityRules:
+    row = repo.get_rule(session, project_id)
+    return QualityRules.model_validate(row) if row else QualityRules()
+
+
+def get_rules(session: Session, ctx: ProjectContext) -> QualityRules:
+    return _rules(session, ctx.id)
+
+
+def save_rules(session: Session, ctx: ProjectContext, body: QualityRules) -> QualityRules:
+    row = repo.get_rule(session, ctx.id)
+    if row is None:
+        row = WorkItemQualityRule(project_id=ctx.id)
+        repo.add(session, row)
+    for name, value in body.model_dump().items():
+        setattr(row, name, value)
+    row.updated_by_id = ctx.user.id
+    session.commit()
+    return _rules(session, ctx.id)
+
+
+def _issues(item: WorkItem, rules: QualityRules) -> list[QualityIssue]:
+    issues = []
+    if rules.require_acceptance_criteria and len(item.acceptance_criteria.strip()) < max(rules.min_acceptance_criteria_length, 1):
+        issues.append(QualityIssue(code="missing_acceptance_criteria", message="Acceptance criteria is missing or too short."))
+    if rules.require_priority and not item.priority:
+        issues.append(QualityIssue(code="missing_priority", message="Priority is required."))
+    if rules.require_tags and not item.tags:
+        issues.append(QualityIssue(code="missing_tags", message="Tags/labels are required."))
+    if len(item.description.strip()) < rules.min_description_length:
+        issues.append(QualityIssue(code="description_too_short", message="Description is too short."))
+    return issues
+
+
+def _evaluate(items: list[WorkItem], rules: QualityRules) -> QualityCheckOut:
+    reports = [ItemQuality(id=i.id, title=i.title, issues=issues) for i in items if (issues := _issues(i, rules))]
+    return QualityCheckOut(
+        total_items=len(items), items_with_issues=len(reports), issues=reports,
+        allow_push_with_warnings=rules.allow_push_with_warnings,
+    )
+
+
+def quality_check(session: Session, ctx: ProjectContext, body: IdsIn) -> QualityCheckOut:
+    items = repo.items_in(session, ctx.id, body.ids)
+    missing = set(body.ids) - {i.id for i in items}
+    if missing:
+        raise NotFound("Work item not found", details={"ids": sorted(str(i) for i in missing)})
+    return _evaluate(items, _rules(session, ctx.id))
+
+
+def _gate(session: Session, ctx: ProjectContext, items: list[WorkItem]) -> None:
+    report = _evaluate(items, _rules(session, ctx.id))
+    if report.items_with_issues and not report.allow_push_with_warnings:
+        raise ValidationFailed(
+            "Work items failed the project's quality rules",
+            details={"issues": [r.model_dump(mode="json", by_alias=True) for r in report.issues]},
+        )
+
+
+# --- Pushing ------------------------------------------------------------------------------------
+
+
+def _push_target(session: Session, ctx: ProjectContext, provider: str | None) -> tuple[uuid.UUID, str, str]:
+    """``(account id, provider, tracker project id)`` of the project's linked tracker."""
+    project = get_project(session, ctx.id)
+    links = [
+        link for link in (project.external_links if project else [])
+        if link.get("provider") in TRACKERS and (provider is None or link.get("provider") == provider)
+    ]
+    if not links:
+        target = f"a {provider} project" if provider else "a work tracker project"
+        raise TrackerNotLinked(f"Link this project to {target} before pushing work items")
+    if len(links) > 1:
+        raise ValidationFailed("This project is linked to several trackers; choose one with provider")
+    link = links[0]
+    account_id = link.get("integrationAccountId")
+    if not account_id:
+        account = find_account(session, ctx.workspace_id, link["provider"])
+        if account is None:
+            raise TrackerNotLinked(f"Connect the {link['provider']} integration before pushing work items")
+        account_id = account.id
+    return uuid.UUID(str(account_id)), link["provider"], link["externalId"]
+
+
+def _pushable(item: WorkItem) -> bool:
+    return item.push_status != "pushed" and item.status not in ("merged", "dismissed")
+
+
+def _push(session: Session, ctx: ProjectContext, item: WorkItem, target: tuple[uuid.UUID, str, str]) -> AppError | None:
+    """Push one item and record the outcome on it (not committed). Returns the provider error."""
+    account_id, provider, project_ref = target
+    payload = WorkItemPayload(
+        title=item.title, description=item.description, acceptance_criteria=item.acceptance_criteria,
+        type=item.type, priority=item.priority, tags=tuple(item.tags or ()),
+    )
+    item.external_provider = provider
+    try:
+        ref = push_work_item(session, account_id, project_ref, payload, workspace_id=ctx.workspace_id)
+    except AppError as exc:
+        item.push_status, item.push_error = "failed", exc.message[:2000]
+        logger.info("Work-item push failed", extra={"work_item_id": str(item.id), "provider": provider})
+        return exc
+    item.push_status, item.push_error, item.pushed_at = "pushed", None, utcnow()
+    item.external_id, item.external_key, item.external_url = ref.id, ref.key, ref.url
+    if item.status in ("pending", "snoozed"):
+        _set_status(item, ctx, "approved")
+    return None
+
+
+def push_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body: PushIn) -> WorkItemOut:
+    """Push one item (or push a failed one again). A provider failure is stored on the item and
+    then returned as the error response."""
+    item = _item_or_404(session, ctx, item_id)
+    if item.push_status == "pushed":
+        raise Conflict("This work item was already pushed")
+    if item.status in ("merged", "dismissed"):
+        raise Conflict(f"A {item.status} work item cannot be pushed")
+    target = _push_target(session, ctx, body.provider)
+    _gate(session, ctx, [item])
+    error = _push(session, ctx, item, target)
+    session.commit()
+    if error is not None:
+        raise error
+    return _item_out(item)
+
+
+def push_items(session: Session, ctx: ProjectContext, body: BulkPushIn) -> BulkPushOut:
+    """Push the selected items; each outcome is committed as soon as it is known, so a ticket that
+    was created is never left unrecorded by a later failure."""
+    items = {i.id: i for i in repo.items_in(session, ctx.id, body.ids)}
+    missing = [i for i in body.ids if i not in items]
+    if missing:
+        raise NotFound("Work item not found", details={"ids": [str(i) for i in missing]})
+    ordered = [items[i] for i in dict.fromkeys(body.ids)]
+    todo = [i for i in ordered if _pushable(i)]
+    pushed = failed = 0
+    if todo:
+        target = _push_target(session, ctx, body.provider)
+        _gate(session, ctx, todo)
+        for item in todo:
+            if _push(session, ctx, item, target) is None:
+                pushed += 1
+            else:
+                failed += 1
+            session.commit()
+    now = utcnow()
+    return BulkPushOut(
+        items=[_item_out(i, now) for i in ordered], pushed=pushed, failed=failed, skipped=len(ordered) - len(todo)
+    )

@@ -293,3 +293,26 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   top issues, negative-share change); no model calls. `digests.send_due` (cron `0 9 * * 1`) queues
   `digests.send_weekly` for each enabled subscription not sent in 6 days; that job sends only to
   active members, only when there was activity, and records `last_sent_at`.
+
+## Work items
+
+- `POST /api/v1/projects/{id}/user-stories` `{analysisRunId}` (editor, one `WORK_ITEM_GENERATION` quota
+  unit, only from a `completed`/`partial` run) creates a `user_stories` row and enqueues
+  `work_items.generate` `{user_story_id}` (30 min timeout, 1 retry). The job reads the run through
+  `iter_extractions`: each product feature of the run (and the comments matched to none) is a theme.
+  One `work_items` prompt call per feature with 2+ comments or a non-positive one (in parallel,
+  `UsageContext` task type `work_item_generation`) proposes up to 2 items (a 3rd only for a distinct
+  critical issue in a feature with negative comments), citing comments by short id; one
+  `work_item_merge` call groups same-root-cause drafts. Code then drops uncited items, fixes the
+  vocabulary, merges near-duplicates, renders evidence (`feedback_item_id`, quote, attributes) and
+  segments from the comments, scores priority deterministically (severity × volume × paid-plan /
+  low-rating share, with floors and caps) and keeps the top 25. Items and the `completed` status are
+  written in one commit; a failed generation keeps no items and is not refunded.
+- Review status `pending` / `approved` / `dismissed` / `snoozed` / `merged`. A snooze ends when
+  `snoozed_until` passes: the list, the item and the stats derive it when reading (no sweep job).
+- Push: `POST .../work-items/{id}/push` and `POST .../work-items/push` `{ids}` push to the project's
+  tracker link (`projects.external_links`, provider azure/jira/asana/linear) with the workspace's
+  account, through `integrations.push_work_item`, after the project's quality rules. The created
+  item's id/key/URL are written back on the work item and committed per item; a provider failure is
+  stored (`push_status = failed`, `push_error`) and pushing again retries it. An item is pushed once.
+  Pushes run in the request (one tracker call per item), not as a job.

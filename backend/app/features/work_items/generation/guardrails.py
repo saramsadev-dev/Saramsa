@@ -1,0 +1,153 @@
+"""Guardrails between the analyst's proposals and saved work items: only real citations, known
+vocabulary, evidence and segments rendered by code, near-duplicates merged, at most 25 items."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+from app.features.work_items.generation.priority import PLAN_COLUMN, rating, score_and_prioritize
+from app.features.work_items.generation.schemas import (
+    CATEGORIES,
+    CATEGORY_FALLBACK,
+    ITEM_TYPES,
+    SEVERITIES,
+    SEVERITY_FALLBACK,
+    TYPE_FALLBACK,
+    EvidenceRecord,
+    GeneratedItem,
+    ProposedItem,
+)
+
+MAX_ITEMS = 25
+QUOTE_MAX_CHARS = 200
+SEVERITY_RANK = {"minor": 0, "moderate": 1, "major": 2, "critical": 3}
+
+_PERSONA_COLUMN = re.compile(r"persona|role|user_?type|segment", re.IGNORECASE)
+_PLATFORM_COLUMN = re.compile(r"platform|device|os\b|channel|source", re.IGNORECASE)
+_TOKEN = re.compile(r"[a-z0-9]+")
+
+
+def render_evidence(refs: Sequence[str], records: dict[str, EvidenceRecord]) -> list[dict]:
+    """Quotes and attributes come from the comments themselves, never from model text."""
+    return [
+        {"feedback_item_id": str(r.feedback_item_id), "quote": r.text[:QUOTE_MAX_CHARS], "attributes": dict(r.metadata)}
+        for r in (records[ref] for ref in refs if ref in records)
+    ]
+
+
+def _count_by(records: list[EvidenceRecord], column: re.Pattern) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for record in records:
+        value = next((v for k, v in record.metadata.items() if column.search(k)), None)
+        if value is not None:
+            label = str(value).strip() or "unknown"
+            counts[label] = counts.get(label, 0) + 1
+    return counts
+
+
+def compute_segments(records: list[EvidenceRecord]) -> dict:
+    ratings = [x for x in (rating(r) for r in records) if x is not None]
+    return {
+        "plans": _count_by(records, PLAN_COLUMN),
+        "personas": _count_by(records, _PERSONA_COLUMN),
+        "platforms": _count_by(records, _PLATFORM_COLUMN),
+        "avg_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
+    }
+
+
+def _jaccard(a: set, b: set) -> float:
+    union = a | b
+    return len(a & b) / len(union) if union else 0.0
+
+
+def _tokens(title: str) -> set:
+    return set(_TOKEN.findall((title or "").lower()))
+
+
+def _should_merge(a: ProposedItem, b: ProposedItem) -> bool:
+    if a.type != b.type:
+        return False
+    evidence = _jaccard(set(a.evidence_refs), set(b.evidence_refs))
+    title = _jaccard(_tokens(a.title), _tokens(b.title))
+    if a.theme == b.theme:
+        return evidence >= 0.5 or title >= 0.6
+    # The same root cause surfacing under two features: slightly stricter.
+    return evidence >= 0.4 or title >= 0.55
+
+
+def merge_proposals(members: list[ProposedItem], base: ProposedItem) -> ProposedItem:
+    """Union of the evidence, the highest severity; text from ``base`` (gaps filled from others)."""
+    return ProposedItem(
+        title=base.title,
+        type=base.type,
+        category=base.category,
+        severity=max((m.severity for m in members), key=lambda s: SEVERITY_RANK.get(s, 1)),
+        evidence_refs=list(dict.fromkeys(ref for m in members for ref in m.evidence_refs)),
+        description=base.description,
+        acceptance_criteria=base.acceptance_criteria or next((m.acceptance_criteria for m in members if m.acceptance_criteria), ""),
+        business_value=base.business_value or next((m.business_value for m in members if m.business_value), ""),
+        theme=base.theme,
+    )
+
+
+def validate_and_merge(
+    proposed: list[ProposedItem], records: dict[str, EvidenceRecord]
+) -> tuple[list[GeneratedItem], dict]:
+    report = {"dropped_no_citation": 0, "invalid_ids_stripped": 0, "vocab_fixes": 0, "merged_pairs": [], "capped_dropped": 0}
+
+    cited: list[ProposedItem] = []
+    for item in proposed:
+        valid = list(dict.fromkeys(ref.strip() for ref in item.evidence_refs if ref.strip() in records))
+        report["invalid_ids_stripped"] += len([r for r in item.evidence_refs if r.strip() not in records])
+        if not valid:
+            report["dropped_no_citation"] += 1
+            continue
+        item.evidence_refs = valid
+        cited.append(item)
+
+    for item in cited:
+        if item.type not in ITEM_TYPES:
+            item.type, report["vocab_fixes"] = TYPE_FALLBACK, report["vocab_fixes"] + 1
+        if item.category not in CATEGORIES:
+            item.category, report["vocab_fixes"] = CATEGORY_FALLBACK, report["vocab_fixes"] + 1
+        if item.severity not in SEVERITIES:
+            item.severity, report["vocab_fixes"] = SEVERITY_FALLBACK, report["vocab_fixes"] + 1
+
+    merged: list[ProposedItem] = []
+    for item in cited:
+        index = next((i for i, existing in enumerate(merged) if _should_merge(existing, item)), None)
+        if index is None:
+            merged.append(item)
+            continue
+        existing = merged[index]
+        base = item if len(item.description or "") > len(existing.description or "") else existing
+        merged[index] = merge_proposals([existing, item], base)
+        report["merged_pairs"].append({"kept": existing.title, "merged": item.title})
+
+    items: list[GeneratedItem] = []
+    for item in merged:
+        evidence = [records[ref] for ref in item.evidence_refs]
+        priority, breakdown = score_and_prioritize(item.severity, item.category, item.type, evidence)
+        items.append(
+            GeneratedItem(
+                title=item.title,
+                type=item.type,
+                category=item.category,
+                severity=item.severity,
+                priority=priority,
+                priority_breakdown=breakdown,
+                theme=item.theme,
+                evidence=render_evidence(item.evidence_refs, records),
+                affected_segments=compute_segments(evidence),
+                description=item.description,
+                acceptance_criteria=item.acceptance_criteria,
+                business_value=item.business_value,
+            )
+        )
+
+    items.sort(key=lambda i: i.priority_breakdown.score, reverse=True)
+    if len(items) > MAX_ITEMS:
+        report["capped_dropped"] = len(items) - MAX_ITEMS
+        items = items[:MAX_ITEMS]
+    return items, report

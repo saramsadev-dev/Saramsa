@@ -1,72 +1,48 @@
-"""Work item generation templates. ``$feedback_data``, ``$platform_name``, ``$analysis_data``, ... are filled by the caller."""
+"""Work item templates (``string.Template`` placeholders, filled by the caller).
 
-WORK_ITEMS = """You are a senior product manager with 10+ years of experience in agile development and customer feedback analysis.
+``work_items``: one call per product feature of an analysis run, proposing evidence-cited work items
+(``$feature_name``, ``$feature_key``, ``$feature_description``, ``$segment_facts``, ``$comments``,
+``$base_items``, ``$categories``, ``$valid_ids``, ``$strength_rule``).
+"""
 
-CONTEXT: You're analyzing customer feedback to create actionable work items for the development team.
+WORK_ITEMS = """You are a senior product analyst. Turn the customer feedback below into concrete work items.
 
-FEEDBACK DATA:
-$feedback_data
+Product feature: $feature_name ($feature_key)
+Feature description: $feature_description
 
-PLATFORM: $platform_name
+Segment facts (computed from the source data; the ONLY numbers you may cite):
+$segment_facts
 
-METADATA BRACKET CONVENTION:
-Some feedback items may start with a metadata block like:
-    [Persona: P1-Analyst | Plan: Pro | Platform: Web | Feature: Stock Screener | Rating: 4/5 | User-labeled sentiment: Positive]
-    <the actual comment follows>
-Use the bracketed context to:
-  - Group and segment work items (e.g., "Pro users on iOS report X")
-  - Reference affected personas / platforms / plans in business_value and description
-  - Inform priority (low ratings + negative sentiment + Pro plan → higher priority)
-Do NOT treat the bracketed keys (Persona, Plan, Platform, Rating, User-labeled sentiment)
-as feature areas. The Feature: tag IS a feature area; the others are dimensions.
+Feedback comments (id in [brackets], full text; a [Plan: Pro | Platform: iOS] prefix is the comment's context):
+$comments
 
-PROFESSIONAL STANDARDS:
-- Use clear, specific titles that developers can understand immediately
-- Write descriptions that include user impact and business context
-- Prioritize based on customer impact, not just technical complexity
-- Include measurable acceptance criteria
-- Estimate effort realistically (1-13 story points scale)
+Produce 0 to $base_items work items for THIS feature. You may add ONE more item ONLY if it covers a
+DISTINCT critical-severity issue (money stuck/lost, wrong data or calculations, crash, security,
+billing without consent) that the others do not cover. A single comment describing such an issue
+MUST NOT be dropped for volume reasons. Each item:
+- "title": short, specific, actionable
+- "type": one of "bug", "improvement", "feature_request", "strength"
+- "category": one of $categories
+- "severity": one of "critical", "major", "moderate", "minor"; calibrate honestly:
+    critical = money stuck/lost, wrong financial data or calculations, crashes, security, billing without consent
+    major    = a core workflow is broken or unreliable for real users (works sometimes, fails often)
+    moderate = friction, gaps, or quality issues users work around (most improvement/feature asks land here)
+    minor    = polish, cosmetic, nice-to-have
+  A typical feature yields a MIX of severities; if every item you emit is critical/major, you are inflating.
+- "evidence_ids": array of comment ids that DIRECTLY support this item
+- "description": what is wrong / requested, grounded in the quoted feedback
+- "acceptance_criteria": testable criteria; do NOT invent numeric SLAs or metrics
+- "business_value": why it matters, referencing ONLY the segment facts above
 
-WORK ITEM HIERARCHY (Instagram Example):
-- **Epic**: "Photo Sharing Experience" (large initiative, 3-6 months)
-- **Feature**: "Camera Integration" (specific functionality, 2-4 weeks)  
-- **Story**: "As a user, I want to apply filters before posting" (user-facing capability, 1-2 weeks)
-- **Task**: "Update camera API to support real-time filters" (technical implementation, 2-5 days)
-- **Bug**: "Camera crashes on iPhone 12 when switching to front camera" (defect fix, 1-3 days)
-- **Change**: "Improve photo upload speed by 50%" (enhancement to existing feature, 1-2 weeks)
+HARD RULES:
+1. evidence_ids may ONLY contain ids from this list: $valid_ids. Never invent ids. Every item needs at least one.
+2. Do NOT invent metrics, percentages, revenue figures, or user counts. Only numbers present in the segment facts or in the comments themselves may appear.
+3. Severity reflects CONTENT, not volume: money stuck or lost, wrong data/calculations, or crashes are "critical" even with a single comment. Cosmetic issues are "minor".
+4. Split DISTINCT root causes into separate items; do not lump unrelated problems together.
+5. Do not pad: if the feedback supports only one real work item, return one. Zero is acceptable.
+6. $strength_rule
 
-PRIORITIZATION FRAMEWORK:
-- **Critical**: System down, data loss, security breach, affects >50% users
-- **High**: Core feature broken, significant user impact, revenue impact
-- **Medium**: Important improvements, affects <25% users, nice-to-have features
-- **Low**: Minor UI tweaks, documentation, edge cases
-
-BUSINESS VALUE LANGUAGE:
-- Quantify impact: "Reduce user churn by 15%", "Increase conversion by 8%"
-- Connect to metrics: "Improve NPS score", "Reduce support tickets"
-- Use customer language: Reference actual feedback phrases
-- Include competitive advantage: "Match competitor feature parity"
-
-Return the output in the following structured JSON format:
-{
-    "work_items": [
-        {
-            "type": "bug|task|feature|change|epic|story",
-            "title": "Clear, actionable title",
-            "description": "Detailed description of the work item (2-4 sentences)",
-            "priority": "critical|high|medium|low",
-            "$tag_field": ["tag1", "tag2", "tag3"],
-            "acceptance_criteria": "What needs to be done to complete this item",
-            "business_value": "Why this item is important",
-            "effort_estimate": "Story points or time estimate",
-            "feature_area": "Which feature this relates to"
-        }
-    ]
-}
-
-IMPORTANT: DO NOT include summary counts, totals, or aggregations. Only return the work_items array. The system will calculate all statistics in code.
-
-Only return valid JSON with no explanation or commentary."""
+Return ONLY a JSON object: {"work_items": [{...}, ...]}"""
 
 
 CLARIFICATION = """Based on the customer feedback analysis, generate clarifying questions that would help create better work items:

@@ -1,0 +1,184 @@
+"""Generating work items from a finished analysis run over HTTP (``POST .../user-stories``)."""
+
+from __future__ import annotations
+
+from sqlalchemy import text
+
+from app.features.analysis.tests.fixtures import FEEDBACK
+from app.features.workspaces.tests.fixtures import workspace_headers
+from app.jobs.runner import get_job
+
+
+def _by_feature(items: list[dict]) -> dict:
+    return {i["featureKey"]: i for i in items}
+
+
+def test_generation_creates_a_user_story_with_work_items_grounded_in_the_runs_comments(wi, llm, db):
+    story = wi.generated()
+
+    assert story["analysisRunId"] == wi.run["id"]
+    assert story["title"] == f"Work items from {wi.run['name']}"
+    assert story["workItemCount"] == 4
+    assert story["completedAt"] is not None and story["error"] is None
+    # One analyst call per feature with comments (and one for the unmapped comment), one merge call.
+    assert sorted(k for k, _ in llm.analyst_prompts) == ["__unmapped__", "delivery_time", "ios_app", "refunds"]
+    assert len(llm.merge_prompts) == 1
+    assert story["report"]["llmCalls"] == 5
+    assert story["report"]["featuresConsidered"] == 4 and story["report"]["comments"] == 6
+
+    page = wi.items(userStoryId=story["id"])
+    assert page["total"] == 4
+    items = _by_feature(page["items"])
+    assert set(items) == {"delivery_time", "refunds", "ios_app", None}
+
+    # Evidence cites real feedback items of the run; quotes and attributes come from them, not the model.
+    extractions = {e["feedbackItemId"]: e for e in wi.extractions()}
+    for item in page["items"]:
+        assert item["evidence"]
+        for evidence in item["evidence"]:
+            source = extractions[evidence["feedbackItemId"]]
+            assert evidence["quote"] == source["text"][:200]
+            assert evidence["attributes"] == source["attributes"]
+
+    delivery = items["delivery_time"]
+    assert sorted(e["quote"] for e in delivery["evidence"]) == sorted([FEEDBACK[0], FEEDBACK[3], FEEDBACK[5]])
+    assert delivery["title"] == "Fix delivery_time"
+    assert delivery["type"] == "bug"
+    assert delivery["severity"] == "major"
+    assert delivery["category"] == "reliability"
+    assert delivery["tags"] == ["Delivery Time", "reliability"]
+    assert delivery["status"] == "pending" and delivery["pushStatus"] == "not_pushed"
+    assert delivery["external"] is None
+    # Segments and priority are computed by code from the cited comments' attributes.
+    assert delivery["affectedSegments"] == {"plans": {"Pro": 1}, "personas": {}, "platforms": {}, "avgRating": 1.0}
+    breakdown = delivery["priorityBreakdown"]
+    assert breakdown["nEvidence"] == 3
+    assert breakdown["paidShare"] == round(1 / 3, 4)
+    assert breakdown["lowRatingShare"] == round(1 / 3, 4)
+    # major (3) x volume 1 + log2(4)/2 = 2 x segments 1 + 0.5/3 + 0.3/3 = 7.6 → high.
+    assert breakdown["score"] == 7.6
+    assert delivery["priority"] == "high"
+    unmapped = items[None]
+    assert [e["quote"] for e in unmapped["evidence"]] == [FEEDBACK[4]]
+    assert unmapped["tags"] == ["reliability"]
+
+    # The analyst saw each comment's context attributes, and only the comments of its feature.
+    delivery_prompt = next(p for k, p in llm.analyst_prompts if k == "delivery_time")
+    assert f"[plan: Pro | rating: 1] {FEEDBACK[0]}" in delivery_prompt
+    assert FEEDBACK[1] not in delivery_prompt
+    assert "Delivery Time (delivery_time)" in delivery_prompt
+
+    rows = db.execute(
+        text("SELECT task_type, count(*) FROM llm_usage WHERE project_id = :p AND task_type LIKE 'work_item%' GROUP BY task_type"),
+        {"p": wi.setup.project.id},
+    ).all()
+    assert dict(rows) == {"work_item_generation": 4, "work_item_merge": 1}
+    usage = wi.client.get("/api/v1/billing/usage", headers=workspace_headers(wi.setup.owner, wi.setup.workspace.id)).json()
+    assert usage["workItemGeneration"]["used"] == 1
+
+
+def test_citations_that_are_not_comments_of_the_feature_are_stripped_and_uncited_items_dropped(wi, llm):
+    def analyst(key, comments):
+        refs = [ref for ref, _ in comments]
+        return [
+            {"title": "Invented", "type": "bug", "category": "crash", "severity": "critical", "evidence_ids": ["C999"],
+             "description": "Made up.", "acceptance_criteria": "-", "business_value": "-"},
+            {"title": f"Real {key}", "type": "laser", "category": "nonsense", "severity": "apocalyptic",
+             "evidence_ids": [*refs, "C999"], "description": "Grounded.", "acceptance_criteria": "Works.",
+             "business_value": "-"},
+        ]
+
+    llm.analyst = analyst
+    story = wi.generated()
+
+    items = wi.items(userStoryId=story["id"])["items"]
+    assert sorted(i["title"] for i in items) == sorted(f"Real {k}" for k in ("delivery_time", "refunds", "ios_app", "__unmapped__"))
+    # Unknown vocabulary falls back: improvement → story, other, moderate.
+    assert {(i["type"], i["category"], i["severity"]) for i in items} == {("story", "other", "moderate")}
+    report = story["report"]
+    assert report["droppedNoCitation"] == 4
+    assert report["invalidIdsStripped"] == 8
+    assert report["vocabFixes"] == 12
+
+
+def test_semantic_merge_groups_combine_drafts_into_one_item(wi, llm):
+    # Drafts arrive in feature order: delivery_time, refunds, ios_app, unmapped.
+    llm.merge_groups = [[0, 1]]
+
+    story = wi.generated()
+
+    items = wi.items(userStoryId=story["id"])["items"]
+    assert len(items) == 3
+    merged = next(i for i in items if len(i["evidence"]) == 4)
+    assert sorted(e["quote"] for e in merged["evidence"]) == sorted([FEEDBACK[0], FEEDBACK[1], FEEDBACK[3], FEEDBACK[5]])
+    assert story["report"]["semanticMerges"][0]["kept"] == "Fix delivery_time"
+
+
+def test_quota_exhausted_refuses_generation_and_creates_nothing(wi, llm, settings):
+    settings(quota_work_items_per_month=0)
+
+    resp = wi.generate()
+
+    assert resp.status_code == 429
+    assert resp.json()["error"]["code"] == "quota_exceeded"
+    assert wi.client.get(f"{wi.url}/user-stories", headers=wi.headers()).json()["total"] == 0
+    assert wi.items()["total"] == 0
+    assert llm.analyst_prompts == []
+
+
+def test_a_run_that_has_not_finished_cannot_be_used(setup, llm, deferred_jobs):
+    setup.add_features()
+    run = setup.start(setup.paste()).json()
+    assert run["status"] == "queued"
+
+    resp = setup.client.post(f"{setup.url}/user-stories", headers=setup.headers(), json={"analysisRunId": run["id"]})
+
+    assert resp.status_code == 422
+    assert len(deferred_jobs.queued) == 1  # only the analysis run
+
+
+def test_when_every_model_call_fails_the_story_fails_without_items(wi, llm):
+    llm.analyst_status = 400
+
+    resp = wi.generate()
+
+    assert resp.status_code == 202
+    story = resp.json()
+    assert story["status"] == "failed"
+    assert "every model call failed" in story["error"]
+    assert story["workItemCount"] == 0
+    assert wi.items()["total"] == 0
+
+
+def test_the_generation_job_is_idempotent(wi, llm, deferred_jobs):
+    resp = wi.generate()
+    story = resp.json()
+    assert story["status"] == "queued"
+    assert deferred_jobs.queued == [("work_items.generate", {"user_story_id": story["id"]})]
+
+    deferred_jobs.run_next()
+    assert get_job("work_items.generate").handler({"user_story_id": story["id"]}) == {"status": "completed"}
+
+    again = wi.client.get(f"{wi.url}/user-stories/{story['id']}", headers=wi.headers()).json()
+    assert again["status"] == "completed" and again["workItemCount"] == 4
+    assert len(llm.analyst_prompts) == 4
+
+
+def test_user_stories_list_rename_and_delete(wi, llm):
+    first = wi.generated()
+    second = wi.generated()
+    url = f"{wi.url}/user-stories"
+
+    page = wi.client.get(url, headers=wi.headers(), params={"analysisRunId": wi.run["id"]}).json()
+    assert [s["id"] for s in page["items"]] == [second["id"], first["id"]]
+
+    renamed = wi.client.patch(f"{url}/{first['id']}", headers=wi.headers(), json={"title": "  Q3 backlog "})
+    assert renamed.status_code == 200 and renamed.json()["title"] == "Q3 backlog"
+
+    assert wi.client.delete(f"{url}/{first['id']}", headers=wi.headers()).status_code == 204
+    assert wi.client.get(f"{url}/{first['id']}", headers=wi.headers()).status_code == 404
+    assert wi.items()["total"] == 4  # only the second story's items remain
+
+    resp = wi.post("user-stories/bulk-delete", json={"ids": [second["id"], first["id"]]})
+    assert resp.json() == {"deleted": [second["id"]], "notFound": [first["id"]]}
+    assert wi.items()["total"] == 0
