@@ -17,9 +17,10 @@ def sync_source(payload: dict) -> dict:
     return {"new_items": added}
 
 
-@job("feedback.run_due_imports", cron="*/15 * * * *", retries=0)
+@job("feedback.run_due_imports", cron="0 * * * *", retries=0)
 def run_due_imports(payload: dict) -> dict:
-    """Every 15 minutes: queue the syncs of each project whose import schedule is due."""
+    """Hourly at :00 (every schedule slot is on the hour): queue the syncs of each project whose
+    import schedule is due. Running more often only wakes the database for nothing."""
     with session_scope() as session:
         source_ids = service.run_due_imports(session)
     return {"sources_queued": len(source_ids)}

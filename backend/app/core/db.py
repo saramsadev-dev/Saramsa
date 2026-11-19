@@ -56,6 +56,20 @@ engine: Engine = _build_engine(get_settings().database_url)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, autoflush=True)
 
 
+def direct_database_url(url: str) -> str:
+    """The direct (non-pooled) endpoint for a Neon pooled URL; other URLs unchanged.
+
+    Use it for work that needs one real session across transactions, such as the
+    migration advisory lock: Neon's pooler runs PgBouncer in transaction mode.
+    """
+    sa_url = make_url(url)
+    host = sa_url.host or ""
+    endpoint, _, rest = host.partition(".")
+    if not (endpoint.endswith("-pooler") and rest.endswith("neon.tech")):
+        return url
+    return url.replace(f"@{host}", f"@{endpoint.removesuffix('-pooler')}.{rest}", 1)
+
+
 def rebind_engine(url: str) -> Engine:
     """Point the shared engine at another database (used by the test suite)."""
     global engine

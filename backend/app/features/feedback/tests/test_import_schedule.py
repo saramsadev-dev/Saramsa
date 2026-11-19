@@ -155,7 +155,7 @@ def test_viewers_cannot_run_now(client, project_setup, make_user, add_member, ad
 
 
 def test_the_due_imports_job_runs_every_15_minutes():
-    assert registered_jobs()["feedback.run_due_imports"].cron == "*/15 * * * *"
+    assert registered_jobs()["feedback.run_due_imports"].cron == "0 * * * *"
 
 
 def test_due_schedules_sync_their_sources_and_move_to_the_next_slot(

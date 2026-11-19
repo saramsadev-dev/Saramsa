@@ -62,10 +62,24 @@ def _acquire_lock(conn, lock_id: int, timeout: float, poll_interval: float) -> N
 def migrate(target: str = "head", *, engine: Engine | None = None, lock_id: int | None = None,
             timeout: float | None = None, poll_interval: float | None = None) -> None:
     """Upgrade the database (the app's, unless ``engine`` is given) to ``target`` under the
-    migration advisory lock."""
+    migration advisory lock. The app's database is reached through its direct endpoint, not
+    Neon's transaction-mode pooler, so the session-level lock really holds."""
+    dispose = False
     if engine is None:
-        from app.core.db import engine
+        from app.core.config import get_settings
+        from app.core.db import _build_engine, direct_database_url
 
+        engine = _build_engine(direct_database_url(get_settings().database_url))
+        dispose = True
+    try:
+        _migrate_locked(engine, target, lock_id, timeout, poll_interval)
+    finally:
+        if dispose:
+            engine.dispose()
+
+
+def _migrate_locked(engine: Engine, target: str, lock_id: int | None, timeout: float | None,
+                    poll_interval: float | None) -> None:
     lock_id = lock_id if lock_id is not None else int(os.getenv("MIGRATION_LOCK_ID", DEFAULT_LOCK_ID))
     timeout = timeout if timeout is not None else float(os.getenv("MIGRATION_LOCK_TIMEOUT", "300"))
     poll_interval = poll_interval if poll_interval is not None else float(os.getenv("MIGRATION_POLL_INTERVAL", "5"))
