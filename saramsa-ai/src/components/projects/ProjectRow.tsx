@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { FloatingPanel } from '@/components/ui/floating-panel';
 import { cn } from '@/components/ui/utils';
 import type { ApiProject, ProjectSummary } from '@/types/api';
 import { TRACKERS, isTracker } from './trackers';
@@ -68,26 +69,11 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
   const [menu, setMenu] = useState<'closed' | 'menu' | 'confirm'>('closed');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const actionsRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const close = useCallback(() => setMenu('closed'), []);
   const canManage = project.role === 'owner' || project.role === 'admin';
   const link = project.externalLinks.find((l) => isTracker(l.provider));
   const tracker = link && isTracker(link.provider) ? TRACKERS[link.provider] : null;
-
-  useEffect(() => {
-    if (menu === 'closed') return;
-    const onPointer = (event: MouseEvent) => {
-      if (!actionsRef.current?.contains(event.target as Node)) setMenu('closed');
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenu('closed');
-    };
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [menu]);
 
   const confirmDelete = async () => {
     setDeleting(true);
@@ -160,9 +146,10 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
         {summary?.lastAnalysedAt ? formatRelative(summary.lastAnalysedAt) : '—'}
       </div>
 
-      <div ref={actionsRef} className="relative flex justify-end" onClick={(e) => e.stopPropagation()}>
+      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
         {canManage && (
           <button
+            ref={buttonRef}
             type="button"
             aria-label={`Actions for ${project.name}`}
             aria-haspopup="menu"
@@ -175,10 +162,12 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
         )}
 
         {menu === 'menu' && (
-          <div
+          <FloatingPanel
+            anchorRef={buttonRef}
+            onClose={close}
             role="menu"
             aria-label={`Actions for ${project.name}`}
-            className="absolute right-0 top-8 z-20 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+            className="z-50 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
           >
             <button
               type="button"
@@ -199,14 +188,16 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             >
               Delete
             </button>
-          </div>
+          </FloatingPanel>
         )}
 
         {menu === 'confirm' && (
-          <div
+          <FloatingPanel
+            anchorRef={buttonRef}
+            onClose={close}
             role="alertdialog"
             aria-label={`Delete ${project.name}?`}
-            className="absolute right-0 top-8 z-20 w-72 rounded-xl bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+            className="z-50 w-72 rounded-xl bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
           >
             <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Delete {project.name}?</p>
             <p className="mt-1 text-xs text-zinc-500">Its feedback, analyses and work items are deleted too.</p>
@@ -232,7 +223,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
                 {deleting ? 'Deleting…' : 'Delete'}
               </button>
             </div>
-          </div>
+          </FloatingPanel>
         )}
       </div>
     </div>
