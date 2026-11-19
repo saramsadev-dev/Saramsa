@@ -75,7 +75,7 @@ const TOOLS: Record<WorkProvider, Tool> = {
           <span className="grid h-4 w-4 place-items-center rounded-[3px] bg-[#E2483D]">
             <span className="h-1.5 w-1.5 rounded-full bg-white" />
           </span>
-          <span className="font-medium text-[#0C66E4] dark:text-[#579DFF]">WEB-142</span>
+          <span className="font-mono font-medium text-[#0C66E4] dark:text-[#579DFF]">WEB-142</span>
         </div>
         <h3 className={cn('mt-3', titleClass)}>{ITEM.title}</h3>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
@@ -109,7 +109,7 @@ const TOOLS: Record<WorkProvider, Tool> = {
         <span className="w-1 rounded-full bg-[#CC293D]" />
         <div className="flex-1">
           <div className="text-xs text-zinc-500">
-            <span className="font-medium text-zinc-700 dark:text-zinc-300">Bug</span> 4821
+            <span className="font-medium text-zinc-700 dark:text-zinc-300">Bug</span> <span className="font-mono">4821</span>
           </div>
           <h3 className={cn('mt-2', titleClass)}>{ITEM.title}</h3>
           <dl className="mt-4 grid grid-cols-3 gap-4 text-xs">
@@ -177,7 +177,7 @@ const TOOLS: Record<WorkProvider, Tool> = {
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <circle cx="7" cy="7" r="5.5" stroke="#a1a1aa" strokeWidth="1.5" strokeDasharray="2.2 1.6" fill="none" />
           </svg>
-          ENG-87
+          <span className="font-mono">ENG-87</span>
           <span className="ml-auto flex items-end gap-[2px]">
             <span className="h-1.5 w-[3px] rounded-sm bg-zinc-600 dark:bg-zinc-300" />
             <span className="h-2.5 w-[3px] rounded-sm bg-zinc-600 dark:bg-zinc-300" />
