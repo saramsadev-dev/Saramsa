@@ -1,51 +1,33 @@
 'use client';
 
-import { useEffect } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
-import type { AppDispatch } from '@/store/store';
 import { encryptProjectId } from '@/lib/encryption';
-import {
-  generateUserStories,
-  setDeepAnalysis,
-} from '../../../store/features/analysis/analysisSlice';
-import {
-  setCurrentProjectUserStories,
-  fetchUserStoriesByProject,
-} from '../../../store/features/userStories/userStoriesSlice';
+import type { WorkProvider } from '@/lib/providers';
+import type { UserStory, WorkItem } from '@/types/api';
+import { Button } from '../button';
 import { UserStoryList } from '../userStoryList';
 
 export interface WorkItemsPanelProps {
-  // Loading flags
   workItemsPanelLoading: boolean;
   isGeneratingUserStories: boolean;
   userStoriesLoading: boolean;
   isTaskViewLoading: boolean;
   loading: boolean;
 
-  // Project / platform context
-  selectedPlatform: 'jira' | 'azure' | string | null | undefined;
+  /** Tracker the project is linked to (label only; the server picks the link). */
+  selectedPlatform: WorkProvider | null | undefined;
   currentProjectId: string;
-  personalProjectId: string | null;
-  projectId: string | null;
-  user: any;
 
-  // Analysis data
-  loadedComments: string[] | null;
-  deepAnalysis: any;
-  currentProjectUserStories: any[] | null;
-  analysisData: any;
-
-  // Redux
-  dispatch: AppDispatch;
+  /** Work items of the displayed run's newest generation. */
+  workItems: WorkItem[];
+  userStory: UserStory | null;
+  workItemsError: string | null;
+  /** The displayed run when it can be turned into work items (finished). */
+  analysisRunId: string | null;
+  onGenerate: (runId: string) => void;
 }
 
-/**
- * Renders the "Work items" tab body of the Dashboard.
- *
- * Required state is passed as explicit props. Redux dispatch and the
- * specific thunks/actions used by the inline regenerate handlers are passed
- * through so the imperative side effects fire from this component.
- */
+/** The "Work items" tab body of the Dashboard. */
 export function WorkItemsPanel(props: WorkItemsPanelProps) {
   const {
     workItemsPanelLoading,
@@ -55,40 +37,12 @@ export function WorkItemsPanel(props: WorkItemsPanelProps) {
     loading,
     selectedPlatform,
     currentProjectId,
-    personalProjectId,
-    projectId,
-    user,
-    loadedComments,
-    deepAnalysis,
-    currentProjectUserStories,
-    analysisData,
-    dispatch,
+    workItems,
+    userStory,
+    workItemsError,
+    analysisRunId,
+    onGenerate,
   } = props;
-
-  // Side-effect: prime Redux's currentProjectUserStories from a fresh
-  // deepAnalysis on the Jira branch. Kept in a useEffect (rather than during
-  // render) so it fires after render commit; Redux holds the jira_user_story
-  // so navigating away preserves it. The displayed list is computed locally
-  // from deepAnalysis regardless of Redux state.
-  useEffect(() => {
-    if (selectedPlatform !== 'jira') return;
-    const hasDeepAnalysisWorkItems = deepAnalysis?.work_items && deepAnalysis.work_items.length > 0;
-    const hasCurrentUserStories = currentProjectUserStories && currentProjectUserStories.length > 0;
-    if (!hasDeepAnalysisWorkItems || hasCurrentUserStories) return;
-    const jiraUserStory = {
-      id: deepAnalysis.id,
-      type: deepAnalysis.type || 'user_story',
-      userId: deepAnalysis.userId,
-      projectId: deepAnalysis.projectId,
-      process_template: deepAnalysis.process_template || 'Agile',
-      platform: deepAnalysis.platform,
-      work_items: deepAnalysis.work_items,
-      summary: deepAnalysis.summary,
-      generated_at: deepAnalysis.generated_at,
-      comments_count: deepAnalysis.comments_count || 0,
-    };
-    dispatch(setCurrentProjectUserStories([jiraUserStory]));
-  }, [selectedPlatform, deepAnalysis, currentProjectUserStories, dispatch]);
 
   return (
     <div
@@ -108,7 +62,7 @@ export function WorkItemsPanel(props: WorkItemsPanelProps) {
                   {isGeneratingUserStories
                     ? 'Generating stories from your analysis…'
                     : userStoriesLoading
-                      ? 'Fetching work items for this project…'
+                      ? 'Fetching work items for this analysis…'
                       : 'Refreshing analysis and backlog…'}
                 </p>
               </div>
@@ -125,203 +79,37 @@ export function WorkItemsPanel(props: WorkItemsPanelProps) {
         </div>
       ) : (
         <div className="bg-card/80 rounded-2xl border border-border/60 p-6">
-          {selectedPlatform === 'jira' ? (
-            /* Jira User Stories View */
-            (() => {
-              return loadedComments && loadedComments.length > 0;
-            })() ? (
-              (() => {
-                // Check if we have work items in deepAnalysis OR in currentProjectUserStories
-                const hasDeepAnalysisWorkItems = deepAnalysis?.work_items && deepAnalysis.work_items.length > 0;
-                const hasCurrentUserStories = currentProjectUserStories && currentProjectUserStories.length > 0;
-                const hasAnyUserStories = hasDeepAnalysisWorkItems || hasCurrentUserStories;
-                return hasAnyUserStories ? (
-                  (() => {
-                    // Prepare user stories data for display
-                    let userStoriesToDisplay = currentProjectUserStories;
-
-                    if (hasDeepAnalysisWorkItems) {
-                      // Build the local list for display. The Redux priming
-                      // happens in the useEffect at the top of this component.
-                      const jiraUserStory = {
-                        id: deepAnalysis.id,
-                        type: deepAnalysis.type || 'user_story',
-                        userId: deepAnalysis.userId,
-                        projectId: deepAnalysis.projectId,
-                        process_template: deepAnalysis.process_template || 'Agile',
-                        platform: deepAnalysis.platform,
-                        work_items: deepAnalysis.work_items,
-                        summary: deepAnalysis.summary,
-                        generated_at: deepAnalysis.generated_at,
-                        comments_count: deepAnalysis.comments_count || 0,
-                      };
-                      userStoriesToDisplay = [jiraUserStory];
-                    }
-
-                    return (
-                      <UserStoryList
-                        userStories={userStoriesToDisplay ?? undefined}
-                        platform="jira"
-                        projectId={currentProjectId}
-                        onRegenerateAnalysis={async () => {
-                          if (loadedComments && loadedComments.length > 0) {
-                            try {
-                              // Use existing analysis data instead of calling analyzeComments again
-                              const analysisResult = analysisData;
-
-                              if (!analysisResult) {
-                                console.error('No analysis data available for Jira work item generation');
-                                return;
-                              }
-
-                              // Step 1: Get Jira project metadata
-                              let jiraProjectMetadata = null;
-                              const selectedJiraProjectId = typeof window !== 'undefined' ? localStorage.getItem('jira_selected_project') : null;
-
-                              if (selectedJiraProjectId) {
-                                try {
-                                  jiraProjectMetadata = null;
-                                } catch (e) {
-                                  console.warn('Failed to fetch Jira project metadata:', e);
-                                }
-                              }
-
-                              // Step 3: Generate work items
-                              const workItemsResult = await dispatch(generateUserStories({
-                                analysisData: analysisResult,
-                                comments: loadedComments, // Add the original comments
-                                platform: selectedPlatform === 'jira' ? 'jira' : 'azure',
-                                processTemplate: 'Agile',
-                                projectId: projectId || undefined,
-                                projectMetadata: jiraProjectMetadata,
-                              })).unwrap() as any;
-
-                              // Trigger usage badge refresh after work items generation
-                              if (typeof window !== 'undefined') {
-                                window.dispatchEvent(new Event('usage-updated'));
-                              }
-
-                              // Structure the data properly for the UserStories component
-                              if (workItemsResult && typeof workItemsResult === 'object' && workItemsResult !== null) {
-                                const structuredData = {
-                                  ...workItemsResult,
-                                  work_items: workItemsResult.work_items,
-                                  work_items_by_feature: workItemsResult.work_items_by_feature,
-                                  summary: workItemsResult.summary,
-                                };
-                                dispatch(setDeepAnalysis(structuredData));
-                              }
-                            } catch (error) {
-                              console.error('Failed to regenerate Jira analysis:', error);
-                            }
-                          }
-                        }}
-                        isAnalyzing={loading}
-                      />
-                    );
-                  })()
-                ) : (
-                  <div className="text-center py-8">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-secondary/60 rounded-full flex items-center justify-center">
-                      <Sparkles className="w-8 h-8 text-muted-foreground" />
-                    </div>
-                    <h3 className="text-lg font-medium text-foreground mb-2">
-                      No User Stories Generated
-                    </h3>
-                    <p className="text-muted-foreground mb-4">
-                      User stories will be automatically generated after you analyze feedback data.
-                    </p>
-                    <p className="text-sm text-muted-foreground/70">
-                      Go to the Dashboard tab, upload feedback data, and click "Analyze" to generate user stories.
-                    </p>
-                  </div>
-                );
-              })()
-            ) : currentProjectUserStories && currentProjectUserStories.length > 0 ? (
-              /* Show user stories even without loaded comments if they exist in Redux */
-              <UserStoryList
-                userStories={currentProjectUserStories}
-                platform="jira"
-                projectId={currentProjectId}
-                isAnalyzing={loading}
-              />
-            ) : (
-              <div className="text-center py-8">
-                <div className="w-16 h-16 mx-auto mb-4 bg-secondary/60 rounded-full flex items-center justify-center">
-                  <Sparkles className="w-8 h-8 text-muted-foreground" />
-                </div>
-                <h3 className="text-lg font-medium text-foreground mb-2">
-                  No User Stories Found
-                </h3>
-                <p className="text-muted-foreground mb-4">
-                  {loadedComments && loadedComments.length > 0
-                    ? "User stories should have been generated. Try refreshing or check the console for errors."
-                    : "No comments available. Please upload feedback data to use Jira integration."}
-                </p>
-                {process.env.NODE_ENV === 'development' && (
-                  <button
-                    onClick={() => {
-                      const effectiveProjectId = currentProjectId || personalProjectId;
-                      if (effectiveProjectId && user?.id) {
-                        const formattedProjectId = effectiveProjectId.startsWith('project_') ? effectiveProjectId.replace('project_', '') : effectiveProjectId;
-                        const userId = user.id;
-                        dispatch(fetchUserStoriesByProject({
-                          projectId: formattedProjectId,
-                          userId,
-                        }));
-                      }
-                    }}
-                    className="mt-4 px-4 py-2 bg-saramsa-brand text-white rounded-lg hover:bg-saramsa-brand-hover transition-colors text-sm"
-                  >
-                    Refresh user stories
-                  </button>
-                )}
-              </div>
-            )
+          {workItemsError && (
+            <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {workItemsError}
+            </p>
+          )}
+          {workItems.length > 0 ? (
+            <UserStoryList
+              key={`user-stories-${userStory?.id ?? 'none'}`}
+              workItems={workItems}
+              platform={selectedPlatform ?? undefined}
+              projectId={currentProjectId}
+              isAnalyzing={loading}
+            />
           ) : (
-            /* Azure User Stories View */
-            (() => {
-              // Check if we have work items in the response
-              const hasWorkItems = deepAnalysis?.work_items && deepAnalysis.work_items.length > 0;
-              const hasValidDeepAnalysis = deepAnalysis && (deepAnalysis.work_items || deepAnalysis.work_items_by_feature);
-              const hasUserStories = currentProjectUserStories && currentProjectUserStories.length > 0;
-
-              // Simplified condition - show if we have ANY work items from either source
-              const shouldShowUserStories = (hasValidDeepAnalysis && hasWorkItems) || hasUserStories;
-
-              return shouldShowUserStories ? (
-                (() => {
-                  const userStoriesToPass = hasWorkItems ? [{
-                    id: deepAnalysis.id,
-                    type: deepAnalysis.type || 'user_story',
-                    userId: deepAnalysis.userId,
-                    projectId: deepAnalysis.projectId,
-                    process_template: deepAnalysis.process_template || 'Agile',
-                    platform: deepAnalysis.platform,
-                    work_items: deepAnalysis.work_items,
-                    summary: deepAnalysis.summary,
-                    generated_at: deepAnalysis.generated_at,
-                    comments_count: deepAnalysis.comments_count || 0,
-                  }] : (currentProjectUserStories ?? undefined);
-                  console.log('[WorkItemsPanel] Passing to UserStoryList:', userStoriesToPass?.[0]?.work_items?.length, 'work items');
-                  console.log('[WorkItemsPanel] Work item IDs:', userStoriesToPass?.[0]?.work_items?.map((wi: any) => wi.id));
-                  return (
-                    <UserStoryList
-                      key={`user-stories-${deepAnalysis?.id || currentProjectUserStories?.[0]?.id || 'default'}`}
-                      userStories={userStoriesToPass}
-                      platform="azure"
-                      projectId={currentProjectId}
-                    />
-                  );
-                })()
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">
-                    No deep analysis data available. Please upload feedback data to generate user stories.
-                  </p>
-                </div>
-              )
-            })()
+            <div className="text-center py-8">
+              <div className="w-16 h-16 mx-auto mb-4 bg-secondary/60 rounded-full flex items-center justify-center">
+                <Sparkles className="w-8 h-8 text-muted-foreground" />
+              </div>
+              <h3 className="text-lg font-medium text-foreground mb-2">No work items yet</h3>
+              <p className="text-muted-foreground mb-4">
+                {userStory?.status === 'completed'
+                  ? 'The last generation for this analysis produced no work items.'
+                  : 'Work items are generated from a finished analysis.'}
+              </p>
+              {analysisRunId && (
+                <Button variant="saramsa" onClick={() => onGenerate(analysisRunId)}>
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  Generate work items
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}

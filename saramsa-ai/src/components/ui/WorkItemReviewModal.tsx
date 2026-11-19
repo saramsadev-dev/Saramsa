@@ -3,13 +3,13 @@
 import { BaseModal } from "./modals/BaseModal";
 import { Badge } from "./badge";
 import { Button } from "./button";
-import type { ActionItem } from "@/store/features/workItems/workItemsSlice";
+import type { WorkItem } from "@/types/api";
 
 interface WorkItemReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
-  items: ActionItem[];
+  items: WorkItem[];
   platformLabel: string;
   isSubmitting?: boolean;
   /** Push failure text. Rendered in place so the modal can stay open on

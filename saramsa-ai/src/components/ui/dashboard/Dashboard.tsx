@@ -9,7 +9,6 @@ import {
   fetchAnalysisHistory,
   fetchAnalysisById,
   setAnalysisData,
-  setDeepAnalysis,
   setLoadedComments,
   clearAnalysisData,
   clearError,
@@ -48,10 +47,9 @@ import {
 } from '../../../store/features/analysis/analysisSlice';
 import { fetchProjects } from '../../../store/features/projects/projectsSlice';
 import { fetchIntegrationAccounts } from '../../../store/features/integrations/integrationsSlice';
-import { 
+import {
   clearCurrentProjectUserStories,
-  setCurrentProjectUserStories,
-  fetchUserStoriesByProject
+  fetchRunWorkItems,
 } from '../../../store/features/userStories/userStoriesSlice';
 
 
@@ -128,7 +126,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   const analysisState = useSelector((state: RootState) => state.analysis);
   const {
     analysisData,
-    deepAnalysis,
     selectedAnalysisLoading: loading,
     selectedAnalysisError: error,
     loadedComments,
@@ -164,8 +161,10 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   const { accounts: integrationAccounts, loading: integrationsLoading } = useSelector((state: RootState) => state.integrations);
   const { user } = useSelector((state: RootState) => state.auth);
   const {
-    currentProjectUserStories,
+    workItems: runWorkItems,
+    story: runUserStory,
     loading: userStoriesLoading,
+    error: workItemsError,
   } = useSelector((state: RootState) => state.userStories);
 
   // Declare all refs at the top to prevent recreation on every render
@@ -173,30 +172,12 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   const lastProcessedAnalysisIdRef = useRef<string | null>(null);
   const lastHistoryProjectRef = useRef<string | null>(null);
   const initialSelectionAppliedRef = useRef<string | null>(null);
-  // Track pending setTimeout ids and the in-flight AbortController for the
-  // analysis-switch fetch so we can cancel them on unmount or when the user
-  // switches analyses faster than the network. Without this, react throws
-  // "Can't perform state update on unmounted component" warnings and the
-  // result of an abandoned fetch can overwrite the new selection's data.
-  const pendingTimeoutsRef = useRef<number[]>([]);
+  // The in-flight AbortController for the analysis-switch fetch, so an
+  // abandoned fetch can't overwrite the new selection's data.
   const analysisFetchAbortRef = useRef<AbortController | null>(null);
-  // Helper: schedule a setTimeout and track its id so the unmount-cleanup
-  // effect can clear it. Mirrors setTimeout's signature so call sites stay
-  // small.
-  const scheduleTimeout = (fn: () => void, ms: number): number => {
-    const id = window.setTimeout(() => {
-      pendingTimeoutsRef.current = pendingTimeoutsRef.current.filter(t => t !== id);
-      fn();
-    }, ms);
-    pendingTimeoutsRef.current.push(id);
-    return id;
-  };
-  // Unmount cleanup: clear any pending timeouts and abort any in-flight
-  // analysis-by-id fetch. Runs once when the component unmounts.
+  // Unmount cleanup: abort any in-flight analysis-by-id fetch.
   useEffect(() => {
     return () => {
-      for (const id of pendingTimeoutsRef.current) window.clearTimeout(id);
-      pendingTimeoutsRef.current = [];
       analysisFetchAbortRef.current?.abort();
       analysisFetchAbortRef.current = null;
     };
@@ -320,20 +301,15 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     () => isTaskViewLoading || userStoriesLoading || isGeneratingWorkItems,
     [isTaskViewLoading, userStoriesLoading, isGeneratingWorkItems]
   );
-  const selectedPlatform = useMemo((): 'azure' | 'jira' | null => {
+  // The tracker the project is linked to (first external link), if any.
+  const selectedPlatform = useMemo(() => {
     if (!projects || !projects.length) return null;
     const pid = currentProjectId || projectId || '';
-    const proj = projects.find((p: any) => p.id === pid);
-    const provider = proj?.externalLinks?.[0]?.provider;
-    return provider === 'jira' ? 'jira' : provider === 'azure' ? 'azure' : null;
+    const proj = projects.find((p) => p.id === pid);
+    return proj?.externalLinks?.[0]?.provider ?? null;
   }, [projects, currentProjectId, projectId]);
 
-  const hasGeneratedWorkItems = useMemo(
-    () =>
-      Boolean(deepAnalysis?.work_items?.length) ||
-      Boolean(currentProjectUserStories?.some((story: any) => story?.work_items?.length)),
-    [deepAnalysis, currentProjectUserStories]
-  );
+  const hasGeneratedWorkItems = runWorkItems.length > 0;
 
   // Use analysis data directly (no cumulative view)
   const activeAnalysisData = analysisData;
@@ -462,7 +438,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
 
     const tempId = makeAnalyzingId(String(Date.now()));
     dispatch(setAnalysisData(null));
-    dispatch(setDeepAnalysis(null));
     dispatch(clearCurrentProjectUserStories());
     dispatch(prependToHistory({
       id: tempId,
@@ -509,42 +484,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
       sample_comments: feature.sample_comments
     })) as LocalFeatureSentiment[];
   }, [activeAnalysisData?.analysisData?.features, editedKeywords]);
-  const userStoryFromDeepAnalysis = useMemo(() => {
-    if (!deepAnalysis?.work_items || deepAnalysis.work_items.length === 0) {
-      return null;
-    }
-
-    const derivedId =
-      deepAnalysis.id ||
-      (deepAnalysis.projectId ? `consolidated_${deepAnalysis.projectId}` : currentProjectId ? `consolidated_${currentProjectId}` : undefined);
-
-    if (!derivedId) {
-      return null;
-    }
-
-    return {
-      id: derivedId,
-      type: deepAnalysis.type || 'user_story',
-      userId: deepAnalysis.userId,
-      projectId: deepAnalysis.projectId || currentProjectId,
-      process_template: deepAnalysis.process_template || 'Agile',
-      platform: deepAnalysis.platform,
-      work_items: deepAnalysis.work_items,
-      summary: deepAnalysis.summary,
-      comments_count: deepAnalysis.comments_count || 0,
-      generated_at: deepAnalysis.createdAt || deepAnalysis.generated_at || new Date().toISOString()
-    };
-  }, [deepAnalysis]);
-
-  useEffect(() => {
-    if (!userStoryFromDeepAnalysis) return;
-    if (currentProjectUserStories && currentProjectUserStories.length > 0) return;
-
-    dispatch(setCurrentProjectUserStories([userStoryFromDeepAnalysis]));
-  }, [dispatch, userStoryFromDeepAnalysis, currentProjectUserStories]);
-  
-
-
   // Fetch projects and integration accounts on mount (guard against double-invoke in dev)
   useEffect(() => {
     if (skipBootstrapFetches) return;
@@ -577,18 +516,13 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   }, [currentProjectId, projectId, dispatch]);
 
   // Load full analysis when a historical run is selected
-  // Whenever the selected analysis changes, drop work-item state carried over
-  // from the previous analysis. currentProjectUserStories is project-scoped
-  // (not analysis-keyed) and WorkItemsPanel renders it as a fallback, so without
-  // this a prior run's work items render under a different selected analysis.
-  // Safe: a freshly-completed analysis generates its items ~100s AFTER its id
-  // becomes selected, so this only ever clears genuinely stale data.
+  // Whenever the selected analysis changes, drop the previous run's work items
+  // so they never render under a different selected analysis.
   const prevSelectedAnalysisRef = useRef<string | null>(null);
   useEffect(() => {
     const prev = prevSelectedAnalysisRef.current;
     if (prev && prev !== selectedAnalysisId) {
       dispatch(clearCurrentProjectUserStories());
-      dispatch(setDeepAnalysis(null));
     }
     prevSelectedAnalysisRef.current = selectedAnalysisId ?? null;
   }, [selectedAnalysisId, dispatch]);
@@ -616,7 +550,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     // Clear all previous analysis data synchronously to prevent showing stale work items or analysis results
     dispatch(setAnalysisData(null));
     dispatch(clearCurrentProjectUserStories());
-    dispatch(setDeepAnalysis(null));
 
     // Abort any previous in-flight fetch so a slow earlier selection can't
     // overwrite the new one. Critical when users click history entries fast.
@@ -640,7 +573,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
         console.error('Failed to load analysis:', error);
         // Clear data on error
         dispatch(setAnalysisData(null));
-        dispatch(setDeepAnalysis(null));
       } finally {
         if (!controller.signal.aborted) {
           setIsSwitchingAnalysis(false);
@@ -673,7 +605,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     dispatch(setLoadedComments(null));
     dispatch(clearCurrentProjectUserStories());
     dispatch(setSelectedAnalysisId(null));
-    dispatch(setDeepAnalysis(null));
 
     // Update the project ID after data is cleared. The fetchAnalysisHistory
     // effect (keyed on currentProjectId) loads the new project's data.
@@ -683,15 +614,15 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     }
   };
 
-  // Note: Work items are now generated dynamically and stored in deepAnalysis state
-  // No need to load from backend as they're created on-demand
-
-  // Handle deep analysis data when it's included in analysis response
+  // Load the work items generated from the displayed run.
+  const displayedRunId = analysisData?.id ?? null;
+  const displayedRunStatus = analysisData?.status;
   useEffect(() => {
-    if (analysisData && analysisData.deepAnalysis && !deepAnalysis) {
-      dispatch(setDeepAnalysis(analysisData.deepAnalysis));
-    }
-  }, [analysisData, deepAnalysis, dispatch]);
+    const pid = currentProjectId || projectId || '';
+    if (!pid || !displayedRunId || !isFetchableAnalysisId(displayedRunId)) return;
+    if (displayedRunStatus && displayedRunStatus !== 'completed' && displayedRunStatus !== 'partial') return;
+    dispatch(fetchRunWorkItems({ projectId: pid, runId: displayedRunId }));
+  }, [displayedRunId, displayedRunStatus, currentProjectId, projectId, dispatch]);
 
   // Load the comment texts of the displayed run's dataset.
   useEffect(() => {
@@ -748,7 +679,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     // a run from the new-analysis state leaves the previous results showing under the
     // in-flight progress. NOTE: Don't use clearAnalysisData() - it wipes the history!
     dispatch(setAnalysisData(null));  // Clear only current analysis data
-    dispatch(setDeepAnalysis(null));
     dispatch(clearCurrentProjectUserStories());
 
     const tempId = makeAnalyzingId(String(Date.now()));
@@ -813,231 +743,23 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
 
     // Generate work items for every finished analysis, so it still happens
     // when the user has navigated away from this analysis.
-    generateWorkItemsFromAnalysis(payload).catch(e => {
-      console.error('Background work item generation failed:', e);
-    });
+    generateWorkItemsForRun(run.id);
   }
 
-  // Generate work items from analysis data
-  async function generateWorkItemsFromAnalysis(analysisData: any) {
+  // Generate work items from a finished run. Generation reads the run's
+  // classified comments server-side and charges one work-item generation.
+  async function generateWorkItemsForRun(runId: string) {
+    const effectiveProjectId = currentProjectId || projectId || '';
+    if (!effectiveProjectId) return;
     try {
-      // Use platform derived from selected project (default to Azure for personal workspaces)
-      const currentPlatform = selectedPlatform ?? 'azure';
-      
-      // Ensure we have comments available
-      let commentsToUse = loadedComments;
-      const effectiveProjectId = currentProjectId || projectId || '';
-      if ((!commentsToUse || commentsToUse.length === 0) && effectiveProjectId && analysisData?.datasetId) {
-        try {
-          commentsToUse = await loadDatasetComments(effectiveProjectId, analysisData.datasetId);
-          dispatch(setLoadedComments(commentsToUse));
-        } catch (error) {
-          console.error('Error loading comments:', getApiErrorMessage(error));
-        }
+      await dispatch(generateUserStories({ projectId: effectiveProjectId, analysisRunId: runId })).unwrap();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('usage-updated'));
       }
-      
-      if (!commentsToUse || commentsToUse.length === 0) {
-        console.error('❌ No comments available for work item generation');
-        return;
-      }
-      if (currentPlatform === 'jira') {
-        // For Jira, follow the same flow as Azure: general analysis -> work items generation
-        
-        if (commentsToUse && commentsToUse.length > 0) {
-          // Step 1: Get Jira project metadata for better work item generation
-          let jiraProjectMetadata = null;
-          const selectedJiraProjectId = typeof window !== 'undefined' ? localStorage.getItem('jira_selected_project') : null;
-          
-          if (selectedJiraProjectId) {
-            try {
-              jiraProjectMetadata = null;
-            } catch (e) {
-              console.warn('⚠️ Failed to fetch Jira project metadata, proceeding without it:', e);
-            }
-          }
-          
-          // Step 2: Generate work items using the analysis data and Jira metadata
-          const workItemsResult: any = await dispatch(generateUserStories({
-            analysisData,
-            comments: commentsToUse, // Use the loaded comments
-            platform: 'jira',
-            processTemplate: 'Agile', // Default for Jira
-            projectId: effectiveProjectId || undefined,
-            projectMetadata: jiraProjectMetadata
-          })).unwrap();
-
-          // Trigger usage badge refresh after work items generation
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('usage-updated'));
-          }
-
-          // Fetch the persisted user stories from the backend after successful generation
-          if (effectiveProjectId && user?.id) {
-            const formattedProjectId = effectiveProjectId.startsWith('project_') ? effectiveProjectId.replace('project_', '') : effectiveProjectId;
-            
-            // Add a small delay to ensure the backend has saved the data
-            scheduleTimeout(() => {
-              dispatch(fetchUserStoriesByProject({
-                projectId: formattedProjectId,
-                userId: user.id
-              }));
-            }, 1000);
-          }
-          
-          // Set the generated work items in the store
-          if (workItemsResult?.work_items) {
-            
-            // Structure the data properly for the UserStories component
-            // The UserStoryList expects an array of user stories, so we need to wrap the response
-            const structuredData = {
-              ...(workItemsResult || {}),
-              work_items: workItemsResult.work_items,
-              work_items_by_feature: workItemsResult.work_items_by_feature,
-              summary: workItemsResult.summary
-            };
-            
-            dispatch(setDeepAnalysis(structuredData));
-            
-            // Also update the userStories state with the proper format
-            // The UserStoryList component expects userStories to be an array
-            const userStoryFormat = [{
-              id: workItemsResult.id,
-              type: workItemsResult.type || 'user_story',
-              userId: workItemsResult.userId,
-              projectId: workItemsResult.projectId,
-              platform: workItemsResult.platform,
-              work_items: workItemsResult.work_items,
-              summary: workItemsResult.summary,
-              generated_at: workItemsResult.generated_at,
-              success: workItemsResult.success
-            }];
-            
-            // Store in the userStories slice as well for proper display
-            // This ensures the UserStoryList component gets the data in the expected format
-            
-            dispatch(setDeepAnalysis(structuredData));
-          } else {
-            console.warn('⚠️ No work items in result');
-          }
-        } else {
-        }
-      } else {
-        // For Azure DevOps, use the existing logic
-        const processTemplate = (typeof window !== 'undefined') ? 
-          localStorage.getItem('azure_process_template') || 'Agile' : 'Agile';
-        
-        
-        // Check if we have comments and analysis data available
-        if (commentsToUse && commentsToUse.length > 0 && analysisData) {
-          
-          // Use existing analysis data instead of calling analyzeComments again
-          
-          // Generate work items from the existing analysis data
-          const workItemsResult: any = await dispatch(generateUserStories({
-            analysisData: analysisData,
-            comments: commentsToUse,
-            platform: (currentPlatform as 'azure' | 'jira') ?? 'azure',
-            processTemplate,
-            projectId: effectiveProjectId || undefined
-          })).unwrap();
-
-          // Trigger usage badge refresh after work items generation
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('usage-updated'));
-          }
-
-          if (workItemsResult?.work_items && workItemsResult.work_items.length > 0) {
-            // Structure the data properly for the UserStories component
-            const structuredData = {
-              ...(workItemsResult || {}),
-              work_items: workItemsResult.work_items,
-              work_items_by_feature: workItemsResult.work_items_by_feature,
-              summary: workItemsResult.summary
-            };
-            
-            dispatch(setDeepAnalysis(structuredData));
-            
-            // Fetch the persisted user stories from the backend after successful generation
-            if (effectiveProjectId && user?.id) {
-              const formattedProjectId = effectiveProjectId.startsWith('project_') ? effectiveProjectId.replace('project_', '') : effectiveProjectId;
-              
-              // Add a small delay to ensure the backend has saved the data
-              scheduleTimeout(() => {
-                dispatch(fetchUserStoriesByProject({
-                  projectId: formattedProjectId,
-                  userId: user.id
-                }));
-              }, 1000);
-            }
-          } else {
-            console.warn('No work items generated from analysis');
-          }
-        } else {
-          
-          // Fallback to old method using analysis data
-          const workItemsResult: any = await dispatch(generateUserStories({
-            analysisData,
-            comments: commentsToUse,
-            platform: (currentPlatform as 'azure' | 'jira') ?? 'azure',
-            processTemplate,
-            projectId: effectiveProjectId || undefined
-          })).unwrap();
-
-          // Trigger usage badge refresh after work items generation
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('usage-updated'));
-          }
-
-          // Set the generated work items in the store
-          if (workItemsResult?.work_items) {
-            // Structure the data properly for the UserStories component
-            const structuredData = {
-              ...(workItemsResult || {}),
-              work_items: workItemsResult.work_items,
-              work_items_by_feature: workItemsResult.work_items_by_feature,
-              summary: workItemsResult.summary
-            };
-            dispatch(setDeepAnalysis(structuredData));
-            
-            // Fetch the persisted user stories from the backend after fallback generation
-            if (effectiveProjectId && user?.id) {
-              const formattedProjectId = effectiveProjectId.startsWith('project_') ? effectiveProjectId.replace('project_', '') : effectiveProjectId;
-              
-              // Add a small delay to ensure the backend has saved the data
-              scheduleTimeout(() => {
-                dispatch(fetchUserStoriesByProject({
-                  projectId: formattedProjectId,
-                  userId: user.id
-                }));
-              }, 1000);
-            }
-          }
-        }
-      }
-      
     } catch (e: any) {
-      console.error('❌ Error generating work items:', e);
-      
-      // Show error to user for better debugging
-      const errorMessage = typeof e === 'string' ? e : e?.message || 'Unknown error occurred';
-      console.error('❌ Work item generation failed:', errorMessage);
-      
-      // You can uncomment this to show errors to users:
-      // alert(`Work item generation failed: ${errorMessage}`);
-    } finally {
-      // Fetch the persisted user stories from the backend after generation
-      const effectiveProjectId = currentProjectId || personalProjectId;
-      if (effectiveProjectId && user?.id) {
-        const formattedProjectId = effectiveProjectId.startsWith('project_') ? effectiveProjectId.replace('project_', '') : effectiveProjectId;
-        
-        // Add a small delay to ensure the backend has saved the data
-        scheduleTimeout(() => {
-          dispatch(fetchUserStoriesByProject({
-            projectId: formattedProjectId,
-            userId: user.id
-          }));
-        }, 1000);
-      }
+      const message = typeof e === 'string' ? e : getApiErrorMessage(e, 'Work item generation failed.');
+      console.error('Work item generation failed:', message);
+      toast.error(message);
     }
   }
 
@@ -1114,7 +836,7 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
 
   // Deselect the current run to return to the upload / "new analysis" state.
   // setSelectedAnalysisId(null) clears the analysis-slice display fields
-  // (analysisData/deepAnalysis/loadedComments); the user stories live in a
+  // (analysisData/loadedComments); the work items live in a
   // separate slice, so clear those explicitly.
   const handleNewAnalysis = () => {
     dispatch(setSelectedAnalysisId(null));
@@ -1452,15 +1174,17 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
                   isTaskViewLoading={isTaskViewLoading}
                   loading={loading}
                   selectedPlatform={selectedPlatform}
-                  currentProjectId={currentProjectId}
-                  personalProjectId={personalProjectId}
-                  projectId={projectId}
-                  user={user}
-                  loadedComments={loadedComments}
-                  deepAnalysis={deepAnalysis}
-                  currentProjectUserStories={currentProjectUserStories}
-                  analysisData={analysisData}
-                  dispatch={dispatch}
+                  currentProjectId={currentProjectId || projectId || ''}
+                  workItems={runWorkItems}
+                  userStory={runUserStory}
+                  workItemsError={workItemsError}
+                  analysisRunId={
+                    displayedRunId && isFetchableAnalysisId(displayedRunId) &&
+                    (displayedRunStatus === 'completed' || displayedRunStatus === 'partial')
+                      ? displayedRunId
+                      : null
+                  }
+                  onGenerate={generateWorkItemsForRun}
                 />
               )}
               </div>

@@ -29,13 +29,12 @@ describe('API base URL', () => {
     expect(API_BASE).toBe('http://127.0.0.1:8000/api/v1')
   })
 
-  test('buildApiUrl: v1 paths, legacy /api paths and absolute URLs', async () => {
+  test('buildApiUrl: v1 paths and absolute URLs', async () => {
     const { buildApiUrl } = await loadWithEnv({
       NEXT_PUBLIC_API_BASE_URL: 'https://api.example.com',
       NEXT_PUBLIC_API_URL: '',
     })
     expect(buildApiUrl('/projects/p1')).toBe('https://api.example.com/api/v1/projects/p1')
-    expect(buildApiUrl('/api/work-items/review/')).toBe('https://api.example.com/api/work-items/review/')
     expect(buildApiUrl('https://other.example.com/x')).toBe('https://other.example.com/x')
   })
 })

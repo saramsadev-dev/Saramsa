@@ -13,6 +13,8 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
+import * as workItemsApi from '@/lib/workItemsApi';
+import { setRunWorkItems } from '@/store/features/userStories/userStoriesSlice';
 import type { AnalysisData, FeatureSentiment } from '@/types/analysis';
 import type {
   AnalysisRun,
@@ -21,6 +23,8 @@ import type {
   FeedbackDataset,
   FeedbackItem,
   Page,
+  UserStory,
+  WorkItem,
 } from '@/types/api';
 import type { RootState } from '@/store/store';
 import { AnalysisLifecycleState, isFetchableAnalysisId } from '@/lib/analysisConstants';
@@ -76,7 +80,6 @@ interface AnalysisState {
 
   // Fields consumed by components that read these directly.
   analysisData: AnalysisData | null;
-  deepAnalysis: any | null;
   loadedComments: string[] | null;
 }
 
@@ -99,7 +102,6 @@ const initialState: AnalysisState = {
   projectId: null,
 
   analysisData: null,
-  deepAnalysis: null,
   loadedComments: null,
 };
 
@@ -183,7 +185,6 @@ export function runToAnalysisData(run: AnalysisRun): AnalysisData {
       positive_keywords: results?.positiveKeywords ?? [],
       negative_keywords: results?.negativeKeywords ?? [],
     },
-    work_items: [],
   };
 }
 
@@ -429,7 +430,6 @@ const analysisSlice = createSlice({
 
         // BACKWARD COMPATIBILITY - also clear old fields
         state.analysisData = null;
-        state.deepAnalysis = null;
         state.loadedComments = null;
       }
     },
@@ -521,16 +521,8 @@ const analysisSlice = createSlice({
       const data = action.payload;
       state.selectedAnalysisData = data;
       state.analysisData = data;
-      // WorkItemsPanel expects { work_items: [...] }, not just the array.
-      state.deepAnalysis = data?.work_items?.length ? { work_items: data.work_items } : null;
       // Comments belong to the run's dataset; the Dashboard reloads them.
       state.loadedComments = null;
-    },
-
-    // BACKWARD COMPATIBILITY: Dashboard calls setDeepAnalysis for work items
-    setDeepAnalysisAction: (state, action: PayloadAction<any>) => {
-      console.log(`[setDeepAnalysis] Setting deep analysis`);
-      state.deepAnalysis = action.payload;
     },
 
     // BACKWARD COMPATIBILITY: Dashboard calls setLoadedComments
@@ -551,7 +543,6 @@ const analysisSlice = createSlice({
       state.selectedAnalysisData = null;
       state.selectedAnalysisError = null;
       state.analysisData = null;
-      state.deepAnalysis = null;
       state.loadedComments = null;
     },
 
@@ -626,7 +617,6 @@ const analysisSlice = createSlice({
 
         // BACKWARD COMPATIBILITY - also clear old fields
         state.analysisData = null;
-        state.deepAnalysis = null;
         state.loadedComments = null;
       }
 
@@ -686,7 +676,6 @@ export const {
   setTaskIdForEntryAction,
   resetAnalysisState,
   setAnalysisDataAction,
-  setDeepAnalysisAction,
   setLoadedCommentsAction,
   setGeneratingWorkItemsAction,
   clearAnalysisDataAction,
@@ -714,7 +703,6 @@ export const selectCurrentTaskStatus = (state: RootState) => state.analysis.curr
 export const prependToHistory = prependToHistoryAction;
 export const removeFromHistory = removeFromHistoryAction;
 export const setAnalysisData = setAnalysisDataAction;
-export const setDeepAnalysis = setDeepAnalysisAction;
 export const setLoadedComments = setLoadedCommentsAction;
 
 // Resolve a stale "analyzing" placeholder to its terminal state.
@@ -874,79 +862,26 @@ export const analyzeComments = createAsyncThunk<
 });
 
 /**
- * Generate work items / user stories from an analysis (the "Generate" button).
- * `platform` is the work-item provider (azure/jira/asana/linear).
+ * Generate work items from a finished analysis run (the "Generate" button).
+ * Generation runs server-side as a job over the run's classified comments:
+ * start it, poll the user story, then load its items into the work-items view.
  */
-// TODO(work_items v1): legacy endpoint and payload; migrate with the work_items slice.
 export const generateUserStories = createAsyncThunk<
-  any,
-  { analysisData: any; comments: string[]; platform: string; processTemplate?: string; projectId?: string; projectMetadata?: any },
+  { story: UserStory; workItems: WorkItem[] },
+  { projectId: string; analysisRunId: string },
   { rejectValue: string }
->('analysis/generateUserStories', async (data, { rejectWithValue, dispatch }) => {
+>('analysis/generateUserStories', async ({ projectId, analysisRunId }, { rejectWithValue, dispatch, signal }) => {
   dispatch(setGeneratingWorkItemsAction(true));
   try {
-    const payload: any = {
-      analysis_data: data.analysisData,
-      comments: data.comments,
-      platform: data.platform,
-      process_template: data.processTemplate || 'Agile',
-    };
-    if (data.projectId) payload.project_id = data.projectId;
-    if (data.projectMetadata) payload.project_metadata = data.projectMetadata;
-
-    // LLM generation can be slow — 3-minute timeout.
-    const response = await apiRequest(
-      'post', endpoints.legacyWorkItems.generate(), payload, true, false, { timeout: 180000 }
-    );
-    const innerData = response.data?.data || response.data;
-    return innerData?.user_stories?.[0] || innerData;
+    const started = await workItemsApi.startGeneration(projectId, analysisRunId);
+    const story = await workItemsApi.waitForUserStory(projectId, started.id, { signal });
+    const workItems = await workItemsApi.listAllWorkItems(projectId, { userStoryId: story.id });
+    dispatch(setRunWorkItems({ runId: analysisRunId, story, workItems }));
+    return { story, workItems };
   } catch (err: any) {
-    const status = err.response?.status;
-    const body = err.response?.data;
-    const apiDetail = typeof body?.detail === 'string' ? body.detail : body?.data?.detail;
-    let errorMessage = 'Work item generation failed. Please try again.';
-    if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
-      errorMessage = 'Work item generation is taking longer than expected. Please try again or reduce the number of comments.';
-    } else if (status === 401) errorMessage = apiDetail || 'Authentication required. Please login again.';
-    else if (status === 400) errorMessage = body?.error || apiDetail || 'Invalid input data.';
-    else if (status === 429) errorMessage = apiDetail || 'Quota exceeded.';
-    else if (status === 503) errorMessage = apiDetail || 'Service unavailable. Please try again later.';
-    else if (status && status >= 500) errorMessage = apiDetail || 'Server error. Please try again later.';
-    else if (err.message) errorMessage = err.message;
-    return rejectWithValue(errorMessage);
+    return rejectWithValue(getApiErrorMessage(err, 'Work item generation failed. Please try again.'));
   } finally {
     dispatch(setGeneratingWorkItemsAction(false));
-  }
-});
-
-/**
- * Submit/push generated work items to the external tracker.
- */
-// TODO(work_items v1): legacy endpoint and payload; migrate with the work_items slice.
-export const submitUserStories = createAsyncThunk<
-  any,
-  { userId: string; projectId: string; userStories: any[]; platform: string; processTemplate?: string; time?: string },
-  { rejectValue: string }
->('analysis/submitUserStories', async (data, { rejectWithValue }) => {
-  try {
-    const payload = {
-      user_id: data.userId,
-      project_id: data.projectId,
-      user_stories: data.userStories,
-      platform: data.platform,
-      process_template: data.processTemplate || 'Agile',
-      time: data.time || new Date().toISOString(),
-    };
-    const response = await apiRequest('post', endpoints.legacyWorkItems.submit(), payload, true, false);
-    return response.data;
-  } catch (err: any) {
-    let errorMessage = 'Work item submission failed. Please try again.';
-    if (err.response?.status === 401) errorMessage = 'Authentication required. Please login again.';
-    else if (err.response?.status === 400) errorMessage = err.response?.data?.error || err.response?.data?.detail || 'Invalid input data.';
-    else if (err.response?.status === 404) errorMessage = 'Project not found. Please check your project configuration.';
-    else if (err.response?.status >= 500) errorMessage = 'Server error. Please try again later.';
-    else if (err.message) errorMessage = err.message;
-    return rejectWithValue(errorMessage);
   }
 });
 

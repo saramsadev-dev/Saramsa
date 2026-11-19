@@ -15,6 +15,7 @@ import {
   clearSelected,
   selectAll,
   setFilters,
+  saveCandidateEdits,
   type ReviewCandidate,
 } from '@/store/features/review/reviewSlice';
 import { decryptProjectId, isValidEncryptedId } from '@/lib/encryption';
@@ -24,8 +25,7 @@ import { EditCandidateDrawer } from '@/components/ui/review/EditCandidateDrawer'
 import { Button } from '@/components/ui/button';
 import { Check, Inbox } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
-import { apiRequest } from '@/lib/apiRequest';
-import { endpoints } from '@/lib/endpoints';
+import type { DismissReason, WorkItemPriority, WorkItemStatus, WorkItemUpdate } from '@/types/api';
 
 export default function ReviewQueuePage() {
   const params = useParams();
@@ -70,7 +70,7 @@ export default function ReviewQueuePage() {
     dispatch(approveCandidate({ candidateId: id, projectId })).then(refresh);
   }, [dispatch, projectId, refresh]);
 
-  const handleDismiss = useCallback((id: string, reason: string) => {
+  const handleDismiss = useCallback((id: string, reason: DismissReason) => {
     if (!projectId) return;
     dispatch(dismissCandidate({ candidateId: id, projectId, reason })).then(refresh);
   }, [dispatch, projectId, refresh]);
@@ -100,17 +100,16 @@ export default function ReviewQueuePage() {
     setVisibleCount(PAGE_SIZE);
   }, [filters, projectId]);
 
-  const handleSaveApprove = useCallback((candidate: ReviewCandidate, edits: Record<string, any>) => {
+  const handleSaveApprove = useCallback((candidate: ReviewCandidate, edits: WorkItemUpdate) => {
     if (!projectId) return;
     dispatch(approveCandidate({ candidateId: candidate.id, projectId, edits })).then(refresh);
   }, [dispatch, projectId, refresh]);
 
-  const handleSaveDraft = useCallback(async (candidateId: string, updates: Record<string, any>) => {
+  const handleSaveDraft = useCallback(async (candidateId: string, updates: WorkItemUpdate) => {
     if (!projectId) return;
-    // TODO(work_items v1)
-    await apiRequest('put', endpoints.legacyWorkItems.reviewUpdate(), { candidate_id: candidateId, project_id: projectId, updates }, true);
+    await dispatch(saveCandidateEdits({ candidateId, projectId, edits: updates }));
     refresh();
-  }, [projectId, refresh]);
+  }, [dispatch, projectId, refresh]);
 
   if (!projectId) {
     return (
@@ -132,7 +131,7 @@ export default function ReviewQueuePage() {
           <div className="flex items-center gap-2">
             <select
               value={filters.status}
-              onChange={(e) => dispatch(setFilters({ status: e.target.value }))}
+              onChange={(e) => dispatch(setFilters({ status: e.target.value as WorkItemStatus }))}
               className="rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-saramsa-brand/20"
             >
               <option value="pending">Pending</option>
@@ -142,7 +141,7 @@ export default function ReviewQueuePage() {
             </select>
             <select
               value={filters.priority}
-              onChange={(e) => dispatch(setFilters({ priority: e.target.value }))}
+              onChange={(e) => dispatch(setFilters({ priority: e.target.value as WorkItemPriority | '' }))}
               className="rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-saramsa-brand/20"
             >
               <option value="">All priorities</option>

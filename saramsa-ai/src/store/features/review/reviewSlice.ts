@@ -1,45 +1,22 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
-import { apiRequest } from '@/lib/apiRequest';
-import { endpoints } from '@/lib/endpoints';
+import * as workItemsApi from '@/lib/workItemsApi';
+import type {
+  DismissReason,
+  WorkItem,
+  WorkItemPriority,
+  WorkItemStats,
+  WorkItemStatus,
+  WorkItemUpdate,
+} from '@/types/api';
 
-export interface ReviewCandidate {
-  id: string;
-  title: string;
-  description: string;
-  priority: 'critical' | 'high' | 'medium' | 'low';
-  type: 'bug' | 'feature' | 'task';
-  feature_area?: string;
-  acceptance_criteria?: string;
-  tags?: string[];
-  status: 'pending' | 'approved' | 'dismissed' | 'snoozed' | 'merged';
-  status_changed_at?: string;
-  push_status?: 'not_pushed' | 'pushed' | 'failed';
-  external_id?: string;
-  external_url?: string;
-  comment_count?: number;
-  sentiment_percent?: number;
-  source_icon?: string;
-  createdAt: string;
-  evidence?: Array<{ text: string; source: string }>;
-}
-
-export interface ReviewStats {
-  pending: number;
-  snoozed: number;
-  /** All-time totals — the headline figures on the stats cards. */
-  approved?: number;
-  dismissed?: number;
-  /** Rolling week windows, shown as secondary context under the total. */
-  approved_this_week: number;
-  dismissed_this_week: number;
-}
+/** A work item in the review queue. */
+export type ReviewCandidate = WorkItem;
+export type ReviewStats = WorkItemStats;
 
 interface ReviewFilters {
-  status: string;
-  priority: string;
-  feature_area: string;
-  date_from: string;
-  date_to: string;
+  status: WorkItemStatus | '';
+  priority: WorkItemPriority | '';
+  featureKey: string;
 }
 
 interface ReviewState {
@@ -58,9 +35,7 @@ const initialState: ReviewState = {
   filters: {
     status: 'pending',
     priority: '',
-    feature_area: '',
-    date_from: '',
-    date_to: '',
+    featureKey: '',
   },
   selectedIds: [],
   loading: false,
@@ -72,82 +47,78 @@ export const fetchCandidates = createAsyncThunk<
   ReviewCandidate[],
   { projectId: string; filters?: Partial<ReviewFilters> }
 >('review/fetchCandidates', async ({ projectId, filters }) => {
-  const params = new URLSearchParams({ project_id: projectId });
-  if (filters?.status) params.set('status', filters.status);
-  if (filters?.priority) params.set('priority', filters.priority);
-  if (filters?.feature_area) params.set('feature_area', filters.feature_area);
-  if (filters?.date_from) params.set('date_from', filters.date_from);
-  if (filters?.date_to) params.set('date_to', filters.date_to);
-
-  // TODO(work_items v1)
-  const res = await apiRequest("get", `${endpoints.legacyWorkItems.review()}?${params.toString()}`, undefined, true);
-  return res.data?.data?.candidates || [];
+  return workItemsApi.listAllWorkItems(projectId, {
+    status: filters?.status || undefined,
+    priority: filters?.priority || undefined,
+    featureKey: filters?.featureKey || undefined,
+  });
 });
 
 export const fetchReviewStats = createAsyncThunk<ReviewStats, string>(
   'review/fetchStats',
-  async (projectId) => {
-    // TODO(work_items v1)
-    const res = await apiRequest("get", `${endpoints.legacyWorkItems.reviewStats()}?project_id=${projectId}`, undefined, true);
-    return res.data?.data;
-  }
+  async (projectId) => workItemsApi.getWorkItemStats(projectId),
 );
 
+/** Approve (optionally saving edits first). Approving no longer pushes to the tracker. */
 export const approveCandidate = createAsyncThunk<
-  any,
-  { candidateId: string; projectId: string; edits?: Record<string, any> }
+  { candidateId: string; item: WorkItem },
+  { candidateId: string; projectId: string; edits?: WorkItemUpdate }
 >('review/approve', async ({ candidateId, projectId, edits }) => {
-  // TODO(work_items v1)
-  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewApprove(), { candidate_id: candidateId, project_id: projectId, edits }, true);
-  return { candidateId, data: res.data };
+  if (edits && Object.keys(edits).length > 0) {
+    await workItemsApi.updateWorkItem(projectId, candidateId, edits);
+  }
+  const item = await workItemsApi.approveWorkItem(projectId, candidateId);
+  return { candidateId, item };
 });
 
 export const dismissCandidate = createAsyncThunk<
-  any,
-  { candidateId: string; projectId: string; reason: string }
+  { candidateId: string; item: WorkItem },
+  { candidateId: string; projectId: string; reason: DismissReason }
 >('review/dismiss', async ({ candidateId, projectId, reason }) => {
-  // TODO(work_items v1)
-  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewDismiss(), { candidate_id: candidateId, project_id: projectId, reason }, true);
-  return { candidateId, data: res.data };
+  const item = await workItemsApi.dismissWorkItem(projectId, candidateId, reason);
+  return { candidateId, item };
 });
 
 export const snoozeCandidate = createAsyncThunk<
-  any,
+  { candidateId: string; item: WorkItem },
   { candidateId: string; projectId: string; snoozeDays: number }
 >('review/snooze', async ({ candidateId, projectId, snoozeDays }) => {
-  // TODO(work_items v1)
-  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewSnooze(), { candidate_id: candidateId, project_id: projectId, snooze_days: snoozeDays }, true);
-  return { candidateId, data: res.data };
+  const item = await workItemsApi.snoozeWorkItem(projectId, candidateId, snoozeDays);
+  return { candidateId, item };
 });
 
 export const batchApprove = createAsyncThunk<
-  any,
+  { candidateIds: string[]; items: WorkItem[]; notFound: string[] },
   { candidateIds: string[]; projectId: string }
 >('review/batchApprove', async ({ candidateIds, projectId }) => {
-  // TODO(work_items v1)
-  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewBatchApprove(), { candidate_ids: candidateIds, project_id: projectId }, true);
-  return { candidateIds, data: res.data };
+  const res = await workItemsApi.bulkApproveWorkItems(projectId, candidateIds);
+  return { candidateIds, ...res };
 });
 
 /**
- * Merge one candidate into another: the source becomes status 'merged' and its
- * evidence is unioned into the target. Field names must be
- * source_candidate_id / target_candidate_id — that's what CandidateMergeView
- * validates on.
+ * Merge one item into another: the source becomes status 'merged' and its
+ * evidence is added to the target's.
  */
 export const mergeCandidates = createAsyncThunk<
-  any,
+  { sourceId: string; targetId: string; target: WorkItem },
   { sourceId: string; targetId: string; projectId: string }
 >('review/merge', async ({ sourceId, targetId, projectId }) => {
-  // TODO(work_items v1)
-  const res = await apiRequest(
-    'post',
-    endpoints.legacyWorkItems.reviewMerge(),
-    { source_candidate_id: sourceId, target_candidate_id: targetId, project_id: projectId },
-    true,
-  );
-  return { sourceId, targetId, data: res.data };
+  const target = await workItemsApi.mergeWorkItems(projectId, sourceId, targetId);
+  return { sourceId, targetId, target };
 });
+
+/** Save edits without changing the review status. */
+export const saveCandidateEdits = createAsyncThunk<
+  WorkItem,
+  { candidateId: string; projectId: string; edits: WorkItemUpdate }
+>('review/saveEdits', async ({ candidateId, projectId, edits }) =>
+  workItemsApi.updateWorkItem(projectId, candidateId, edits),
+);
+
+const removeCandidate = (state: ReviewState, id: string) => {
+  state.candidates = state.candidates.filter((c) => c.id !== id);
+  state.selectedIds = state.selectedIds.filter((s) => s !== id);
+};
 
 const reviewSlice = createSlice({
   name: 'review',
@@ -183,7 +154,7 @@ const reviewSlice = createSlice({
       })
       .addCase(fetchCandidates.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.error.message || 'Failed to fetch candidates';
+        state.error = action.error.message || 'Failed to fetch work items';
       })
       .addCase(fetchReviewStats.pending, (state) => {
         state.statsLoading = true;
@@ -198,43 +169,47 @@ const reviewSlice = createSlice({
         state.error = action.error.message || 'Failed to load review stats';
       })
       .addCase(approveCandidate.fulfilled, (state, action) => {
-        state.candidates = state.candidates.filter((c) => c.id !== action.payload.candidateId);
-        state.selectedIds = state.selectedIds.filter((id) => id !== action.payload.candidateId);
+        removeCandidate(state, action.payload.candidateId);
       })
       .addCase(approveCandidate.rejected, (state, action) => {
-        state.error = action.error.message || 'Failed to approve candidate';
+        state.error = action.error.message || 'Failed to approve work item';
       })
       .addCase(dismissCandidate.fulfilled, (state, action) => {
-        state.candidates = state.candidates.filter((c) => c.id !== action.payload.candidateId);
-        state.selectedIds = state.selectedIds.filter((id) => id !== action.payload.candidateId);
+        removeCandidate(state, action.payload.candidateId);
       })
       .addCase(dismissCandidate.rejected, (state, action) => {
-        state.error = action.error.message || 'Failed to dismiss candidate';
+        state.error = action.error.message || 'Failed to dismiss work item';
       })
       .addCase(snoozeCandidate.fulfilled, (state, action) => {
-        state.candidates = state.candidates.filter((c) => c.id !== action.payload.candidateId);
-        state.selectedIds = state.selectedIds.filter((id) => id !== action.payload.candidateId);
+        removeCandidate(state, action.payload.candidateId);
       })
       .addCase(snoozeCandidate.rejected, (state, action) => {
-        state.error = action.error.message || 'Failed to snooze candidate';
+        state.error = action.error.message || 'Failed to snooze work item';
       })
       .addCase(batchApprove.fulfilled, (state, action) => {
-        const ids = new Set(action.payload.candidateIds);
+        const ids = new Set(action.payload.items.map((i) => i.id));
         state.candidates = state.candidates.filter((c) => !ids.has(c.id));
         state.selectedIds = [];
       })
       .addCase(batchApprove.rejected, (state, action) => {
-        state.error = action.error.message || 'Failed to approve selected candidates';
+        state.error = action.error.message || 'Failed to approve selected work items';
       })
       .addCase(mergeCandidates.fulfilled, (state, action) => {
-        // Only the SOURCE leaves the pending queue (it becomes 'merged');
-        // the target stays and now carries the union of both evidence sets.
-        const { sourceId } = action.payload;
-        state.candidates = state.candidates.filter((c) => c.id !== sourceId);
-        state.selectedIds = state.selectedIds.filter((id) => id !== sourceId);
+        // Only the source leaves the queue (it becomes 'merged'); the target
+        // stays, now carrying both evidence sets.
+        removeCandidate(state, action.payload.sourceId);
+        const idx = state.candidates.findIndex((c) => c.id === action.payload.targetId);
+        if (idx >= 0) state.candidates[idx] = action.payload.target;
       })
       .addCase(mergeCandidates.rejected, (state, action) => {
-        state.error = action.error.message || 'Failed to merge candidates';
+        state.error = action.error.message || 'Failed to merge work items';
+      })
+      .addCase(saveCandidateEdits.fulfilled, (state, action) => {
+        const idx = state.candidates.findIndex((c) => c.id === action.payload.id);
+        if (idx >= 0) state.candidates[idx] = action.payload;
+      })
+      .addCase(saveCandidateEdits.rejected, (state, action) => {
+        state.error = action.error.message || 'Failed to save work item';
       });
   },
 });

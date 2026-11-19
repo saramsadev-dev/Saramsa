@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { ReviewCandidate } from '@/store/features/review/reviewSlice';
+import type { DismissReason } from '@/types/api';
 
 interface ReviewQueueItemProps {
   candidate: ReviewCandidate;
@@ -14,7 +15,7 @@ interface ReviewQueueItemProps {
   onToggleSelect: (id: string) => void;
   onApprove: (id: string) => void;
   onEdit: (candidate: ReviewCandidate) => void;
-  onDismiss: (id: string, reason: string) => void;
+  onDismiss: (id: string, reason: DismissReason) => void;
   onSnooze: (id: string, days: number) => void;
   onMerge?: (id: string) => void;
 }
@@ -30,7 +31,7 @@ const priorityConfig: Record<string, { color: string; label: string }> = {
   low: { color: 'bg-secondary text-muted-foreground', label: '4' },
 };
 
-const dismissReasons = [
+const dismissReasons: Array<{ value: DismissReason; label: string }> = [
   { value: 'not_relevant', label: 'Not relevant' },
   { value: 'already_known', label: 'Already known' },
   { value: 'will_not_fix', label: 'Will not fix' },
@@ -56,6 +57,8 @@ export function ReviewQueueItem({
   const [showDismiss, setShowDismiss] = useState(false);
   const [showSnooze, setShowSnooze] = useState(false);
   const prio = priorityConfig[candidate.priority] || priorityConfig.low;
+  // The feature name is the item's first tag.
+  const featureLabel = candidate.tags[0] || candidate.featureKey;
   const actionsRef = useRef<HTMLDivElement>(null);
 
   // Close the Dismiss/Snooze menus on outside click or Escape. Without this
@@ -108,9 +111,9 @@ export function ReviewQueueItem({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="font-semibold text-foreground truncate">{candidate.title}</h3>
-            {candidate.feature_area && (
+            {featureLabel && (
               <Badge variant="secondary" className="text-xs shrink-0 bg-secondary/80">
-                {candidate.feature_area}
+                {featureLabel}
               </Badge>
             )}
           </div>
@@ -120,10 +123,10 @@ export function ReviewQueueItem({
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          {candidate.comment_count != null && candidate.comment_count > 0 && (
+          {candidate.evidence.length > 0 && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <MessageSquare className="w-3.5 h-3.5" />
-              {candidate.comment_count}
+              {candidate.evidence.length}
             </span>
           )}
           <span className="text-xs text-muted-foreground">

@@ -15,7 +15,6 @@ import analysisReducer, {
   setTaskIdForEntry,
   cancelAnalysisTask,
   generateUserStories,
-  submitUserStories,
   analyzeComments,
   retriggerAnalysis,
   resumeInFlightTask,
@@ -87,27 +86,43 @@ describe('analysisSlice thunks (restored)', () => {
   const invoke = (thunk: any, dispatch = vi.fn()) =>
     thunk(dispatch, vi.fn(() => ({ analysis: {} })), undefined)
 
-  test('generateUserStories POSTs the creation endpoint and returns work items', async () => {
-    ;(apiRequest as any).mockResolvedValue({ data: { data: { work_items: [{ id: 'wi1' }] } } })
-    const res: any = await invoke(generateUserStories({ analysisData: { x: 1 }, comments: ['a'], platform: 'asana', projectId: 'p1' }))
-    expect(apiRequest).toHaveBeenCalledWith(
-      'post', '/api/insights/user-story-creation/',
-      expect.objectContaining({ platform: 'asana', project_id: 'p1' }),
-      true, false, expect.objectContaining({ timeout: 180000 }),
-    )
+  const story = (over: any = {}) => ({
+    id: 's1', projectId: 'p1', analysisRunId: 'run-1', title: 't', status: 'queued', error: null,
+    requestedById: null, workItemCount: 0, report: {}, createdAt: '', completedAt: null, ...over,
+  })
+  const respondTo = (routes: Record<string, any>) =>
+    (apiRequest as any).mockImplementation((method: string, path: string) => {
+      const hit = routes[`${method} ${path}`]
+      return hit instanceof Error ? Promise.reject(hit) : Promise.resolve(hit)
+    })
+
+  test('generateUserStories starts generation for the run, waits for it, then loads its items', async () => {
+    respondTo({
+      'post /projects/p1/user-stories': { data: story() },
+      'get /projects/p1/user-stories/s1': { data: story({ status: 'completed', workItemCount: 1 }) },
+      'get /projects/p1/work-items': { data: { items: [{ id: 'wi1' }], total: 1, limit: 200, offset: 0 } },
+    })
+    const dispatch = vi.fn()
+    const res: any = await invoke(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1' }), dispatch)
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/user-stories', { analysisRunId: 'run-1' })
+    expect(apiRequest).toHaveBeenCalledWith('get', '/projects/p1/work-items', expect.objectContaining({ userStoryId: 's1' }))
     expect(res.type).toContain('/fulfilled')
-    expect(res.payload.work_items[0].id).toBe('wi1')
+    expect(res.payload.workItems[0].id).toBe('wi1')
+    // The items are handed to the work-items view for this run.
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'userStories/setRunWorkItems',
+      payload: expect.objectContaining({ runId: 'run-1' }),
+    }))
   })
 
-  test('submitUserStories POSTs the submission endpoint with the platform', async () => {
-    ;(apiRequest as any).mockResolvedValue({ data: { success: true } })
-    const res: any = await invoke(submitUserStories({ userId: 'u1', projectId: 'p1', userStories: [{}], platform: 'jira' }))
-    expect(apiRequest).toHaveBeenCalledWith(
-      'post', '/api/insights/user-story-submission/',
-      expect.objectContaining({ user_id: 'u1', project_id: 'p1', platform: 'jira' }),
-      true, false,
-    )
-    expect(res.payload.success).toBe(true)
+  test('generateUserStories rejects with the failed generation error', async () => {
+    respondTo({
+      'post /projects/p1/user-stories': { data: story() },
+      'get /projects/p1/user-stories/s1': { data: story({ status: 'failed', error: 'model returned nothing' }) },
+    })
+    const res: any = await invoke(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1' }))
+    expect(res.type).toContain('/rejected')
+    expect(res.payload).toBe('model returned nothing')
   })
 
   test('cancelAnalysisTask POSTs the run cancel and transitions a real store to cancelled', async () => {
@@ -134,11 +149,13 @@ describe('analysisSlice thunks (restored)', () => {
     expect(store.getState().analysis.currentTaskId).toBeNull()
   })
 
-  test('generateUserStories rejects with the API error message', async () => {
-    ;(apiRequest as any).mockRejectedValue({ response: { status: 400, data: { error: 'bad input' } } })
-    const res: any = await invoke(generateUserStories({ analysisData: {}, comments: [], platform: 'jira' }))
+  test('generateUserStories rejects with the API error message (e.g. quota)', async () => {
+    ;(apiRequest as any).mockRejectedValue({
+      response: { status: 429, data: { error: { code: 'quota_exceeded', message: 'Work item generation quota used up', details: {} } } },
+    })
+    const res: any = await invoke(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1' }))
     expect(res.type).toContain('/rejected')
-    expect(res.payload).toBe('bad input')
+    expect(res.payload).toBe('Work item generation quota used up')
   })
 })
 
@@ -354,12 +371,14 @@ describe('analysisSlice work-item generation flag + clearAnalysisData (I2)', () 
 
   test('generateUserStories sets isGeneratingWorkItems true in-flight, false after success', async () => {
     let resolveReq: (v: any) => void = () => {}
-    ;(apiRequest as any).mockImplementation(() => new Promise(r => { resolveReq = r }))
+    ;(apiRequest as any).mockImplementationOnce(() => new Promise(r => { resolveReq = r }))
+    // After the start call: the story is complete and has no items.
+    ;(apiRequest as any).mockResolvedValue({ data: { id: 's1', status: 'completed', items: [], total: 0 } })
     const store = makeStore()
-    const p = store.dispatch(generateUserStories({ analysisData: {}, comments: [], platform: 'jira' }) as any)
+    const p = store.dispatch(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1' }) as any)
     // pending → loader on
     expect(store.getState().analysis.isGeneratingWorkItems).toBe(true)
-    resolveReq({ data: { data: { work_items: [] } } })
+    resolveReq({ data: { id: 's1', status: 'completed', items: [], total: 0 } })
     await p
     // finally → loader off
     expect(store.getState().analysis.isGeneratingWorkItems).toBe(false)
@@ -368,7 +387,7 @@ describe('analysisSlice work-item generation flag + clearAnalysisData (I2)', () 
   test('generateUserStories resets isGeneratingWorkItems on error', async () => {
     ;(apiRequest as any).mockRejectedValue({ response: { status: 500 } })
     const store = makeStore()
-    await store.dispatch(generateUserStories({ analysisData: {}, comments: [], platform: 'jira' }) as any)
+    await store.dispatch(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1' }) as any)
     expect(store.getState().analysis.isGeneratingWorkItems).toBe(false)
   })
 
@@ -378,13 +397,11 @@ describe('analysisSlice work-item generation flag + clearAnalysisData (I2)', () 
       analysisHistory: [entry({ id: 'insight_keep' })],
       analysisData: { id: 'x' } as any,
       selectedAnalysisData: { id: 'x' } as any,
-      deepAnalysis: { work_items: [] },
       loadedComments: ['c'],
     }
     const next = analysisReducer(start, clearAnalysisData())
     expect(next.analysisData).toBeNull()
     expect(next.selectedAnalysisData).toBeNull()
-    expect(next.deepAnalysis).toBeNull()
     expect(next.loadedComments).toBeNull()
     expect(next.analysisHistory).toHaveLength(1) // history untouched
   })

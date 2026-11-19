@@ -203,9 +203,7 @@ export function InsightsPanel(props: InsightsPanelProps) {
       {hasAnalysisResults && !isTaskViewLoading && (
         <div className="text-xs text-muted-foreground/70 text-right">
           Analysis from {(() => {
-            const analysisDate = activeAnalysisData?.createdAt;
-            const deepAnalysisDate = activeAnalysisData?.deepAnalysis?.generated_at;
-            const timestamp = deepAnalysisDate || analysisDate;
+            const timestamp = activeAnalysisData?.completedAt || activeAnalysisData?.createdAt;
             if (timestamp) {
               return new Date(timestamp).toLocaleDateString('en-US', {
                 year: 'numeric', month: 'long', day: 'numeric',

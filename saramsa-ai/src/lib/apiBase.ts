@@ -17,15 +17,10 @@ function serverRoot(): string {
 export const API_SERVER_ROOT: string = serverRoot();
 export const API_BASE: string = `${API_SERVER_ROOT}/api/v1`;
 
-/**
- * Resolve a path to a full URL. Absolute URLs pass through; paths starting
- * with `/api/` are taken relative to the server root (legacy, pre-v1 routes);
- * everything else is relative to `/api/v1`.
- */
+/** Resolve a path to a full URL: absolute URLs pass through, paths are relative to `/api/v1`. */
 export function buildApiUrl(pathOrUrl: string): string {
   if (!pathOrUrl) return API_BASE;
   if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
   const path = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
-  if (path.startsWith('/api/')) return `${API_SERVER_ROOT}${path}`;
   return `${API_BASE}${path}`;
 }

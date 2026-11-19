@@ -9,13 +9,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import type { ReviewCandidate } from '@/store/features/review/reviewSlice';
+import type { WorkItemPriority, WorkItemType, WorkItemUpdate } from '@/types/api';
 
 interface EditCandidateDrawerProps {
   candidate: ReviewCandidate | null;
   isOpen: boolean;
   onClose: () => void;
-  onSaveApprove: (candidate: ReviewCandidate, edits: Record<string, any>) => void;
-  onSaveDraft: (candidateId: string, updates: Record<string, any>) => void;
+  onSaveApprove: (candidate: ReviewCandidate, edits: WorkItemUpdate) => void;
+  onSaveDraft: (candidateId: string, updates: WorkItemUpdate) => void;
 }
 
 const priorityOptions = [
@@ -27,6 +28,7 @@ const priorityOptions = [
 
 const typeOptions = [
   { value: 'bug', label: 'Bug' },
+  { value: 'story', label: 'Story' },
   { value: 'feature', label: 'Feature' },
   { value: 'task', label: 'Task' },
 ];
@@ -43,8 +45,8 @@ export function EditCandidateDrawer({
     description: '',
     priority: 'medium',
     type: 'feature',
-    feature_area: '',
-    acceptance_criteria: '',
+    featureKey: '',
+    acceptanceCriteria: '',
     tags: '' as string,
   });
   const [hasChanges, setHasChanges] = useState(false);
@@ -56,8 +58,8 @@ export function EditCandidateDrawer({
         description: candidate.description || '',
         priority: candidate.priority || 'medium',
         type: candidate.type || 'feature',
-        feature_area: candidate.feature_area || '',
-        acceptance_criteria: candidate.acceptance_criteria || '',
+        featureKey: candidate.featureKey || '',
+        acceptanceCriteria: candidate.acceptanceCriteria || '',
         tags: (candidate.tags || []).join(', '),
       });
       setHasChanges(false);
@@ -69,13 +71,14 @@ export function EditCandidateDrawer({
     setHasChanges(true);
   };
 
-  const getEdits = () => ({
+  // Only fields PATCH .../work-items/{id} accepts.
+  const getEdits = (): WorkItemUpdate => ({
     title: form.title,
     description: form.description,
-    priority: form.priority,
-    type: form.type,
-    feature_area: form.feature_area,
-    acceptance_criteria: form.acceptance_criteria,
+    priority: form.priority as WorkItemPriority,
+    type: form.type as WorkItemType,
+    featureKey: form.featureKey || null,
+    acceptanceCriteria: form.acceptanceCriteria,
     tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
   });
 
@@ -162,13 +165,13 @@ export function EditCandidateDrawer({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="ed-area">Feature Area</Label>
-                  <Input id="ed-area" value={form.feature_area} onChange={(e) => update('feature_area', e.target.value)} />
+                  <Label htmlFor="ed-area">Feature key</Label>
+                  <Input id="ed-area" value={form.featureKey} onChange={(e) => update('featureKey', e.target.value)} />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="ed-ac">Acceptance Criteria</Label>
-                  <Textarea id="ed-ac" value={form.acceptance_criteria} onChange={(e) => update('acceptance_criteria', e.target.value)} rows={4} className="resize-none" />
+                  <Textarea id="ed-ac" value={form.acceptanceCriteria} onChange={(e) => update('acceptanceCriteria', e.target.value)} rows={4} className="resize-none" />
                 </div>
 
                 <div className="space-y-1.5">
@@ -183,8 +186,7 @@ export function EditCandidateDrawer({
                     <div className="space-y-2 rounded-xl border border-border/60 bg-background/40 p-4">
                       {candidate.evidence.map((ev, i) => (
                         <div key={i} className="text-sm">
-                          <p className="text-muted-foreground italic">&ldquo;{ev.text}&rdquo;</p>
-                          <p className="text-xs text-muted-foreground/70 mt-0.5">Source: {ev.source}</p>
+                          <p className="text-muted-foreground italic">&ldquo;{ev.quote}&rdquo;</p>
                         </div>
                       ))}
                     </div>

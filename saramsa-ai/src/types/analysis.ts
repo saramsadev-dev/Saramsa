@@ -56,14 +56,4 @@ export type AnalysisData = {
     positive_keywords: string[];
     negative_keywords: string[];
   };
-  deepAnalysis?: {
-    work_items?: any[];
-    work_items_by_feature?: any;
-    summary?: any;
-    process_template?: string;
-    generated_at?: string;
-    comments_count?: number;
-  };
-  /** Work items attached to this analysis (filled by the work-items flow, not by the run). */
-  work_items?: any[];
 };

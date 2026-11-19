@@ -10,33 +10,20 @@ import { Textarea } from './textarea';
 import { Label } from './label';
 import { Badge } from './badge';
 import { lockBodyScroll, unlockBodyScroll } from '@/lib/bodyScrollLock';
+import type { WorkItem } from '@/types/api';
 
-interface ActionItem {
-  id: string;
-  title: string;
-  description: string;
-  acceptance?: string;
-  isCompleted?: boolean;
-  featureId?: string;
-  type: 'feature' | 'bug' | 'change';
-  priority: 'low' | 'medium' | 'high' | 'critical';
-  tags?: string[];
-  status: 'todo' | 'in_progress' | 'done';
-  createdAt: string;
-  updatedAt: string;
-  assignee?: string;
-  dueDate?: string;
-}
+/** The work-item fields this drawer edits. */
+type EditableFields = Pick<WorkItem, 'title' | 'description' | 'acceptanceCriteria'>;
 
 interface EditActionDrawerProps {
-  action: ActionItem | null;
+  action: WorkItem | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (action: ActionItem) => void;
+  onSave: (action: WorkItem) => void;
 }
 
 export const EditActionDrawer = ({ action, isOpen, onClose, onSave }: EditActionDrawerProps) => {
-  const [formData, setFormData] = useState<ActionItem | null>(null);
+  const [formData, setFormData] = useState<WorkItem | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
   const modalRoot = typeof document !== 'undefined' ? document.body : null;
 
@@ -81,7 +68,7 @@ export const EditActionDrawer = ({ action, isOpen, onClose, onSave }: EditAction
     };
   }, [isOpen, modalRoot, hasChanges, onClose]);
 
-  const handleInputChange = (field: keyof ActionItem, value: string) => {
+  const handleInputChange = (field: keyof EditableFields, value: string) => {
     if (!formData) return;
     
     setFormData(prev => ({
@@ -188,8 +175,8 @@ export const EditActionDrawer = ({ action, isOpen, onClose, onSave }: EditAction
             </Label>
             <Textarea
               id="acceptance"
-              value={formData.acceptance || ''}
-              onChange={(e) => handleInputChange('acceptance', e.target.value)}
+              value={formData.acceptanceCriteria || ''}
+              onChange={(e) => handleInputChange('acceptanceCriteria', e.target.value)}
               placeholder="Define acceptance criteria"
               rows={5}
               className="resize-none"

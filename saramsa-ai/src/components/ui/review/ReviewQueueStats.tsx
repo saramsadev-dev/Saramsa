@@ -17,8 +17,8 @@ interface ReviewQueueStatsProps {
  */
 const statCards = [
   { key: 'pending' as const, label: 'Pending', color: 'text-saramsa-brand', weekKey: undefined },
-  { key: 'approved' as const, label: 'Approved', color: 'text-foreground', weekKey: 'approved_this_week' as const },
-  { key: 'dismissed' as const, label: 'Dismissed', color: 'text-muted-foreground', weekKey: 'dismissed_this_week' as const },
+  { key: 'approved' as const, label: 'Approved', color: 'text-foreground', weekKey: 'approvedThisWeek' as const },
+  { key: 'dismissed' as const, label: 'Dismissed', color: 'text-muted-foreground', weekKey: 'dismissedThisWeek' as const },
   { key: 'snoozed' as const, label: 'Snoozed', color: 'text-foreground', weekKey: undefined },
 ];
 

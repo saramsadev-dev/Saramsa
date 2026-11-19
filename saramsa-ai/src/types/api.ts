@@ -425,3 +425,99 @@ export type TrendsCompare = {
     change: { commentCount: number; positive: number; negative: number; neutral: number } | null;
   }>;
 };
+
+// ─── work items ──────────────────────────────────────────────────────────
+
+export type UserStoryStatus = 'queued' | 'running' | 'completed' | 'failed';
+
+export type UserStory = {
+  id: string;
+  projectId: string;
+  analysisRunId: string | null;
+  title: string;
+  status: UserStoryStatus;
+  error: string | null;
+  requestedById: string | null;
+  workItemCount: number;
+  report: Record<string, unknown>;
+  createdAt: string;
+  completedAt: string | null;
+};
+
+export type WorkItemType = 'bug' | 'story' | 'feature' | 'task';
+export type WorkItemPriority = 'critical' | 'high' | 'medium' | 'low';
+export type WorkItemStatus = 'pending' | 'approved' | 'dismissed' | 'snoozed' | 'merged';
+export type WorkItemPushStatus = 'not_pushed' | 'pushed' | 'failed';
+export type DismissReason = 'not_relevant' | 'already_known' | 'will_not_fix' | 'duplicate';
+
+export type WorkItem = {
+  id: string;
+  projectId: string;
+  userStoryId: string;
+  title: string;
+  description: string;
+  acceptanceCriteria: string;
+  businessValue: string;
+  effort: string;
+  type: WorkItemType;
+  priority: WorkItemPriority;
+  severity: 'critical' | 'major' | 'moderate' | 'minor';
+  category: string;
+  featureKey: string | null;
+  tags: string[];
+  evidence: Array<{ feedbackItemId: string; quote: string; attributes: Record<string, string> }>;
+  affectedSegments: {
+    plans: Record<string, number>;
+    personas: Record<string, number>;
+    platforms: Record<string, number>;
+    avgRating: number | null;
+  };
+  priorityBreakdown: { explanation: string; score: number; [key: string]: unknown } | null;
+  status: WorkItemStatus;
+  snoozedUntil: string | null;
+  dismissReason: DismissReason | null;
+  mergedIntoId: string | null;
+  statusChangedAt: string | null;
+  statusChangedById: string | null;
+  pushStatus: WorkItemPushStatus;
+  pushError: string | null;
+  pushedAt: string | null;
+  external: { provider: string; id: string; key: string | null; url: string | null } | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Fields `PATCH .../work-items/{id}` accepts; anything else is a 422. */
+export type WorkItemUpdate = Partial<
+  Pick<
+    WorkItem,
+    'title' | 'description' | 'acceptanceCriteria' | 'businessValue' | 'effort' | 'type' | 'priority' | 'featureKey' | 'tags'
+  >
+>;
+
+export type WorkItemStats = {
+  pending: number;
+  snoozed: number;
+  approved: number;
+  dismissed: number;
+  approvedThisWeek: number;
+  dismissedThisWeek: number;
+};
+
+export type WorkItemQualityRules = {
+  requireAcceptanceCriteria: boolean;
+  minAcceptanceCriteriaLength: number;
+  requirePriority: boolean;
+  requireTags: boolean;
+  minDescriptionLength: number;
+  allowPushWithWarnings: boolean;
+};
+
+export type QualityCheckResult = {
+  totalItems: number;
+  itemsWithIssues: number;
+  issues: Array<{ id: string; title: string; issues: Array<{ code: string; message: string }> }>;
+  allowPushWithWarnings: boolean;
+};
+
+export type BulkPushResult = { items: WorkItem[]; pushed: number; failed: number; skipped: number };

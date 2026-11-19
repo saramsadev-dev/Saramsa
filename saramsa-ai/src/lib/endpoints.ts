@@ -134,47 +134,30 @@ export const endpoints = {
     sendNow: () => '/digests/send-now',
   },
 
-  /**
-   * TODO(work_items v1): legacy (pre-v1) paths, still served from the old
-   * `/api` root. They are absolute (`/api/...`) so buildApiUrl sends them to
-   * the server root instead of `/api/v1`. A follow-up migrates them to the
-   * `/api/v1/projects/{projectId}/work-items|user-stories|...` routes.
-   */
-  legacyWorkItems: {
-    // TODO(work_items v1)
-    generate: () => '/api/insights/user-story-creation/',
-    // TODO(work_items v1)
-    submit: () => '/api/insights/user-story-submission/',
-    // TODO(work_items v1)
-    updateWorkItem: (workItemId: string) => `/api/insights/work-items/${enc(workItemId)}/update/`,
-    // TODO(work_items v1)
-    qualityRules: () => '/api/work-items/quality-rules/',
-    // TODO(work_items v1)
-    userStories: () => '/api/insights/user-stories/',
-    // TODO(work_items v1)
-    userStory: (userStoryId: string) => `/api/insights/user-stories/${enc(userStoryId)}/`,
-    // TODO(work_items v1)
-    deleteUserStory: (userStoryId: string) => `/api/insights/user-stories/${enc(userStoryId)}/delete/`,
-    // TODO(work_items v1)
-    deleteUserStoryItems: () => '/api/insights/user-stories/delete-items/',
-    // TODO(work_items v1)
-    removeUserStoryWorkItems: () => '/api/insights/user-stories/remove-work-items/',
-    // TODO(work_items v1)
-    review: () => '/api/work-items/review/',
-    // TODO(work_items v1)
-    reviewStats: () => '/api/work-items/review/stats/',
-    // TODO(work_items v1)
-    reviewApprove: () => '/api/work-items/review/approve/',
-    // TODO(work_items v1)
-    reviewDismiss: () => '/api/work-items/review/dismiss/',
-    // TODO(work_items v1)
-    reviewSnooze: () => '/api/work-items/review/snooze/',
-    // TODO(work_items v1)
-    reviewBatchApprove: () => '/api/work-items/review/batch-approve/',
-    // TODO(work_items v1)
-    reviewMerge: () => '/api/work-items/review/merge/',
-    // TODO(work_items v1)
-    reviewUpdate: () => '/api/work-items/review/update/',
+  userStories: {
+    list: (projectId: string) => `${project(projectId)}/user-stories`,
+    create: (projectId: string) => `${project(projectId)}/user-stories`,
+    detail: (projectId: string, storyId: string) => `${project(projectId)}/user-stories/${enc(storyId)}`,
+    bulkDelete: (projectId: string) => `${project(projectId)}/user-stories/bulk-delete`,
+  },
+
+  workItems: {
+    list: (projectId: string) => `${project(projectId)}/work-items`,
+    stats: (projectId: string) => `${project(projectId)}/work-items/stats`,
+    detail: (projectId: string, workItemId: string) => `${project(projectId)}/work-items/${enc(workItemId)}`,
+    approve: (projectId: string, workItemId: string) =>
+      `${project(projectId)}/work-items/${enc(workItemId)}/approve`,
+    dismiss: (projectId: string, workItemId: string) =>
+      `${project(projectId)}/work-items/${enc(workItemId)}/dismiss`,
+    snooze: (projectId: string, workItemId: string) =>
+      `${project(projectId)}/work-items/${enc(workItemId)}/snooze`,
+    push: (projectId: string, workItemId: string) => `${project(projectId)}/work-items/${enc(workItemId)}/push`,
+    bulkPush: (projectId: string) => `${project(projectId)}/work-items/push`,
+    bulkApprove: (projectId: string) => `${project(projectId)}/work-items/bulk-approve`,
+    bulkDelete: (projectId: string) => `${project(projectId)}/work-items/bulk-delete`,
+    merge: (projectId: string) => `${project(projectId)}/work-items/merge`,
+    qualityCheck: (projectId: string) => `${project(projectId)}/work-items/quality-check`,
+    qualityRules: (projectId: string) => `${project(projectId)}/work-item-quality-rules`,
   },
 } as const;
 

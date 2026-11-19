@@ -3,13 +3,13 @@
 import { BaseModal } from "./modals/BaseModal";
 import { Button } from "./button";
 import { Badge } from "./badge";
-import type { QualityReport } from "@/lib/workItemQuality";
+import type { QualityCheckResult } from "@/types/api";
 
 interface WorkItemQualityGateModalProps {
   isOpen: boolean;
   onClose: () => void;
   onProceed: () => void;
-  report: QualityReport | null;
+  report: QualityCheckResult | null;
   allowProceed: boolean;
 }
 
