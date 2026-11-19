@@ -30,6 +30,8 @@ export type FeatureSentiment = {
   name: string;
   description: string;
   sentiment: SentimentBreakdown;
+  /** Comment counts behind `sentiment`. */
+  sentiment_counts: SentimentBreakdown;
   keywords: string[];
   comment_count: number;
   sample_comments?: SampleComments;
@@ -43,6 +45,8 @@ export type AnalysisData = {
   datasetId: string | null;
   name?: string;
   status?: string;
+  /** Why the run failed or stopped early. */
+  error?: string | null;
   createdAt: string;
   completedAt?: string | null;
   /** Narrated findings of the run. */

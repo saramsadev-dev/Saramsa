@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   toggleActionSelection,
@@ -12,24 +12,15 @@ import { DeleteWorkItemsModal } from './DeleteWorkItemsModal';
 import { DashboardIntegrationModal } from './dashboard/DashboardIntegrationModal';
 import { WorkItemReviewModal } from './WorkItemReviewModal';
 import { WorkItemQualityGateModal } from './WorkItemQualityGateModal';
-import { Button } from '@/components/ui/button';
-import {
-  Edit,
-  Trash2,
-  Send,
-  ChevronRight,
-  Sparkles,
-  CheckCircle,
-} from 'lucide-react';
-import { Badge } from "./badge";
-import { Checkbox } from "./checkbox";
+import Link from "next/link";
 import { EditActionDrawer } from "./edit-action-drawer";
+import { FloatingPanel } from "./floating-panel";
+import { Check } from "./dashboard/NewAnalysisPanel";
 import apiRequest, { getApiErrorMessage } from "@/lib/apiRequest";
 import { endpoints } from "@/lib/endpoints";
-import { getRelatedInsightsForWorkItem } from "@/lib/insightTraceability";
 import { getProviderLabel, type WorkProvider } from "@/lib/providers";
 import * as workItemsApi from "@/lib/workItemsApi";
-import { sortWorkItemsByPriority, workItemPriorityNumber } from "@/lib/workItemPrioritySort";
+import { sortWorkItemsByPriority } from "@/lib/workItemPrioritySort";
 import type { QualityCheckResult, WorkItem } from "@/types/api";
 
 interface UserStoryListProps {
@@ -38,7 +29,12 @@ interface UserStoryListProps {
   /** The project's linked tracker (label only; the server picks the link). */
   platform?: WorkProvider;
   projectId?: string;
-  isAnalyzing?: boolean;
+  /** Name of the analysis the items came from. */
+  runName?: string;
+  /** Feature name by taxonomy key, for each row's subtitle. */
+  featureNames?: Record<string, string>;
+  /** Link to the project's review queue. */
+  reviewHref?: string;
 }
 
 /** Sort key: priority first, then the number of feedback comments behind the item. */
@@ -62,10 +58,12 @@ export const UserStoryList = ({
   workItems,
   platform,
   projectId,
+  runName,
+  featureNames = {},
+  reviewHref,
 }: UserStoryListProps) => {
   const dispatch = useAppDispatch();
   const { selectedActions } = useAppSelector((state) => state.workItems);
-  const { analysisData } = useAppSelector((state) => state.analysis);
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const { projects } = useAppSelector((state) => state.projects);
   const [currentProjectRole, setCurrentProjectRole] = useState<string | null>(null);
@@ -86,7 +84,6 @@ export const UserStoryList = ({
   const [rowDeleteId, setRowDeleteId] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [showIntegrationModal, setShowIntegrationModal] = useState(false);
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showQualityModal, setShowQualityModal] = useState(false);
   const [qualityReport, setQualityReport] = useState<QualityCheckResult | null>(null);
@@ -99,11 +96,6 @@ export const UserStoryList = ({
   const [error, setError] = useState<string | null>(null);
 
   const platformLabel = platform ? getProviderLabel(platform) : 'your tracker';
-
-  const insightsList = useMemo(() => {
-    const insights = analysisData?.insights;
-    return Array.isArray(insights) ? insights.map(String).filter(Boolean) : [];
-  }, [analysisData]);
 
   // Drop selections of items that are no longer listed (deleted, other run).
   const itemIdsSignature = workItems.map((w) => w.id).join(',');
@@ -132,40 +124,6 @@ export const UserStoryList = ({
       active = false;
     };
   }, [projectId, isAuthenticated]);
-
-  const relatedInsightsById = useMemo(() => {
-    const map = new Map<string, string[]>();
-    if (!insightsList.length) return map;
-    for (const item of workItems) {
-      const matches = getRelatedInsightsForWorkItem(insightsList, {
-        id: item.id,
-        title: item.title,
-        description: item.description,
-        tags: item.tags,
-        featureArea: item.tags?.[0],
-      });
-      map.set(item.id, matches.map((match) => match.item));
-    }
-    return map;
-  }, [workItems, insightsList]);
-
-  const toggleExpanded = (id: string) => {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const renderRelatedInsights = (itemId: string) => {
-    const related = relatedInsightsById.get(itemId) || [];
-    if (related.length === 0) return null;
-    return (
-      <div className="flex flex-wrap gap-1">
-        {related.slice(0, 2).map((insight, idx) => (
-          <Badge key={`${itemId}-insight-${idx}`} variant="outline" className="text-xs">
-            Insight: {insight}
-          </Badge>
-        ))}
-      </div>
-    );
-  };
 
   const getSelectedItems = () => workItems.filter((item) => selectedActions.includes(item.id));
 
@@ -246,33 +204,6 @@ export const UserStoryList = ({
     }
   };
 
-  const handleReviewClick = async () => {
-    const selected = getSelectedItems();
-    if (selected.length === 0) {
-      alert("Please select work items to push");
-      return;
-    }
-    await runPushPreflight(selected);
-  };
-
-  const handleRowPushClick = async (item: WorkItem) => {
-    const reason = selectBlockReason(item);
-    if (reason) {
-      alert(reason);
-      return;
-    }
-    await runPushPreflight([item]);
-  };
-
-  const handleDeleteSelected = () => {
-    if (selectedActions.length === 0) {
-      alert("Please select work items to delete");
-      return;
-    }
-    setRowDeleteId(null);
-    setShowDeleteModal(true);
-  };
-
   const handleRowDeleteClick = (item: WorkItem) => {
     setRowDeleteId(item.id);
     setShowDeleteModal(true);
@@ -301,314 +232,81 @@ export const UserStoryList = ({
     }
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority.toLowerCase()) {
-      case "critical":
-        return "bg-red-500 text-white";
-      case "high":
-        return "bg-orange-500 text-white";
-      case "medium":
-        return "bg-yellow-500 text-black";
-      case "low":
-        return "bg-green-500 text-white";
-      default:
-        return "bg-secondary text-secondary-foreground border border-border";
-    }
-  };
-
-  if (workItems.length === 0) {
-    return (
-      <div className="text-center py-8">
-        <div className="w-16 h-16 mx-auto mb-4 bg-secondary/60 rounded-full flex items-center justify-center">
-          <Sparkles className="w-8 h-8 text-muted-foreground" />
-        </div>
-        <h3 className="text-lg font-medium text-foreground mb-2">No work items</h3>
-        <p className="text-muted-foreground">Work items are generated from a finished analysis.</p>
-      </div>
-    );
-  }
-
-  const sortable = withCommentCount(workItems);
-  const draftItems = sortWorkItemsByPriority(sortable.filter((item) => !selectBlockReason(item)));
-  const pushedItems = sortWorkItemsByPriority(sortable.filter(isPushed));
-  const snoozedItems = sortWorkItemsByPriority(sortable.filter((item) => !isPushed(item) && item.status === 'snoozed'));
-  const dismissedItems = sortWorkItemsByPriority(sortable.filter((item) => !isPushed(item) && item.status === 'dismissed'));
-  const isPushing = pushInFlight;
-
-  const renderAccordionItem = (item: WorkItem, isSubmitted: boolean) => {
-    const isExpanded = expandedIds[item.id] === true;
-    const isSelected = selectedActions.includes(item.id);
-    const blockReason = selectBlockReason(item);
-
-    return (
-      <div
-        key={item.id}
-        className={`rounded-xl border transition-all duration-200 ${
-          isSubmitted
-            ? 'border-emerald-500/20 bg-emerald-500/5'
-            : isSelected
-            ? 'border-saramsa-brand/30 bg-saramsa-brand/5'
-            : 'border-border/60 bg-card/40'
-        }`}
-      >
-        <div
-          className="flex items-center gap-3 px-4 py-3 cursor-pointer select-none"
-          onClick={() => toggleExpanded(item.id)}
-        >
-          {!isSubmitted ? (
-            <Checkbox
-              checked={isSelected}
-              disabled={!!blockReason}
-              title={blockReason ?? undefined}
-              onCheckedChange={() => handleSelect(item)}
-              onClick={(e) => e.stopPropagation()}
-              className="shrink-0"
-            />
-          ) : (
-            <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
-          )}
-
-          <ChevronRight
-            className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${
-              isExpanded ? 'rotate-90' : ''
-            }`}
-          />
-
-          <span className="text-sm font-medium text-foreground truncate flex-1 min-w-0">
-            {item.title}
-          </span>
-
-          {workItemPriorityNumber(item.priority) !== null && (
-            <Badge
-              className={`text-[10px] px-1.5 py-0 shrink-0 tabular-nums ${getPriorityColor(item.priority)}`}
-              title={`Priority ${workItemPriorityNumber(item.priority)} (${item.priority}) — 1 is most urgent`}
-            >
-              {workItemPriorityNumber(item.priority)}
-            </Badge>
-          )}
-          {item.type && (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
-              {item.type}
-            </Badge>
-          )}
-          {isSubmitted && (
-            <Badge className="text-[10px] px-1.5 py-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300 shrink-0">
-              Pushed
-            </Badge>
-          )}
-          {item.pushStatus === 'failed' && (
-            <Badge variant="destructive" className="text-[10px] px-1.5 py-0 shrink-0" title={item.pushError ?? undefined}>
-              Push failed
-            </Badge>
-          )}
-
-          {!isSubmitted && canManageAdminActions && (
-            <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void handleRowPushClick(item);
-                }}
-                disabled={isPushing || qualityLoading}
-                className="h-6 w-6 p-0 text-muted-foreground hover:text-saramsa-brand shrink-0"
-                title="Push this work item"
-              >
-                <Send className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEdit(item);
-                }}
-                className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground shrink-0"
-                title="Edit"
-              >
-                <Edit className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRowDeleteClick(item);
-                }}
-                className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive shrink-0"
-                title="Delete this work item"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {isExpanded && (
-          <div className="px-4 pb-4 pt-1 border-t border-border/40 space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground mb-1">Description</p>
-                <p className="text-sm text-foreground/80 leading-relaxed">
-                  {item.description || 'No description.'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground mb-1">Acceptance Criteria</p>
-                <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-line">
-                  {item.acceptanceCriteria || 'Not defined.'}
-                </p>
-              </div>
-            </div>
-
-            {item.tags && item.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {item.tags.map((tag, i) => (
-                  <span key={i} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-secondary/70 text-foreground">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {item.evidence?.length > 0 && (
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground mb-1">
-                  Evidence ({item.evidence.length})
-                </p>
-                <ul className="space-y-1">
-                  {item.evidence.slice(0, 3).map((e) => (
-                    <li key={e.feedbackItemId} className="text-xs text-foreground/70 italic">
-                      &ldquo;{e.quote}&rdquo;
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {renderRelatedInsights(item.id)}
-
-            {item.pushStatus === 'failed' && item.pushError && (
-              <p className="text-xs text-destructive">Last push failed: {item.pushError}</p>
-            )}
-
-            {isSubmitted && (
-              <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
-                {item.pushedAt && (
-                  <span>Pushed {new Date(item.pushedAt).toLocaleDateString()}</span>
-                )}
-                {item.external?.key || item.external?.id ? (
-                  <span>ID: {item.external.key || item.external.id}</span>
-                ) : null}
-                {item.external?.url && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => window.open(item.external!.url!, '_blank')}
-                    className="text-xs text-emerald-600 dark:text-emerald-400 h-auto p-0"
-                  >
-                    <Send className="w-3 h-3 mr-1" />
-                    View in {item.external.provider ? getProviderLabel(item.external.provider as WorkProvider) : platformLabel}
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  };
+  const sorted = sortWorkItemsByPriority(withCommentCount(workItems));
+  const selectable = sorted.filter((item) => !selectBlockReason(item));
+  const allSelected = selectable.length > 0 && selectable.every((item) => selectedActions.includes(item.id));
+  const selectedCount = selectedActions.length;
+  const busy = pushInFlight || qualityLoading;
+  const sendLabel = busy
+    ? qualityLoading
+      ? 'Checking…'
+      : 'Sending…'
+    : selectedCount === 0
+      ? 'Select items to send'
+      : hasLinkedTracker
+        ? `Send ${selectedCount} to ${platformLabel}`
+        : `Send ${selectedCount}`;
 
   return (
-    <div className="space-y-4">
-      {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3">
-          <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="text-[15px] text-zinc-900 dark:text-zinc-100">
+          {workItems.length} work {workItems.length === 1 ? 'item' : 'items'}
         </div>
-      )}
-
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <h3 className="text-lg font-semibold text-foreground">Work Items</h3>
-          <span className="text-xs text-muted-foreground">
-            {draftItems.length} draft
-            {pushedItems.length > 0 ? `, ${pushedItems.length} pushed` : ''}
-            {dismissedItems.length > 0 ? `, ${dismissedItems.length} dismissed` : ''}
-            {snoozedItems.length > 0 ? `, ${snoozedItems.length} snoozed` : ''}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          {selectedActions.length > 0 && (
-            <span className="text-xs text-muted-foreground mr-1">{selectedActions.length} selected</span>
-          )}
-          {canManageAdminActions && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleDeleteSelected}
-                disabled={selectedActions.length === 0}
-                className="text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-800 dark:hover:bg-red-900/20 h-8 text-xs"
-              >
-                <Trash2 className="w-3.5 h-3.5 mr-1" />
-                Delete selected
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleReviewClick}
-                disabled={selectedActions.length === 0 || isPushing || qualityLoading}
-                className="bg-gradient-to-r from-saramsa-gradient-from to-saramsa-gradient-to hover:from-saramsa-brand-hover hover:to-saramsa-gradient-to text-white h-8 text-xs px-3"
-              >
-                {isPushing || qualityLoading ? (
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>{qualityLoading ? 'Checking...' : 'Pushing...'}</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1.5">
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{hasLinkedTracker ? 'Review & Push' : 'Configure & Push'}</span>
-                  </div>
-                )}
-              </Button>
-            </>
-          )}
-        </div>
+        {runName && <div className="text-xs text-zinc-500">from {runName}</div>}
+        <div className="flex-1" />
+        {reviewHref && (
+          <Link href={reviewHref} className="text-sm text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200">
+            Review queue
+          </Link>
+        )}
+        {canManageAdminActions && selectable.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                allSelected
+                  ? dispatch(clearSelectedActions())
+                  : selectable.forEach((item) => !selectedActions.includes(item.id) && dispatch(toggleActionSelection(item.id)))
+              }
+              className="text-sm text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+            >
+              {allSelected ? 'Clear selection' : 'Select all'}
+            </button>
+            <button
+              type="button"
+              disabled={selectedCount === 0 || busy}
+              onClick={() => void runPushPreflight(getSelectedItems())}
+              className={`flex h-9 items-center rounded-lg px-4 text-sm font-medium transition ${
+                selectedCount > 0 && !busy
+                  ? 'bg-orange-500 text-zinc-950 hover:bg-orange-400'
+                  : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
+              }`}
+            >
+              {sendLabel}
+            </button>
+          </>
+        )}
       </div>
 
-      {draftItems.length > 0 && (
-        <div className="space-y-1.5">
-          {draftItems.map((item) => renderAccordionItem(item, false))}
-        </div>
-      )}
+      {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      {pushedItems.length > 0 && (
-        <div className="space-y-1.5 pt-2">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Pushed to {platformLabel}
-          </p>
-          {pushedItems.map((item) => renderAccordionItem(item, true))}
-        </div>
-      )}
-
-      {snoozedItems.length > 0 && (
-        <div className="space-y-1.5 pt-2 opacity-60">
-          <p className="text-xs font-semibold text-amber-500 uppercase tracking-wider">
-            Snoozed ({snoozedItems.length})
-          </p>
-          {snoozedItems.map((item) => renderAccordionItem(item, true))}
-        </div>
-      )}
-
-      {dismissedItems.length > 0 && (
-        <div className="space-y-1.5 pt-2 opacity-40">
-          <p className="text-xs font-semibold text-red-400 uppercase tracking-wider">
-            Dismissed ({dismissedItems.length})
-          </p>
-          {dismissedItems.map((item) => renderAccordionItem(item, true))}
-        </div>
-      )}
+      <div className="mt-5 overflow-hidden rounded-xl bg-white ring-1 ring-zinc-200 dark:bg-transparent dark:ring-zinc-800">
+        {sorted.map((item, i) => (
+          <WorkItemRow
+            key={item.id}
+            item={item}
+            first={i === 0}
+            feature={(item.featureKey && featureNames[item.featureKey]) || item.category || ''}
+            selected={selectedActions.includes(item.id)}
+            selectable={canManageAdminActions && !selectBlockReason(item)}
+            canManage={canManageAdminActions}
+            onToggle={() => handleSelect(item)}
+            onEdit={() => handleEdit(item)}
+            onDelete={() => handleRowDeleteClick(item)}
+          />
+        ))}
+      </div>
 
       <EditActionDrawer
         action={editingItem}
@@ -679,3 +377,144 @@ export const UserStoryList = ({
     </div>
   );
 };
+
+const PRIORITY_CLASS: Record<string, string> = {
+  critical: 'text-red-600 dark:text-red-400',
+  high: 'text-red-600 dark:text-red-400',
+  medium: 'text-amber-600 dark:text-amber-400',
+  low: 'text-zinc-500',
+};
+
+const STATUS_LABEL: Partial<Record<WorkItem['status'], string>> = {
+  dismissed: 'Dismissed',
+  snoozed: 'Snoozed',
+  merged: 'Merged',
+};
+
+interface WorkItemRowProps {
+  item: WorkItem;
+  first: boolean;
+  feature: string;
+  selected: boolean;
+  selectable: boolean;
+  canManage: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+function WorkItemRow({ item, first, feature, selected, selectable, canManage, onToggle, onEdit, onDelete }: WorkItemRowProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement | null>(null);
+  const priority = (item.priority ?? '').toLowerCase();
+  const externalKey = item.external?.key || item.external?.id;
+
+  return (
+    <div
+      className={`group flex items-center gap-4 px-4 py-3.5 transition hover:bg-zinc-50 sm:px-5 dark:hover:bg-[#111113] ${
+        first ? '' : 'border-t border-zinc-200 dark:border-zinc-800/70'
+      } ${selectable ? 'cursor-pointer' : ''}`}
+      onClick={selectable ? onToggle : undefined}
+      role={selectable ? 'checkbox' : undefined}
+      aria-checked={selectable ? selected : undefined}
+      tabIndex={selectable ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (selectable && (e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault();
+          onToggle();
+        }
+      }}
+    >
+      <span className={selectable ? '' : 'invisible'}>
+        <Check on={selected && selectable} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm text-zinc-900 dark:text-zinc-100">{item.title}</div>
+        {feature && <div className="mt-0.5 truncate text-xs text-zinc-500">{feature}</div>}
+      </div>
+      <span className={`hidden shrink-0 text-xs capitalize sm:inline ${PRIORITY_CLASS[priority] ?? 'text-zinc-500'}`}>{priority}</span>
+      <span className="w-20 shrink-0 text-right sm:w-24">
+        {isPushed(item) ? (
+          item.external?.url ? (
+            <a
+              href={item.external.url}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-mono text-xs text-[#0c66e4] hover:underline dark:text-[#4c9aff]"
+            >
+              {externalKey || 'Sent'}
+            </a>
+          ) : (
+            <span className="font-mono text-xs text-[#0c66e4] dark:text-[#4c9aff]">{externalKey || 'Sent'}</span>
+          )
+        ) : item.pushStatus === 'failed' ? (
+          <span className="text-xs text-red-600 dark:text-red-400" title={item.pushError ?? undefined}>
+            Send failed
+          </span>
+        ) : (
+          <span className="text-xs text-zinc-400 dark:text-zinc-600">{STATUS_LABEL[item.status] ?? 'Not sent'}</span>
+        )}
+      </span>
+      {canManage && (
+        <span className="w-6 shrink-0">
+          {!isPushed(item) && (
+            <button
+              ref={menuRef}
+              type="button"
+              aria-label={`Actions for ${item.title}`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen((o) => !o);
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+              className={`grid h-6 w-6 place-items-center rounded-md text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 ${
+                menuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              }`}
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="3" cy="8" r="1.3" fill="currentColor" />
+                <circle cx="8" cy="8" r="1.3" fill="currentColor" />
+                <circle cx="13" cy="8" r="1.3" fill="currentColor" />
+              </svg>
+            </button>
+          )}
+        </span>
+      )}
+      {menuOpen && (
+        <FloatingPanel
+          anchorRef={menuRef}
+          onClose={() => setMenuOpen(false)}
+          role="menu"
+          aria-label={`Actions for ${item.title}`}
+          className="z-50 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              onEdit();
+            }}
+            className="block w-full px-3 py-1.5 text-left text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/80"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              onDelete();
+            }}
+            className="block w-full px-3 py-1.5 text-left text-red-600 transition hover:bg-zinc-100 dark:text-red-400 dark:hover:bg-zinc-800/80"
+          >
+            Delete
+          </button>
+        </FloatingPanel>
+      )}
+    </div>
+  );
+}

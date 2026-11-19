@@ -150,6 +150,11 @@ export function runToAnalysisData(run: AnalysisRun): AnalysisData {
       negative: f.sentiment.negative,
       neutral: f.sentiment.neutral,
     },
+    sentiment_counts: {
+      positive: f.sentimentCounts?.positive ?? 0,
+      negative: f.sentimentCounts?.negative ?? 0,
+      neutral: f.sentimentCounts?.neutral ?? 0,
+    },
     keywords: f.keywords ?? [],
     comment_count: f.commentCount,
     sample_comments: {
@@ -165,6 +170,7 @@ export function runToAnalysisData(run: AnalysisRun): AnalysisData {
     datasetId: run.datasetId,
     name: run.name,
     status: run.status,
+    error: run.error,
     createdAt: run.completedAt ?? run.createdAt,
     completedAt: run.completedAt,
     insights: results?.insights ?? [],

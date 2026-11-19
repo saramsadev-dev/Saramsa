@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch, RootState } from "@/store/store";
@@ -15,7 +15,6 @@ import { DashboardComponent } from "@/components/ui/dashboard/Dashboard";
 import {
   decryptProjectId,
   isValidEncryptedId,
-  encryptProjectId,
 } from "@/lib/encryption";
 import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -122,21 +121,6 @@ export default function ProjectDashboardPage() {
     }
   }, [projectId, projects, dispatch, projectsLoading]);
 
-  // Handle project selection from dropdown (when user changes project)
-  const handleProjectSelect = useCallback(
-    (newProjectId: string) => {
-      try {
-        const encryptedId = encryptProjectId(newProjectId);
-        router.replace(`/projects/${encryptedId}/dashboard/`);
-      } catch (error) {
-        console.error("Failed to navigate to new project:", error);
-        // Fallback to unencrypted ID
-        router.replace(`/projects/${newProjectId}/dashboard/`);
-      }
-    },
-    [router]
-  );
-
   // Enhanced DashboardComponent with project selection handling
   const EnhancedDashboard = useMemo(() => {
     if (!project || !isInitialized) return null;
@@ -144,13 +128,11 @@ export default function ProjectDashboardPage() {
 
     return (
       <DashboardComponent
-        skipBootstrapFetches
-        onProjectSelect={handleProjectSelect}
         initialProjectId={project.id}
         initialSelectedAnalysisId={selectedAnalysisId}
       />
     );
-  }, [project?.id, isInitialized, handleProjectSelect, searchParams]);
+  }, [project?.id, isInitialized, searchParams]);
 
   // Loading state - only show full screen loader for initial project loading
   // Analysis loading is handled within the Dashboard component itself

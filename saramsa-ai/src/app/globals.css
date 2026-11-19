@@ -368,3 +368,9 @@ body::before {
 .animate-particle-float {
   animation: particle-float 4s ease-in-out infinite;
 }
+
+/* Indeterminate progress line of a running analysis. */
+@keyframes run-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
