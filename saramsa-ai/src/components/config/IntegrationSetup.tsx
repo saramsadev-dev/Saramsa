@@ -254,6 +254,10 @@ export function IntegrationSetup() {
 
   useEffect(() => {
     forceUnlockBodyScroll();
+    // ?tool=<provider> (from Settings > Work item tools) picks the tool to show.
+    const requested = new URLSearchParams(window.location.search).get('tool');
+    const preselected = (ORDER as string[]).includes(requested ?? '') ? (requested as WorkProvider) : null;
+    if (preselected) setCurrent(preselected);
     let cancelled = false;
     listIntegrationAccounts()
       .then((list) => {
@@ -264,7 +268,7 @@ export function IntegrationSetup() {
         }
         setAccounts(byProvider);
         const firstConnected = ORDER.find((p) => byProvider[p]);
-        if (firstConnected) setCurrent(firstConnected);
+        if (firstConnected && !preselected) setCurrent(firstConnected);
       })
       .catch(() => {
         // Nothing is shown as connected; connecting still reports its own errors.

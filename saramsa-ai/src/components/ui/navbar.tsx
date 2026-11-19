@@ -42,6 +42,12 @@ export function Navbar() {
               workspacesError={workspacesError}
               switchWorkspace={switchWorkspace}
             />
+            {pathname?.startsWith('/settings') && (
+              <>
+                <Separator />
+                <span className="truncate px-2 py-1 text-sm text-zinc-900 dark:text-zinc-100">Settings</span>
+              </>
+            )}
             {projectId && (
               <>
                 <Separator />

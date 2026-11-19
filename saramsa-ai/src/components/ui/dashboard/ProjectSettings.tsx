@@ -16,7 +16,7 @@ import { shortDate } from './ProjectOverview';
 
 type AssignableRole = 'viewer' | 'editor' | 'admin';
 
-const WORKSPACE_INTEGRATIONS_HREF = '/settings?tab=integrations';
+const WORKSPACE_INTEGRATIONS_HREF = '/settings?tab=tools';
 const sectionTitle = 'text-sm font-medium text-zinc-900 dark:text-zinc-100';
 const rows = 'mt-3 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800';
 const row = 'flex items-center gap-4 py-3';

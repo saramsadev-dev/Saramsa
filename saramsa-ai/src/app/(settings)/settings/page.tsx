@@ -1,26 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Bot, Building2, CreditCard, PlugZap, UserRound } from "lucide-react";
-import { IntegrationsPage } from "@/components/ui/settings/IntegrationsPage";
-import { WorkspacePage } from "@/components/ui/settings/WorkspacePage";
+import { useEffect, useState } from "react";
+import { cn } from "@/components/ui/utils";
+import { AccountSection } from "@/components/ui/settings/AccountSection";
+import { BillingSection } from "@/components/ui/settings/BillingSection";
+import { FeedbackSourcesSection, WorkItemToolsSection } from "@/components/ui/settings/ConnectionsSections";
+import { MembersSection } from "@/components/ui/settings/MembersSection";
 import { PromptSettingsPage } from "@/components/ui/settings/PromptSettingsPage";
-import { GeneralPage } from "@/components/ui/settings/GeneralPage";
-import { BillingPage } from "@/components/ui/settings/BillingPage";
+import { WorkspaceSection } from "@/components/ui/settings/WorkspaceSection";
+import { SETTINGS_NAV, tabFromQuery, type SettingsTab } from "@/components/ui/settings/tabs";
 import { useAuth } from "@/lib/useAuth";
-
-type TabKey = "general" | "workspace" | "billing" | "integrations" | "prompts";
 
 /** Master switch for the Prompts settings tab. Off while the raw prompt text
  *  is considered internal. Nothing else needs changing to restore it. */
 const SHOW_PROMPT_SETTINGS = false;
-
-type TabDef = {
-  key: TabKey;
-  label: string;
-  Icon: typeof UserRound;
-  description: string;
-};
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -35,105 +28,79 @@ export default function SettingsPage() {
   // Temporarily hidden: this tab renders our raw system/technical prompts in
   // the UI. The page component is deliberately left in place — flip this to
   // `true` to bring the tab back (see settings/PromptSettingsPage.tsx).
-  // Hiding it here covers the tab strip, the ?tab=prompts deep link, and the
+  // Hiding it here covers the menu, the ?tab=prompts deep link, and the
   // rendered panel; the /work-items/prompts API is unaffected.
   const canSeePrompts = SHOW_PROMPT_SETTINGS && isSuperadmin;
-  const [activeTab, setActiveTab] = useState<TabKey>("general");
+  const [activeTab, setActiveTab] = useState<SettingsTab | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "workspace" || tab === "integrations" || tab === "billing" || tab === "general") {
-      setActiveTab(tab);
-    } else if (tab === "prompts" && canSeePrompts) {
-      setActiveTab("prompts");
-    } else if (tab === "profile") {
-      setActiveTab("general");
-    }
+    setActiveTab(tabFromQuery(new URLSearchParams(window.location.search), canSeePrompts));
   }, [canSeePrompts]);
 
-  const tabs = useMemo<TabDef[]>(
-    () => {
-      const list: TabDef[] = [
-        { key: "general", label: "General", Icon: UserRound, description: "Account" },
-        { key: "workspace", label: "Workspace", Icon: Building2, description: "Members & invites" },
-        { key: "billing", label: "Billing", Icon: CreditCard, description: "Subscription" },
-        { key: "integrations", label: "Integrations", Icon: PlugZap, description: "Connected apps" },
-      ];
-      if (canSeePrompts) {
-        list.push({ key: "prompts", label: "Prompts", Icon: Bot, description: "AI overrides" });
-      }
-      return list;
-    },
-    [canSeePrompts],
-  );
+  const nav = canSeePrompts
+    ? [...SETTINGS_NAV, { group: "Platform", items: [{ key: "prompts" as const, label: "Prompts" }] }]
+    : SETTINGS_NAV;
 
-  const handleSelect = (key: TabKey) => {
+  const select = (key: SettingsTab) => {
     setActiveTab(key);
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      params.set("tab", key);
-      const newUrl = `${window.location.pathname}?${params.toString()}`;
-      window.history.replaceState({}, "", newUrl);
-    }
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", key);
+    window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-background text-foreground">
-      <div className="max-w-screen-2xl mx-auto px-4 py-8 sm:px-6 lg:px-6 lg:py-14">
-        <header className="mb-8 lg:mb-12">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">Settings</h1>
-          <p className="text-sm text-muted-foreground mt-2">
-            Manage your account, workspace, and connected integrations.
-          </p>
-        </header>
-
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-16">
-          <aside className="lg:w-60 lg:flex-shrink-0">
-            {/* Mobile: horizontal scroll. Desktop: vertical sticky sidebar. */}
-            <nav
-              aria-label="Settings sections"
-              className="lg:sticky lg:top-8 -mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto lg:overflow-visible"
-            >
-              <ul className="flex lg:flex-col gap-1 lg:gap-1 min-w-max lg:min-w-0">
-                {tabs.map(({ key, label, Icon }) => {
-                  const selected = activeTab === key;
-                  return (
-                    <li key={key}>
-                      <button
-                        type="button"
-                        onClick={() => handleSelect(key)}
-                        aria-current={selected ? "page" : undefined}
-                        className={`group w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap lg:whitespace-normal ${
-                          selected
-                            ? "bg-secondary text-foreground"
-                            : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-                        }`}
-                      >
-                        <Icon
-                          className={`h-4 w-4 flex-shrink-0 transition-colors ${
-                            selected ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span>{label}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          </aside>
-
-          <main className="flex-1 min-w-0">
-            {activeTab === "general" && <GeneralPage />}
-            {activeTab === "workspace" && <WorkspacePage />}
-            {activeTab === "billing" && <BillingPage />}
-            {activeTab === "integrations" && <IntegrationsPage />}
-            {activeTab === "prompts" && canSeePrompts && <PromptSettingsPage />}
-          </main>
+    <div className="flex h-full flex-col bg-background text-foreground sm:flex-row">
+      <nav
+        aria-label="Settings"
+        className="flex-none overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-4 py-2 sm:w-[240px] sm:overflow-y-auto sm:border-b-0 sm:border-r sm:px-3 sm:py-5 dark:border-zinc-800 dark:bg-[#0d0d0f]"
+      >
+        <div className="flex min-w-max gap-1 sm:block sm:min-w-0">
+          {nav.map(({ group, items }, gi) => (
+            <div key={group} role="group" aria-labelledby={`settings-group-${gi}`} className="flex gap-1 sm:block">
+              <div
+                id={`settings-group-${gi}`}
+                className={cn(
+                  "hidden px-3 pb-2 text-[11px] font-medium uppercase tracking-[.08em] text-zinc-500 sm:block",
+                  gi ? "mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-800/80" : "pt-1",
+                )}
+              >
+                {group}
+              </div>
+              {items.map(({ key, label }) => {
+                const selected = activeTab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => select(key)}
+                    aria-current={selected ? "page" : undefined}
+                    className={cn(
+                      "block w-full whitespace-nowrap rounded-lg px-3 py-[7px] text-left text-[14px] transition",
+                      selected
+                        ? "bg-zinc-200/70 font-medium text-zinc-900 dark:bg-zinc-800/70 dark:text-zinc-50"
+                        : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
-      </div>
+      </nav>
+
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 lg:px-12">
+        <div className={activeTab === "members" ? "max-w-[1060px]" : "max-w-[720px]"}>
+          {activeTab === "account" && <AccountSection />}
+          {activeTab === "workspace" && <WorkspaceSection />}
+          {activeTab === "members" && <MembersSection />}
+          {activeTab === "billing" && <BillingSection />}
+          {activeTab === "sources" && <FeedbackSourcesSection />}
+          {activeTab === "tools" && <WorkItemToolsSection />}
+          {activeTab === "prompts" && canSeePrompts && <PromptSettingsPage />}
+        </div>
+      </main>
     </div>
   );
 }
