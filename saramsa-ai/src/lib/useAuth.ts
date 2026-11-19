@@ -65,6 +65,9 @@ export function useAuth(): HookResult {
         const storedUser = getStoredUser();
 
         if (!tokens) {
+          // Redux-persist may still hold an authenticated state from an
+          // earlier session; without a token it is stale, so drop it.
+          if (!cancelled) dispatch(sliceLogout());
           return;
         }
 

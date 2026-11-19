@@ -374,7 +374,8 @@ export function logout(): void {
       localStorage.removeItem(key);
     }
 
-    if (window.location.pathname !== LOGIN_PATH) {
+    // trailingSlash is on, so the login page's pathname is "/login/".
+    if (!window.location.pathname.startsWith(LOGIN_PATH)) {
       window.location.href = LOGIN_PATH;
     }
   }
