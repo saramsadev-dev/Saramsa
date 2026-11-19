@@ -48,7 +48,7 @@ def _build_engine(url: str) -> Engine:
         max_overflow=settings.db_max_overflow,
         pool_pre_ping=True,
         pool_recycle=settings.db_pool_recycle_seconds,
-        connect_args={"connect_timeout": 10, "application_name": "saramsa"},
+        connect_args={"connect_timeout": 10, "application_name": "saramsa", "options": "-c timezone=UTC"},
     )
 
 
