@@ -65,6 +65,9 @@ class DatasetInfo:
     source_id: uuid.UUID | None
     item_count: int
     created_at: datetime
+    #: The item ``attributes`` key holding each row's feature/category label, when the upload
+    #: had such a column (it seeds the project's feature taxonomy).
+    category_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -455,6 +458,7 @@ def get_dataset(session: Session, dataset_id: uuid.UUID, *, project_id: uuid.UUI
     dataset = repo.find_dataset(session, dataset_id)
     if dataset is None or dataset.project_id != project_id:
         raise NotFound("Dataset not found")
+    upload = repo.uploads_of(session, [dataset.id]).get(dataset.id)
     return DatasetInfo(
         id=dataset.id,
         project_id=dataset.project_id,
@@ -463,6 +467,7 @@ def get_dataset(session: Session, dataset_id: uuid.UUID, *, project_id: uuid.UUI
         source_id=dataset.source_id,
         item_count=repo.count_items(session, dataset.id),
         created_at=dataset.created_at,
+        category_key=columns.attribute_key(upload.category_column) if upload and upload.category_column else None,
     )
 
 

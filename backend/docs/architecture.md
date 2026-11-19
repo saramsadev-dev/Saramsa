@@ -224,3 +224,21 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   only, and PII masking of the text through Azure AI Language when `PII_MASKING_ENABLED` (fail-open:
   a failed call stores the text unmasked with `pii_masked = false`). Tests mock the Language service
   by setting `app.features.feedback.pii.transport` (`fake_pii` fixture).
+
+## Product features
+
+- `from app.features.product_features import get_active_taxonomy, discover_taxonomy, should_regenerate, record_analysis, ...`
+  — the features ("aspects" in legacy) a project's feedback is classified into, as a versioned
+  taxonomy with one active version. `get_active_taxonomy(session, project_id) -> TaxonomyInfo | None`;
+  `TaxonomyInfo.features` is a tuple of `ProductFeature(key, name, description, keywords)`: store
+  `key` per comment, show and prompt with `name` as is (never re-case it), give the classifier
+  `description`.
+- `discover_taxonomy(session, project_id, dataset_id, *, context, extend=False)` discovers the
+  features in a dataset and saves a new active version (no commit). With no taxonomy yet, an
+  upload's category column (2-30 labels, `DatasetInfo.category_key`) is used without a model call.
+  `DISCOVERY_METHOD=sample` (default: one call over an evenly spread 300-comment sample) or
+  `cluster` (embed every comment, UMAP + HDBSCAN, name each cluster; `DISCOVERY_*` settings).
+- After classifying, `should_regenerate(taxonomy, mapping_rate, force=...)` says `KEEP` (70%+
+  mapped), `EXTEND` (30-70%, or 10-30% during the cooldown) or `REPLACE` (10-30% after it, under
+  10% always). Replacing an existing taxonomy starts a cooldown: 24 hours and 3 analyses
+  (`record_analysis`) before the next replacement. Users may force one through the API.

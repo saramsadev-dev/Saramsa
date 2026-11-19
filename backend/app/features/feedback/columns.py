@@ -163,10 +163,12 @@ def build_items(rows: list[dict[str, Any]], classification: Classification) -> t
     """One item per row with feedback text; returns (items, rows skipped for having none).
 
     One text column gives its value as is; several give ``Label: value`` parts joined by a blank
-    line (blank parts left out) so the analysis can tell them apart. Context columns become
-    attributes keyed by the lower_snake column name.
+    line (blank parts left out) so the analysis can tell them apart. Context columns and the
+    category column become attributes keyed by the lower_snake column name.
     """
     columns = classification.text_columns
+    category = [classification.category_column] if classification.category_column else []
+    kept = list(dict.fromkeys([*classification.context_columns, *category]))
     items: list[ItemDraft] = []
     skipped = 0
     for row in rows:
@@ -178,6 +180,6 @@ def build_items(rows: list[dict[str, Any]], classification: Classification) -> t
             text = parts[0][1]
         else:
             text = "\n\n".join(f"{_label(c)}: {value}" for c, value in parts)
-        attributes = {attribute_key(c): row[c] for c in classification.context_columns if c in row}
+        attributes = {attribute_key(c): row[c] for c in kept if c in row}
         items.append(ItemDraft(text=text, attributes=attributes))
     return items, skipped

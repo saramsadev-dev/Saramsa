@@ -101,6 +101,16 @@ class Settings(BaseSettings):
     pii_masking_language: str = "en"
     pii_masking_timeout_seconds: float = 30.0
 
+    # Product-feature discovery. "sample": one model call over an evenly spread sample of the
+    # feedback; "cluster": embed every comment, cluster (UMAP + HDBSCAN), name each cluster.
+    discovery_method: Literal["sample", "cluster"] = "sample"
+    # Cluster method: below this many comments it asks the model directly instead of clustering.
+    discovery_min_for_cluster: int = 30
+    discovery_min_cluster_size: int = 5
+    discovery_umap_neighbors: int = 15
+    discovery_umap_components: int = 10
+    discovery_max_features: int = 12
+
     # Monthly quotas per workspace; a workspace's subscription may override them.
     quota_analysis_per_month: int = 50
     quota_work_items_per_month: int = 100

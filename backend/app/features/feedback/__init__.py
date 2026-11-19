@@ -5,7 +5,8 @@ Public interface for other slices (the analysis slice reads feedback only throug
 
 - ``get_dataset(session, dataset_id, *, project_id) -> DatasetInfo``: ``id``, ``project_id``,
   ``name``, ``kind`` (``upload`` / ``manual`` / ``source``), ``source_id``, ``item_count``,
-  ``created_at``. ``NotFound`` (404) unless the dataset belongs to ``project_id``.
+  ``created_at``, ``category_key`` (the ``attributes`` key of an upload's feature/category column,
+  or None). ``NotFound`` (404) unless the dataset belongs to ``project_id``.
 - ``iter_items(session, dataset_id, *, batch_size=1000) -> Iterator[FeedbackItemInfo]``: every item
   in dataset order (``id``, ``text``, ``author``, ``posted_at``, ``attributes``, ``external_id``).
   ``attributes`` carries the context columns of an upload (plan, platform, rating...) by
