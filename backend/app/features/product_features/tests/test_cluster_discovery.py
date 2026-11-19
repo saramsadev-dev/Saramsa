@@ -83,6 +83,7 @@ def _comments(per_topic: int) -> list[str]:
     return out
 
 
+@pytest.mark.slow
 def test_cluster_discovery_groups_similar_comments_into_features(setup, cluster_azure, usage_records):
     comments = _comments(20)  # 60 comments, 3 topics, interleaved
     dataset_id = setup.paste(comments)
