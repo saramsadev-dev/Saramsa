@@ -1,6 +1,8 @@
 """Operational commands.
 
     python -m app.cli migrate          upgrade the database to the latest revision
+    python -m app.cli create-admin --email E --password P --workspace NAME
+                                       first account on a fresh database (registration is invite-only)
 
 ``migrate`` runs ``alembic upgrade head`` while holding a PostgreSQL advisory lock,
 so instances that start together (several App Service instances, API + worker)
@@ -80,11 +82,31 @@ def migrate(target: str = "head", *, engine: Engine | None = None, lock_id: int 
             conn.commit()
 
 
+def create_admin(*, email: str, password: str, workspace: str, first_name: str = "", last_name: str = "") -> None:
+    """Create a platform admin who owns a new workspace (registration is invite-only,
+    so the first account on a fresh database comes from here)."""
+    from app.core.db import session_scope
+    from app.features.identity import create_user
+    from app.features.workspaces import create_workspace
+
+    with session_scope() as session:
+        user = create_user(session, email=email, password=password, first_name=first_name, last_name=last_name)
+        user.is_platform_admin = True
+        create_workspace(session, user, name=workspace)
+    logger.info("Created platform admin %s owning workspace %r", user.email, workspace)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     p_migrate = sub.add_parser("migrate", help="apply Alembic migrations under an advisory lock")
     p_migrate.add_argument("target", nargs="?", default="head", help="revision to upgrade to (default: head)")
+    p_admin = sub.add_parser("create-admin", help="create a platform admin who owns a new workspace")
+    p_admin.add_argument("--email", required=True)
+    p_admin.add_argument("--password", required=True)
+    p_admin.add_argument("--workspace", required=True, help="name of the workspace the admin will own")
+    p_admin.add_argument("--first-name", default="")
+    p_admin.add_argument("--last-name", default="")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
@@ -93,6 +115,15 @@ def main(argv: list[str] | None = None) -> int:
             migrate(args.target)
         except MigrationLockTimeout as exc:
             logger.error("%s", exc)
+            return 1
+    elif args.command == "create-admin":
+        from app.core.errors import AppError
+
+        try:
+            create_admin(email=args.email, password=args.password, workspace=args.workspace,
+                         first_name=args.first_name, last_name=args.last_name)
+        except AppError as exc:
+            logger.error("%s", exc.message)
             return 1
     return 0
 

@@ -18,6 +18,7 @@ from app.features.workspaces.dependencies import CurrentWorkspace, get_current_w
 from app.features.workspaces.models import ROLES
 from app.features.workspaces.service import (
     WorkspaceContext,
+    create_workspace,
     get_member_role,
     is_member,
     on_workspace_delete,
@@ -28,6 +29,7 @@ __all__ = [
     "ROLES",
     "CurrentWorkspace",
     "WorkspaceContext",
+    "create_workspace",
     "get_current_workspace",
     "get_member_role",
     "is_member",
