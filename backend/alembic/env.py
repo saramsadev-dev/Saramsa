@@ -23,7 +23,7 @@ target_metadata = Base.metadata
 
 
 def _database_url():
-    url = make_url(config.attributes.get("database_url") or get_settings().database_url)
+    url = make_url(get_settings().database_url)
     if url.drivername in ("postgres", "postgresql"):
         url = url.set(drivername="postgresql+psycopg2")
     return url

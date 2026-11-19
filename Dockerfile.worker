@@ -1,0 +1,22 @@
+# Saramsa worker image: runs every background job as a Hatchet task (python -m app.worker).
+# Shares the API's dependency base image (Dockerfile.api-base): both install
+# backend/requirements.txt.
+
+ARG BASE_IMAGE=saramsa/saramsa-api-base:latest
+
+FROM ${BASE_IMAGE}
+
+WORKDIR /app
+
+COPY backend/ ./
+
+ENV PYTHONUNBUFFERED=1
+
+# App Service pings the container's port; the Hatchet SDK's health server answers on
+# /health (503 when the worker's listener is unhealthy) and /metrics.
+ENV HATCHET_CLIENT_WORKER_HEALTHCHECK_ENABLED=true \
+    HATCHET_CLIENT_WORKER_HEALTHCHECK_PORT=8000
+
+EXPOSE 8000
+
+CMD ["python", "-m", "app.worker"]

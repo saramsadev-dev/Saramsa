@@ -12,7 +12,7 @@ __pycache__
 # Node
 **/node_modules
 
-# Directories not needed in celery container
+# Directories not needed in the API or worker images
 frontend
 infra
 docs

@@ -1,6 +1,5 @@
-# Saramsa API image (FastAPI + SQLAlchemy, served by gunicorn + uvicorn workers).
+# Saramsa API image (FastAPI, served by gunicorn + uvicorn workers).
 # Uses the pre-built base image (Dockerfile.api-base) for fast builds.
-# Rebuilt when application code changes (~2-3 min).
 
 ARG BASE_IMAGE=saramsa/saramsa-api-base:latest
 
@@ -10,30 +9,11 @@ WORKDIR /app
 
 COPY backend/ ./
 
+ENV PYTHONUNBUFFERED=1
+
 EXPOSE 8000
 
-# Apply database migrations on container startup, then exec gunicorn.
-#
-# Why this is here:
-#   Schema changes used to be applied manually and were easy to forget (the
-#   auth-flow audit's invite-token migration shipped with PR #44 but didn't
-#   apply, breaking invite acceptance in prod until someone ran it by hand).
-#
-#   Running migrations at container start makes the deploy self-contained:
-#   the image that ships the new code also applies the schema changes it
-#   needs. The container can't accept traffic until the migration finishes
-#   (gunicorn doesn't bind to :8000 until then).
-#
-# Important properties:
-#   - `migrate-safe` runs `alembic upgrade head` under a PostgreSQL advisory
-#     lock, so instances starting together serialise; it is idempotent - on an
-#     up-to-date DB it is a fast no-op
-#   - if it fails, gunicorn never starts -> Azure healthcheck fails -> deploy
-#     is marked failed and the OLD container keeps serving
-#   - we use `exec` so gunicorn becomes PID 1, receiving signals properly
-#   - App Service runs `bash startup.sh` (appCommandLine), which does the same
-#     two steps; this CMD covers plain `docker run`
-#   - no collectstatic step: the API serves no static files any more
-#   - workers: see the comment in backend/startup.sh (threads don't apply to
-#     uvicorn workers; sync handlers use each worker's thread pool)
-CMD ["sh", "-c", "python -m apis.cli feedback-analysis migrate-safe && exec gunicorn apis.main:app -k uvicorn.workers.UvicornWorker --bind=0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-2} --timeout 600 --forwarded-allow-ips=* --access-logfile - --error-logfile - --log-level info"]
+# startup.sh applies migrations (python -m app.cli migrate, under an advisory lock) and then
+# execs gunicorn, so a failed migration keeps the new container from ever taking traffic.
+# App Service runs the same script, whether through this CMD or appCommandLine.
+CMD ["bash", "startup.sh"]

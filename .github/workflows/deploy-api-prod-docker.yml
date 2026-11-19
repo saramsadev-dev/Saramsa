@@ -1,8 +1,7 @@
 name: Deploy API (master, Docker)
 
-# Triggers when API code or its Dockerfiles change on master.
-# Disabled the legacy zip-based workflow (master_saramsa-api.yml) — it's now
-# workflow_dispatch only as a safety fallback.
+# Triggers when API code or its Dockerfiles change on master. The image's CMD
+# (backend/startup.sh) applies migrations, then starts gunicorn on app.main:app.
 on:
   push:
     branches:
@@ -18,7 +17,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     # Tests run against a real PostgreSQL (JSONB, partial unique indexes);
-    # conftest.py creates the test database and the schema from the models.
+    # app/conftest.py creates the test database and the schema from the models.
     services:
       postgres:
         image: postgres:16-alpine
@@ -45,28 +44,12 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Prepare CI requirements
-        run: |
-          awk '{
-            if ($0 ~ /^-e git\+https:\/\/github.com\/RakeshMahendran\/Saramsa.git@/ && $0 ~ /subdirectory=celery_ops/) {
-              next
-            } else if ($0 ~ /^torch==/ && $0 ~ /\+/) {
-              split($0, a, "==")
-              split(a[2], b, "+")
-              print "torch==" b[1]
-            } else {
-              print $0
-            }
-          }' requirements.txt > requirements.ci.txt
-
       - name: Cache virtualenv
         id: cache-venv
         uses: actions/cache@v4
         with:
           path: backend/.venv
-          key: venv-api-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('backend/requirements.txt') }}
-          restore-keys: |
-            venv-api-py${{ steps.setup-python.outputs.python-version }}-
+          key: venv-api-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('backend/requirements.txt', 'backend/requirements.test.txt') }}
 
       - name: Install dependencies
         if: steps.cache-venv.outputs.cache-hit != 'true'
@@ -74,15 +57,14 @@ jobs:
           python -m venv .venv
           source .venv/bin/activate
           python -m pip install --upgrade pip
-          pip install -r requirements.ci.txt
+          pip install -r requirements.test.txt
 
-      - name: Run backend tests (pytest)
+      - name: Run backend tests (pytest, including slow tests)
         env:
           TEST_DATABASE_URL: postgresql://saramsa:saramsa@localhost:5432/saramsa_test
         run: |
           source .venv/bin/activate
-          pip install pytest-asyncio==0.24.0
-          python -m pytest -q -p no:cacheprovider
+          python -m pytest -q -p no:cacheprovider -m ""
 
   build-and-deploy:
     needs: test
@@ -179,18 +161,16 @@ jobs:
           echo "Waiting for container to start..."
           sleep 45
 
-          # /api/health/ does a live Azure OpenAI round-trip, so a healthy
-          # response can still take 40-90s (cold start, OpenAI latency). Use a
-          # generous per-request timeout and many attempts. Crucially, a curl
-          # timeout must NOT abort the loop: capture its exit code with set +e
-          # and treat failure as HTTP 000 so we keep retrying.
+          # /health/ready answers 200 once the app has started (migrations ran first)
+          # and the database responds. A curl timeout must NOT abort the loop:
+          # capture its exit code with set +e and treat failure as HTTP 000.
           MAX_ATTEMPTS=10
-          TIMEOUT=90
+          TIMEOUT=30
           RETRY_DELAY=15
           STATUS="000"
           for i in $(seq 1 $MAX_ATTEMPTS); do
             set +e
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time $TIMEOUT https://saramsa-api-prod.azurewebsites.net/api/health/)
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time $TIMEOUT https://saramsa-api-prod.azurewebsites.net/health/ready)
             curl_exit=$?
             set -e
             if [ "$curl_exit" -ne 0 ]; then

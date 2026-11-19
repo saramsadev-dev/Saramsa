@@ -5,8 +5,8 @@ on:
     workflows:
       - Saramsa-backend (master)
       - Saramsa-frontend (master)
-      - Saramsa-celery-gpu (master)
-      - API Registry Tests
+      - Deploy API (master, Docker)
+      - Deploy Worker (master)
     types:
       - completed
   workflow_dispatch:
