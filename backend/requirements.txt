@@ -81,7 +81,7 @@ packaging==25.0
 prometheus_client==0.23.1
 prompt_toolkit==3.0.52
 proto-plus==1.26.1
-protobuf==4.25.5
+protobuf==6.33.6
 psutil==7.0.0
 psycopg2==2.9.9
 psycopg2-binary==2.9.9
@@ -149,3 +149,4 @@ concurrent-log-handler==0.9.25
 # (xlrd) is left optional since the code already handles ImportError there.
 pandas==2.3.3
 openpyxl==3.1.5
+hatchet-sdk==1.46.0

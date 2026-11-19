@@ -1,0 +1,93 @@
+# Saramsa backend architecture
+
+The backend is a FastAPI application organised by feature. Each feature slice
+owns its tables, business logic and HTTP endpoints. A Hatchet worker runs the
+long jobs (analysis, syncs, pushes) from the same codebase.
+
+## Layout
+
+```
+backend/app/
+├── core/             shared foundations, no business logic, never imports features
+│   ├── config.py     Settings (pydantic-settings, read from env / backend/.env)
+│   ├── db.py         Base, TimestampMixin, engine, get_session, session_scope
+│   ├── errors.py     AppError hierarchy + the JSON error handler
+│   ├── schemas.py    ApiModel (camelCase JSON), Page[T]
+│   ├── security.py   password hashing, JWT encode/decode
+│   ├── rate_limit.py in-process sliding-window limiter
+│   └── health.py     liveness + readiness routes
+├── infrastructure/   adapters to external systems (LLM, email, storage, observability)
+├── jobs/             JobRunner interface, Hatchet adapter, inline runner
+├── features/<slice>/
+│   ├── router.py     HTTP only: parse input, call the service, return a schema
+│   ├── schemas.py    Pydantic request/response models
+│   ├── service.py    business rules; the only layer that commits
+│   ├── repository.py SQLAlchemy queries; returns model objects
+│   ├── models.py     tables
+│   ├── jobs.py       job handlers (optional)
+│   └── tests/
+├── main.py           API entry point (create_app)
+└── worker.py         Hatchet worker entry point
+```
+
+## Dependency rules
+
+1. Inside a slice: router → service → repository → models. Routers never query
+   the database; repositories never commit.
+2. Between slices: import only what a slice exports from its `__init__.py`
+   (its public service functions and the dependencies such as `CurrentUser`).
+   Never import another slice's repository or models.
+3. `core`, `infrastructure` and `jobs` never import from `features`.
+4. Only `worker.py` and `jobs/hatchet.py` import the Hatchet SDK. Features
+   enqueue work through `JobRunner` only.
+
+## API conventions
+
+- Every route lives under `/api/v1`. Paths are plural, kebab-case nouns with no
+  trailing slash: `/api/v1/projects/{project_id}/analysis-runs`.
+- JSON is camelCase on the wire and snake_case in Python. Every schema extends
+  `ApiModel`, which sets the alias generator.
+- A single resource is returned as the object itself. A list is returned as
+  `Page[T]`: `{"items": [...], "total": n, "limit": l, "offset": o}`.
+- Errors always look like
+  `{"error": {"code": "not_found", "message": "...", "details": {...}}}`.
+  Services raise `AppError` subclasses (`NotFound`, `Forbidden`, `Conflict`,
+  `ValidationFailed`, `QuotaExceeded`, ...); the handler in `core/errors.py`
+  turns them into responses.
+- Auth: `Authorization: Bearer <access token>`. Access tokens last 1 hour and
+  refresh tokens 7 days (HS256 JWT). Workspace-scoped routes take the active
+  workspace from the `X-Workspace-Id` header and check membership.
+
+## Database
+
+- SQLAlchemy 2.0 (sync), Postgres. Every table has a UUID primary key and
+  `created_at` / `updated_at` (`TimestampMixin`).
+- Table names are plural snake_case nouns naming what one row is
+  (see the naming reference in the revamp plan).
+- API requests get one session per request through the `get_session`
+  dependency. Services call `session.commit()`; anything uncommitted is rolled
+  back when the request ends. Workers and scripts use `session_scope()`, which
+  commits on success.
+- Alembic owns the schema in deployed environments. Tests build the schema
+  from the models with `create_all`.
+
+## Jobs
+
+- `JobRunner.enqueue(job_name, payload) -> job_id` is the only way features
+  start background work. Payloads carry IDs, never customer content.
+- Job handlers are plain functions registered with `@job("name")`. They must be
+  idempotent: running one twice for the same payload has the same effect.
+- `HatchetJobRunner` sends jobs to Hatchet (Cloud in deployed environments);
+  `worker.py` registers every handler as a Hatchet task.
+- `InlineJobRunner` runs the handler immediately in-process. Tests and local
+  runs without Hatchet use it. `JOB_RUNNER=inline|hatchet` selects one.
+- Job progress and results that users see are stored in our own tables
+  (for example `analysis_runs.status`), never read back from Hatchet.
+
+## Tests
+
+- Tests run against a real Postgres (`TEST_DATABASE_URL`). Every table is
+  truncated after each test.
+- Tests exercise behaviour through the HTTP API or a service function and
+  assert on responses and database state. Mock only third-party HTTP
+  (Azure OpenAI, Jira, Asana, Stripe, ...), never our own code.

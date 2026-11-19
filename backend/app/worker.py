@@ -1,0 +1,29 @@
+"""Worker entry point: runs every registered job as a Hatchet task.
+
+    python -m app.worker
+"""
+
+from __future__ import annotations
+
+import importlib
+import os
+
+from app.features import JOB_MODULES
+
+
+def main() -> None:
+    for module in JOB_MODULES:
+        importlib.import_module(module)
+
+    from app.jobs.hatchet import get_hatchet, hatchet_tasks
+
+    worker = get_hatchet().worker(
+        os.environ.get("HATCHET_WORKER_NAME", "saramsa-worker"),
+        slots=int(os.environ.get("HATCHET_WORKER_SLOTS", "10")),
+        workflows=list(hatchet_tasks().values()),
+    )
+    worker.start()
+
+
+if __name__ == "__main__":
+    main()
