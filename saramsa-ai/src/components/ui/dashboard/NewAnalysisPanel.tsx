@@ -196,15 +196,11 @@ export function NewAnalysisPanel({ slack, file, onFileChange, error, isAnalysing
         <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       </div>
 
-      {!slack && (
-        <div className="mt-3 text-sm text-zinc-500">
-          To analyse Slack channels,{' '}
-          <Link href={settingsHref} className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white">
-            connect Slack in Settings
-          </Link>
-          .
-        </div>
-      )}
+      <div className="mt-3 text-sm text-zinc-500">
+        <Link href={settingsHref} className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white">
+          Add a feedback source in Settings
+        </Link>
+      </div>
 
       <div className="mt-5 flex items-center gap-4">
         <button

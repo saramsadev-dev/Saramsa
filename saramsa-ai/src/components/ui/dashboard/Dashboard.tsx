@@ -535,47 +535,16 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   };
 
   const tabClass = (on: boolean) =>
-    `py-3.5 text-sm transition ${
+    `flex h-12 items-center text-sm transition ${
       on
         ? 'text-zinc-900 shadow-[inset_0_-2px_0_#18181b] dark:text-zinc-50 dark:shadow-[inset_0_-2px_0_#fafafa]'
         : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
     }`;
 
   return (
-    <div className="relative h-full overflow-hidden bg-background">
-      <div className="h-full overflow-y-auto">
-        <div className="flex items-end gap-4 px-4 pt-7 sm:px-10 short:pt-5">
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-medium tracking-tight text-zinc-900 dark:text-zinc-50">{project?.name}</h1>
-            <div className="mt-1 text-sm text-zinc-500">
-              {link && trackerName ? (
-                <>
-                  Work items go to <span className="font-mono text-zinc-700 dark:text-zinc-400">{link.externalKey || link.externalId}</span> in {trackerName}
-                </>
-              ) : (
-                <>
-                  No tracker linked.{' '}
-                  <Link href={settingsHref} className="underline underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-300">
-                    Settings
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-          <div className="flex-1" />
-          <button
-            type="button"
-            onClick={() => {
-              setTopError(null);
-              setTab('new');
-            }}
-            className="flex h-9 shrink-0 items-center rounded-lg bg-orange-500 px-4 text-sm font-medium text-zinc-950 transition hover:bg-orange-400"
-          >
-            New analysis
-          </button>
-        </div>
-
-        <nav className="mt-4 short:mt-2 flex gap-6 border-b border-zinc-200 px-4 sm:px-10 dark:border-zinc-800" aria-label="Project">
+    <div className="relative flex h-full flex-col overflow-hidden bg-background">
+      <div className="flex h-12 shrink-0 items-center gap-4 border-b border-zinc-200 px-4 sm:px-6 dark:border-zinc-800">
+        <nav className="flex gap-6" aria-label="Project">
           <button type="button" className={tabClass(tab === 'overview')} aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => setTab('overview')}>
             Overview
           </button>
@@ -587,69 +556,91 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
             Settings
           </Link>
         </nav>
+        <div className="flex-1" />
+        <div className="hidden min-w-0 truncate text-xs text-zinc-500 md:block">
+          {link && trackerName ? (
+            <>
+              Work items go to <span className="font-mono text-zinc-700 dark:text-zinc-400">{link.externalKey || link.externalId}</span> in {trackerName}
+            </>
+          ) : (
+            <Link href={settingsHref} className="underline-offset-2 hover:text-zinc-800 hover:underline dark:hover:text-zinc-300">
+              No work item tool linked
+            </Link>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setTopError(null);
+            setTab('new');
+          }}
+          className="flex h-8 shrink-0 items-center rounded-lg bg-orange-500 px-3 text-sm font-medium text-zinc-950 transition hover:bg-orange-400"
+        >
+          New analysis
+        </button>
+      </div>
 
-        <div className="flex flex-col gap-6 px-4 pt-6 pb-16 sm:px-10 md:flex-row md:gap-8">
-          <AnalysisRunList
-            entries={analysisHistory}
-            selectedId={tab === 'new' ? null : selectedAnalysisId}
-            isLoading={historyLoading || !historyReady}
-            onSelect={handleRunSelect}
-            onRename={handleRunRename}
-            onDelete={handleRunDelete}
-            onCancel={handleCancelTask}
-          />
-          <div className="min-w-0 flex-1">
-            {fetchError && tab !== 'new' && (
-              <div className="mb-4 flex items-start gap-3 text-sm text-red-600 dark:text-red-400">
-                <span className="flex-1">{fetchError}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTopError(null);
-                    dispatch(clearError());
-                  }}
-                  className="shrink-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
-            {tab === 'new' ? (
-              <NewAnalysisPanel
-                slack={slackAccount ? slack : null}
-                file={topFile}
-                onFileChange={(f) => {
-                  setTopFile(f);
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+        <AnalysisRunList
+          entries={analysisHistory}
+          selectedId={tab === 'new' ? null : selectedAnalysisId}
+          isLoading={historyLoading || !historyReady}
+          onSelect={handleRunSelect}
+          onRename={handleRunRename}
+          onDelete={handleRunDelete}
+          onCancel={handleCancelTask}
+        />
+        <div className="min-w-0 flex-1 px-4 pt-6 pb-16 sm:px-8 md:overflow-y-auto">
+          {fetchError && tab !== 'new' && (
+            <div className="mb-4 flex items-start gap-3 text-sm text-red-600 dark:text-red-400">
+              <span className="flex-1">{fetchError}</span>
+              <button
+                type="button"
+                onClick={() => {
                   setTopError(null);
+                  dispatch(clearError());
                 }}
-                error={topError}
-                isAnalysing={isProjectAnalyzing}
-                onAnalyseFile={handleAnalyseFile}
-                settingsHref="/settings?tab=integrations"
-              />
-            ) : tab === 'work' ? (
-              isRunning ? (
-                <div className="text-sm text-zinc-500">Work items appear when the analysis finishes.</div>
-              ) : (
-                <WorkItemsPanel
-                  loading={isLoadingRun || userStoriesLoading || isGeneratingWorkItems}
-                  isGenerating={isGeneratingWorkItems}
-                  selectedPlatform={selectedPlatform}
-                  currentProjectId={projectId}
-                  workItems={runWorkItems}
-                  userStory={runUserStory}
-                  workItemsError={workItemsError}
-                  analysisRunId={displayedRunId && isFetchableAnalysisId(displayedRunId) && displayedRunFinished ? displayedRunId : null}
-                  runName={runName}
-                  featureNames={featureNames}
-                  reviewHref={`/projects/${encryptedId}/review/`}
-                  onGenerate={generateWorkItemsForRun}
-                />
-              )
+                className="shrink-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          {tab === 'new' ? (
+            <NewAnalysisPanel
+              slack={slackAccount ? slack : null}
+              file={topFile}
+              onFileChange={(f) => {
+                setTopFile(f);
+                setTopError(null);
+              }}
+              error={topError}
+              isAnalysing={isProjectAnalyzing}
+              onAnalyseFile={handleAnalyseFile}
+              settingsHref={settingsHref}
+            />
+          ) : tab === 'work' ? (
+            isRunning ? (
+              <div className="text-sm text-zinc-500">Work items appear when the analysis finishes.</div>
             ) : (
-              renderOverview()
-            )}
-          </div>
+              <WorkItemsPanel
+                loading={isLoadingRun || userStoriesLoading || isGeneratingWorkItems}
+                isGenerating={isGeneratingWorkItems}
+                selectedPlatform={selectedPlatform}
+                currentProjectId={projectId}
+                workItems={runWorkItems}
+                userStory={runUserStory}
+                workItemsError={workItemsError}
+                analysisRunId={displayedRunId && isFetchableAnalysisId(displayedRunId) && displayedRunFinished ? displayedRunId : null}
+                runName={runName}
+                featureNames={featureNames}
+                reviewHref={`/projects/${encryptedId}/review/`}
+                onGenerate={generateWorkItemsForRun}
+              />
+            )
+          ) : (
+            renderOverview()
+          )}
         </div>
       </div>
 
