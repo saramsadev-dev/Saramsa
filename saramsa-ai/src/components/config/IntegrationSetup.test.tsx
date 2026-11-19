@@ -286,4 +286,32 @@ describe('IntegrationSetup', () => {
     expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
     expect(postCalls()[1]).toEqual(['post', '/integrations', { provider: 'asana', token: 'asana-pat', workspaceGid: 'g1' }])
   })
+  test('a reply to an earlier tool is ignored after switching to another tool', async () => {
+    const user = userEvent.setup()
+    let rejectJira: (err: unknown) => void = () => {}
+    api.mockImplementation((method: string, path: string) => {
+      if (method === 'get' && path.endsWith('/integrations')) return Promise.resolve({ data: page([]) })
+      if (method === 'post' && path.endsWith('/integrations')) {
+        return new Promise((_resolve, reject) => {
+          rejectJira = reject
+        })
+      }
+      return Promise.reject(new Error(`unexpected ${method} ${path}`))
+    })
+    render(<IntegrationSetup />)
+
+    await user.click(await screen.findByRole('button', { name: 'Connect Jira' }))
+    await user.type(screen.getByLabelText('Site'), 'acme.atlassian.net')
+    await user.type(screen.getByLabelText('Email'), 'me@acme.com')
+    await user.type(screen.getByLabelText('API token'), 'tok-123')
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+
+    await user.click(screen.getByRole('radio', { name: 'Linear' }))
+    await user.click(screen.getByRole('button', { name: 'Connect Linear' }))
+    rejectJira(apiError(422, 'provider_rejected', 'Jira site "acme.atlassian.net" was not found'))
+
+    await waitFor(() => expect(screen.queryByText('Checking…')).not.toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('API key')).toBeInTheDocument()
+  })
 })

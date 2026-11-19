@@ -236,6 +236,10 @@ export function IntegrationSetup() {
   const [error, setError] = useState<string | null>(null);
   const radioRefs = useRef<Partial<Record<WorkProvider, HTMLButtonElement | null>>>({});
   const firstInputRef = useRef<HTMLInputElement | null>(null);
+  // The tool on screen right now, so a reply to an earlier tool's request can't
+  // write into the form of the tool the user has since switched to.
+  const currentRef = useRef(current);
+  currentRef.current = current;
 
   const tool = TOOLS[current];
   const account = accounts[current];
@@ -317,6 +321,7 @@ export function IntegrationSetup() {
       let gid = workspaceGid;
       if (provider === 'asana' && !workspaces) {
         const found = await listAsanaWorkspaces(values.token.trim());
+        if (currentRef.current !== provider) return;
         if (found.length !== 1) {
           setWorkspaces(found);
           if (found.length === 0) setError('No Asana workspaces found for this token.');
@@ -326,19 +331,23 @@ export function IntegrationSetup() {
       }
       const connected = await connectIntegration(connectBody(provider, values, gid));
       setAccounts((prev) => ({ ...prev, [provider]: connected }));
+      if (currentRef.current !== provider) return;
       setOpen(false);
       resetForm();
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not connect.'));
+      if (currentRef.current === provider) setError(getApiErrorMessage(err, 'Could not connect.'));
     } finally {
       setBusy(false);
     }
   };
 
-  const fieldCount = tool.fields.length + (workspaces && workspaces.length > 0 ? 1 : 0);
-
   return (
-    <div className="mx-auto flex min-h-full max-w-[680px] flex-col px-4 text-zinc-700 antialiased sm:px-6 dark:text-zinc-300">
+    <div
+      className={cn(
+        'mx-auto flex min-h-full w-full max-w-[680px] flex-col px-4 text-zinc-700 antialiased transition-[max-width] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] sm:px-6 dark:text-zinc-300',
+        open && 'lg:max-w-[1120px]',
+      )}
+    >
       <header className="flex justify-end pt-8">
         <button
           type="button"
@@ -391,6 +400,13 @@ export function IntegrationSetup() {
           })}
         </div>
 
+        <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-stretch">
+        <div
+          className={cn(
+            'w-full min-w-0 transition-[width] duration-500 ease-[cubic-bezier(.2,.7,.2,1)]',
+            open && 'lg:flex lg:w-[56%] lg:flex-col lg:justify-center',
+          )}
+        >
         <section
           aria-live="polite"
           className={cn(styles.stage, 'w-full')}
@@ -416,9 +432,8 @@ export function IntegrationSetup() {
           </div>
         </section>
 
-        <div className="w-full">
           {!open && (
-            <div className="flex h-10 justify-center">
+            <div className="mt-9 flex h-10 justify-center">
               {loaded &&
                 (account ? (
                   <button
@@ -439,26 +454,40 @@ export function IntegrationSetup() {
                 ))}
             </div>
           )}
+        </div>
 
-          <div className={cn(styles.panel, open && styles.open)}>
-            <div>
               {open && (
                 <form
                   noValidate
                   onSubmit={submit}
-                  className="mt-1 rounded-2xl bg-white p-5 ring-1 ring-zinc-200 dark:bg-[#0f0f11] dark:ring-zinc-800"
+                  className={cn(
+                    styles.slideIn,
+                    'flex w-full flex-col rounded-2xl bg-white p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 lg:w-[44%] dark:bg-[#0f0f11] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800',
+                  )}
                 >
-                  <div
-                    className={cn(
-                      'grid gap-3',
-                      fieldCount === 3 && 'sm:grid-cols-3',
-                      fieldCount === 2 && 'sm:grid-cols-2',
-                    )}
-                  >
+                  <div className="mb-6 flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
+                    <img src={tool.logo} alt="" className={cn('h-6 w-6', tool.logoClass)} />
+                    <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-50">{tool.name}</h2>
+                  </div>
+                  <div className="grid gap-4">
                     {tool.fields.map((field, i) => (
-                      <label key={field.name} className="grid min-w-0 gap-1.5">
-                        <span className="text-xs text-zinc-500">{field.label}</span>
+                      <div key={field.name} className="grid min-w-0 gap-1.5">
+                        <div className="flex items-baseline justify-between gap-3 text-xs text-zinc-500">
+                          <label htmlFor={`connect-${current}-${field.name}`}>{field.label}</label>
+                          {field.type === 'password' && (
+                            <a
+                              href={tool.help}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-zinc-500 underline-offset-4 transition hover:text-zinc-800 hover:underline dark:hover:text-zinc-300"
+                            >
+                              Get token
+                            </a>
+                          )}
+                        </div>
                         <input
+                          id={`connect-${current}-${field.name}`}
                           ref={i === 0 ? firstInputRef : undefined}
                           name={field.name}
                           type={field.type ?? 'text'}
@@ -469,7 +498,7 @@ export function IntegrationSetup() {
                           onChange={(e) => setValue(field.name, e.target.value)}
                           className={inputClass}
                         />
-                      </label>
+                      </div>
                     ))}
                     {workspaces && workspaces.length > 0 && (
                       <label className={cn('grid min-w-0 gap-1.5', styles.fade)}>
@@ -494,48 +523,37 @@ export function IntegrationSetup() {
                   </div>
 
                   {error && (
-                    <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
+                    <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
                       {error}
                     </p>
                   )}
 
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-                    <a
-                      href={tool.help}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-zinc-500 underline-offset-4 transition hover:text-zinc-800 hover:underline dark:hover:text-zinc-300"
+                  <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-600">Stored encrypted. Only used to create items.</p>
+
+                  <div className="mt-auto flex flex-col gap-2 pt-6">
+                    <button
+                      type="submit"
+                      disabled={!filled || busy}
+                      className={cn(
+                        'h-11 w-full rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:hover:bg-orange-500',
+                        busy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
+                      )}
                     >
-                      Get token
-                    </a>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-600">Stored encrypted. Only used to create items.</p>
-                    <div className="ml-auto flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpen(false);
-                          resetForm();
-                        }}
-                        className="rounded-lg px-4 py-2 text-sm text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={!filled || busy}
-                        className={cn(
-                          'rounded-lg bg-orange-500 px-5 py-2 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:hover:bg-orange-500',
-                          busy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed disabled:opacity-50',
-                        )}
-                      >
-                        {busy ? 'Checking…' : 'Connect'}
-                      </button>
-                    </div>
+                      {busy ? 'Checking…' : 'Connect'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        resetForm();
+                      }}
+                      className="h-10 w-full rounded-lg text-sm text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                    >
+                      Cancel
+                    </button>
                   </div>
                 </form>
               )}
-            </div>
-          </div>
         </div>
       </main>
     </div>

@@ -29,22 +29,19 @@
   }
 }
 
-.panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-    opacity 0.3s;
+.slideIn {
+  animation: slideIn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.panel.open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.panel > div {
-  overflow: hidden;
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .dot {
@@ -59,7 +56,7 @@
   .fade {
     animation: none;
   }
-  .panel {
-    transition: none;
+  .slideIn {
+    animation: none;
   }
 }
