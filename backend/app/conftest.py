@@ -23,6 +23,7 @@ os.environ.update(
         "JOB_RUNNER": "inline",
         "RATE_LIMIT_ENABLED": "false",
         "EMAIL_BACKEND": "memory",
+        "FRONTEND_BASE_URL": "http://localhost:3000",
         "AZURE_EMAIL_CONNECTION_STRING": "",
         "APPLICATIONINSIGHTS_CONNECTION_STRING": "",
         "OTEL_CONSOLE_EXPORTER": "false",
@@ -64,7 +65,11 @@ def _schema():
 
     _ensure_database(TEST_DATABASE_URL)
     import_all_models()
-    Base.metadata.drop_all(engine)
+    # A fresh schema, not drop_all: tables whose models were removed would otherwise linger and
+    # block dropping the tables they reference.
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE"))
+        conn.execute(text("CREATE SCHEMA public"))
     Base.metadata.create_all(engine)
     yield
     engine.dispose()
