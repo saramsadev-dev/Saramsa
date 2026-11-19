@@ -88,6 +88,11 @@ backend/app/
   runs without Hatchet use it. `JOB_RUNNER=inline|hatchet` selects one.
 - Job progress and results that users see are stored in our own tables
   (for example `analysis_runs.status`), never read back from Hatchet.
+- Periodic work: `@job("slice.sweep", cron="*/15 * * * *")` (five-field cron, UTC). Hatchet
+  registers the task with that cron trigger and runs it with an empty payload; the inline
+  runner has no clock and runs it only when enqueued (tests call `enqueue(name, {})`). A cron
+  job finds what is due in our tables and enqueues the per-item jobs (e.g.
+  `feedback.run_due_imports` → `feedback.sync_source`). There is no Celery beat.
 
 ## LLM calls
 
@@ -202,5 +207,20 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   invalid input) or `UpstreamError` (502). Credentials are Fernet-encrypted with a key derived from
   `SECRET_KEY`; rotating it means reconnecting every integration.
 - Provider HTTP goes through `httpx` with `providers._http.transport`. Integration tests use the
-  `fake_http` fixture (`app/features/integrations/tests/conftest.py`), which installs an
-  `httpx.MockTransport` that scripts the provider and records the requests sent.
+  `fake_http` fixture (`app/features/integrations/tests/fixtures.py`), which installs an
+  `httpx.MockTransport` that scripts the provider and records the requests sent. Other slices
+  import `fake_http`, `slack_configured` and `slack_account` (installs Slack in a workspace)
+  from that module into their own conftest.
+
+## Feedback
+
+- `from app.features.feedback import get_dataset, iter_items, count_items` — the only way other
+  slices (analysis) read feedback. `get_dataset(session, dataset_id, *, project_id) -> DatasetInfo`
+  (404 unless the dataset is in that project); `iter_items(session, dataset_id, *, batch_size=1000)`
+  yields `FeedbackItemInfo(id, text, author, posted_at, attributes, external_id)` in dataset order.
+  `attributes` holds an upload's context columns (plan, platform, rating...): an analysis prompt
+  composes them with the text itself.
+- Every import path applies the same gates: at most `FEEDBACK_MAX_ITEMS_PER_UPLOAD` items, English
+  only, and PII masking of the text through Azure AI Language when `PII_MASKING_ENABLED` (fail-open:
+  a failed call stores the text unmasked with `pii_masked = false`). Tests mock the Language service
+  by setting `app.features.feedback.pii.transport` (`fake_pii` fixture).

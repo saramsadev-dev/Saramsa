@@ -33,6 +33,10 @@ os.environ.update(
         "AZURE_OPENAI_DEPLOYMENT": "gpt-5-mini",
         "AZURE_OPENAI_EMBEDDING_ENDPOINT": "",
         "AZURE_OPENAI_EMBEDDING_DEPLOYMENT": "text-embedding-3-small",
+        # PII masking is off unless a test turns it on and scripts the Language service.
+        "PII_MASKING_ENABLED": "false",
+        "PII_LANGUAGE_ENDPOINT": "",
+        "PII_LANGUAGE_KEY": "",
         "LLM_PRICING_JSON": "",
         "LLM_PRICING_VERSION": "",
     }

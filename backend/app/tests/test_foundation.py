@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from app.core.errors import Conflict, NotFound, Unauthorized
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import create_token, decode_token, hash_password, verify_password
-from app.jobs.runner import enqueue, job
+from app.jobs.runner import enqueue, job, registered_jobs
 
 
 def _app_with(router: APIRouter) -> TestClient:
@@ -128,6 +128,26 @@ def test_inline_runner_executes_the_registered_handler_with_its_payload():
     run_id = enqueue(name, {"analysis_run_id": "abc"})
     assert run_id.startswith("inline-")
     assert seen == [{"analysis_run_id": "abc"}]
+
+
+def test_a_job_can_declare_a_cron_schedule_and_the_inline_runner_still_runs_it_on_demand():
+    seen: list[dict] = []
+    name = f"test.periodic_{uuid.uuid4().hex}"
+
+    @job(name, cron="*/15 * * * *")
+    def periodic(payload):
+        seen.append(payload)
+
+    assert registered_jobs()[name].cron == "*/15 * * * *"
+    enqueue(name, {})
+    assert seen == [{}]
+
+
+def test_jobs_have_no_cron_schedule_by_default():
+    name = f"test.plain_{uuid.uuid4().hex}"
+    job(name)(lambda payload: None)
+
+    assert registered_jobs()[name].cron is None
 
 
 def test_enqueueing_an_unknown_job_fails_fast():

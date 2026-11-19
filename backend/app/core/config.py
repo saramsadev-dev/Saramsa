@@ -90,6 +90,17 @@ class Settings(BaseSettings):
     # Pins the install screen to one Slack team (optional).
     slack_team_id: str = ""
 
+    # Feedback import. Most comments one upload or paste may hold.
+    feedback_max_items_per_upload: int = 50_000
+    # PII masking of feedback text before it is stored, via Azure AI Language (a separate
+    # resource from Azure OpenAI). Off by default; enabled without endpoint/key it masks nothing.
+    pii_masking_enabled: bool = False
+    pii_language_endpoint: str = ""
+    pii_language_key: str = ""
+    pii_language_api_version: str = "2023-04-01"
+    pii_masking_language: str = "en"
+    pii_masking_timeout_seconds: float = 30.0
+
     # Monthly quotas per workspace; a workspace's subscription may override them.
     quota_analysis_per_month: int = 50
     quota_work_items_per_month: int = 100
