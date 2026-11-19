@@ -110,3 +110,27 @@ def test_garbage_token_and_short_password_are_rejected(client):
 
     resp = client.post("/api/v1/auth/password-reset/confirm", json={"token": "nope", "newPassword": "123"})
     assert resp.status_code == 422
+
+
+def test_password_reset_ends_every_existing_session(client, make_user):
+    make_user("alice@example.com")
+    old = _login(client, "alice@example.com", DEFAULT_PASSWORD).json()
+    old_access = {"Authorization": f"Bearer {old['accessToken']}"}
+    assert client.get("/api/v1/me", headers=old_access).status_code == 200
+
+    _request_reset(client, "alice@example.com")
+    resp = client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={"token": _token_from_last_email(), "newPassword": "brand-new-secret"},
+    )
+    assert resp.status_code == 204
+
+    assert client.post("/api/v1/auth/refresh", json={"refreshToken": old["refreshToken"]}).status_code == 401
+    assert client.get("/api/v1/me", headers=old_access).status_code == 401
+
+    new = _login(client, "alice@example.com", "brand-new-secret")
+    assert new.status_code == 200
+    new_access = {"Authorization": f"Bearer {new.json()['accessToken']}"}
+    assert client.get("/api/v1/me", headers=new_access).status_code == 200
+    resp = client.post("/api/v1/auth/refresh", json={"refreshToken": new.json()["refreshToken"]})
+    assert resp.status_code == 200

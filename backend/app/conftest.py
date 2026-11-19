@@ -19,6 +19,7 @@ os.environ.update(
         "ENVIRONMENT": "test",
         "DATABASE_URL": TEST_DATABASE_URL,
         "SECRET_KEY": "test-secret-key",
+        "PASSWORD_HASH_ROUNDS": "4",
         "JOB_RUNNER": "inline",
         "RATE_LIMIT_ENABLED": "false",
         "EMAIL_BACKEND": "memory",
@@ -72,20 +73,29 @@ def _clean_state():
     from app.core.rate_limit import limiter
     from app.infrastructure.email import outbox
 
-    tables = Base.metadata.sorted_tables
-    if tables:
-        names = ", ".join(f'"{t.name}"' for t in tables)
+    # One round trip of DELETEs, children first. On the handful of rows a test
+    # leaves behind this is several times faster than TRUNCATE, which pays a
+    # fixed per-table cost even for empty tables. Keys are UUIDs, so there are
+    # no sequences to restart.
+    tables = reversed(Base.metadata.sorted_tables)
+    statements = "; ".join(f'DELETE FROM "{t.name}"' for t in tables)
+    if statements:
         with engine.begin() as conn:
-            conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+            conn.exec_driver_sql(statements)
     limiter.reset()
     outbox.clear()
 
 
-@pytest.fixture
-def client() -> TestClient:
+@pytest.fixture(scope="session")
+def _app():
     from app.main import create_app
 
-    return TestClient(create_app())
+    return create_app()
+
+
+@pytest.fixture
+def client(_app) -> TestClient:
+    return TestClient(_app)
 
 
 @pytest.fixture

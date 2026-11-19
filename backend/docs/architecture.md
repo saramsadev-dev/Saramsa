@@ -105,7 +105,7 @@ backend/app/
 ## Tests
 
 - Tests run against a real Postgres (`TEST_DATABASE_URL`). Every table is
-  truncated after each test.
+  emptied after each test (one batch of DELETEs; bcrypt runs at cost 4 via `PASSWORD_HASH_ROUNDS`).
 - Tests exercise behaviour through the HTTP API or a service function and
   assert on responses and database state. Mock only third-party HTTP
   (Azure OpenAI, Jira, Asana, Stripe, ...), never our own code.

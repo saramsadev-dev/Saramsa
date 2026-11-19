@@ -24,6 +24,8 @@ class User(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Saramsa staff: may manage platform-wide settings (e.g. prompt overrides).
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Tokens issued before this instant are rejected (set when the password is reset).
+    tokens_valid_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PasswordResetToken(TimestampMixin, Base):

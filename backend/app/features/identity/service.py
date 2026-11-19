@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, Unauthorized
 from app.core.schemas import normalize_email
-from app.core.security import create_token, decode_token, hash_password, verify_password
+from app.core.security import TokenClaims, create_token, decode_token, hash_password, verify_password
 from app.features.identity import repository as repo
 from app.features.identity.models import PasswordResetToken, User
 from app.features.identity.schemas import AccessToken, AuthTokens, UserOut, UserUpdate
@@ -106,9 +106,7 @@ def refresh(session: Session, refresh_token: str) -> AccessToken:
     claims = decode_token(refresh_token, "refresh")
     if repo.is_token_revoked(session, claims.token_id):
         raise Unauthorized("Token revoked")
-    user = repo.get_user(session, claims.user_id)
-    if user is None or not user.is_active:
-        raise Unauthorized("User not found or inactive")
+    user = _token_user(session, claims)
     return AccessToken(access_token=create_token(user.id, "access"), user=UserOut.model_validate(user))
 
 
@@ -126,10 +124,16 @@ def logout(session: Session, refresh_token: str | None) -> None:
 
 
 def authenticate_access_token(session: Session, token: str) -> User:
-    claims = decode_token(token, "access")
+    return _token_user(session, decode_token(token, "access"))
+
+
+def _token_user(session: Session, claims: TokenClaims) -> User:
+    """The active user a token belongs to, unless the token predates their last password reset."""
     user = repo.get_user(session, claims.user_id)
     if user is None or not user.is_active:
         raise Unauthorized("User not found or inactive")
+    if user.tokens_valid_after is not None and claims.issued_at < user.tokens_valid_after:
+        raise Unauthorized("Session ended; sign in again")
     return user
 
 
@@ -176,6 +180,8 @@ def confirm_password_reset(session: Session, token: str, new_password: str) -> N
     user = repo.get_user(session, reset.user_id)
     if user is None or not user.is_active:
         raise InvalidResetToken()
+    now = utcnow()
     user.password_hash = hash_password(new_password)
-    reset.used_at = utcnow()
+    user.tokens_valid_after = now
+    reset.used_at = now
     session.commit()

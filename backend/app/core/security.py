@@ -18,7 +18,7 @@ _ALGORITHM = "HS256"
 
 
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=get_settings().password_hash_rounds)).decode()
 
 
 def verify_password(password: str, password_hash: str) -> bool:
@@ -35,6 +35,7 @@ class TokenClaims:
     user_id: uuid.UUID
     token_id: str
     token_type: TokenType
+    issued_at: datetime
     expires_at: datetime
 
 
@@ -46,7 +47,9 @@ def create_token(user_id: uuid.UUID, token_type: TokenType) -> str:
         "sub": str(user_id),
         "jti": uuid.uuid4().hex,
         "type": token_type,
-        "iat": now,
+        # Sub-second precision so a token minted right after a password reset is not
+        # mistaken for one issued before it (users.tokens_valid_after).
+        "iat": now.timestamp(),
         "exp": now + lifetime,
     }
     return jwt.encode(payload, settings.secret_key, algorithm=_ALGORITHM)
@@ -69,5 +72,6 @@ def decode_token(token: str, expected_type: TokenType) -> TokenClaims:
         user_id=user_id,
         token_id=payload["jti"],
         token_type=expected_type,
+        issued_at=datetime.fromtimestamp(payload["iat"], tz=timezone.utc),
         expires_at=datetime.fromtimestamp(payload["exp"], tz=timezone.utc),
     )

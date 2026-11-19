@@ -39,6 +39,8 @@ class Settings(BaseSettings):
 
     access_token_minutes: int = 60
     refresh_token_days: int = 7
+    # bcrypt cost factor; tests lower it to keep hashing cheap.
+    password_hash_rounds: int = Field(12, ge=4, le=31)
 
     job_runner: Literal["inline", "hatchet"] = "inline"
 
