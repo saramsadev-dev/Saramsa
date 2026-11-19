@@ -1,74 +1,59 @@
 # Saramsa
 
-Saramsa is a full-stack application with a Next.js frontend, FastAPI + SQLAlchemy backend, Celery workers, and a Celery Ops dashboard.
+Next.js frontend (`saramsa-ai/`) and a FastAPI backend (`backend/`). Long-running work
+(analysis runs, imports, tracker pushes) runs as Hatchet jobs in a separate worker
+process built from the same code. See `backend/docs/architecture.md`.
 
 ## Prerequisites
 
-- **Node.js** and **npm**
-- **Python 3** with a virtual environment at `backend/venv/`
-- **Redis** (Windows native or WSL)
-- **honcho** (`pip install honcho` in the backend venv)
-- **Neon PostgreSQL** database (configured via `DATABASE_URL` in `backend/.env`)
+- Python 3.11 with a virtualenv at `backend/venv`
+- Node.js 20 and npm
+- PostgreSQL 16 (local, or any reachable instance)
 
-## First-Time Setup (PATH)
+## Backend
 
-Each developer needs to run this **once** so the `saramsa` command works from any terminal:
+```bash
+cd backend
+python -m venv venv && venv/Scripts/pip install -r requirements.test.txt   # Windows; venv/bin/pip elsewhere
+cp .env.example .env                                                      # then fill in DATABASE_URL, Azure OpenAI, ...
 
-```
-setup-path.bat
-```
-
-This adds the repo root to your user PATH. **Open a new terminal** after running it.
-
-> If you prefer to do it manually: add the repo root directory (where `saramsa.bat` lives) to your user PATH environment variable.
-
-## Commands
-
-| Command                      | Description                                      |
-|------------------------------|--------------------------------------------------|
-| `saramsa start`              | Start all services (frontend, backend, celery, celery-ops) |
-| `saramsa kill`               | Stop all Saramsa services on ports 8000/3001/9800 |
-| `saramsa log <service> -f`   | Follow logs for a service                        |
-| `saramsa help`               | Show usage help                                  |
-
-### Log targets
-
-```
-saramsa log frontend -f
-saramsa log backend -f
-saramsa log celery -f
-saramsa log celery-ops -f
-saramsa log system -f
-saramsa log all -f
+venv/Scripts/python -m app.cli migrate                 # apply Alembic migrations (advisory-locked)
+venv/Scripts/python -m uvicorn app.main:app --reload   # API on http://127.0.0.1:8000 (docs: /api/v1/docs)
 ```
 
-## Services
+With `JOB_RUNNER=inline` (the default) jobs run inside the API process and no worker is
+needed. To use Hatchet, set `JOB_RUNNER=hatchet` and `HATCHET_CLIENT_TOKEN` for both
+processes and start the worker:
 
-| Service      | URL                         |
-|--------------|-----------------------------|
-| Frontend     | http://localhost:3001        |
-| Backend      | http://127.0.0.1:8000       |
-| Celery Ops   | http://localhost:9800        |
-| Redis        | localhost:6379               |
-
-## How It Works
-
-- `saramsa.bat` calls `saramsa.ps1`, which delegates to scripts in `saramsa-scripts/`.
-- `saramsa start` uses **honcho** to run all services defined in the `Procfile` in the foreground.
-- Press **Ctrl+C** to stop all services.
-- Logs are written to `saramsa-logs/runtime/.saramsa-*.log`.
-
-## Project Structure
-
+```bash
+venv/Scripts/python -m app.worker
 ```
-Saramsa/
-├── saramsa.bat              # CLI entry point
-├── saramsa.ps1              # PowerShell dispatcher
-├── setup-path.bat           # One-time PATH setup for developers
-├── Procfile                 # Service definitions for honcho
-├── saramsa-scripts/         # Start, kill, log, help scripts
-├── saramsa-ai/              # Next.js frontend
-├── backend/                 # FastAPI backend (apis.main:app) + Celery
-│   └── venv/                # Python virtual environment
-└── celery_ops/              # Celery Ops dashboard
+
+Tests run against a real Postgres (`TEST_DATABASE_URL`, default
+`postgresql://saramsa:saramsa@localhost:5432/saramsa_test`; the user must be allowed to
+create databases):
+
+```bash
+venv/Scripts/python -m pytest -q          # default run (skips tests marked slow)
+venv/Scripts/python -m pytest -q -m ""    # everything, as CI runs it
 ```
+
+Schema changes: edit the models, then
+`venv/Scripts/python -m alembic revision --autogenerate -m "..."` and review the file.
+
+## Frontend
+
+```bash
+cd saramsa-ai
+npm install
+npm run dev     # http://localhost:3001
+```
+
+`honcho start` (with `pip install honcho`) from the repo root runs the API (after
+migrating) and the frontend together, using the `Procfile` (Windows syntax).
+
+## Deployment
+
+`master` deploys through GitHub Actions: `deploy-api-prod-docker.yml` builds
+`Dockerfile.api` (runs `backend/startup.sh`: migrate, then gunicorn with uvicorn
+workers) and `deploy-worker-prod.yml` builds `Dockerfile.worker` (`python -m app.worker`).

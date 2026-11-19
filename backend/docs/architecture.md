@@ -74,7 +74,11 @@ backend/app/
 - Tables that belong to a project reference `projects.id` with `ondelete="CASCADE"`
   (and workspace-owned tables `workspaces.id`), so deleting a project or workspace is one DELETE.
 - Alembic owns the schema in deployed environments. Tests build the schema
-  from the models with `create_all`.
+  from the models with `create_all`; `app/tests/test_migrations.py` checks that
+  the migrations produce exactly that schema. After changing models, run
+  `python -m alembic revision --autogenerate -m "..."` and review the file.
+  `python -m app.cli migrate` applies migrations under a Postgres advisory lock;
+  `startup.sh` runs it before the API starts.
 
 ## Jobs
 
