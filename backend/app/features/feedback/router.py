@@ -14,8 +14,6 @@ from app.features.feedback.schemas import (
     DatasetOut,
     FeedbackItemOut,
     ImportQueuedOut,
-    ImportScheduleIn,
-    ImportScheduleOut,
     SourceCreate,
     SourceOut,
 )
@@ -104,21 +102,3 @@ def delete_source(source_id: uuid.UUID, ctx: ProjectEditor, session: SessionDep)
 @router.post("/feedback-sources/{source_id}/sync", response_model=ImportQueuedOut, status_code=status.HTTP_202_ACCEPTED)
 def sync_source(source_id: uuid.UUID, ctx: ProjectEditor, session: SessionDep):
     return service.request_sync(session, ctx, source_id)
-
-
-# --- Import schedule -------------------------------------------------------------------------------
-
-
-@router.get("/import-schedule", response_model=ImportScheduleOut)
-def get_import_schedule(ctx: ProjectAccess, session: SessionDep):
-    return service.get_schedule(session, ctx)
-
-
-@router.put("/import-schedule", response_model=ImportScheduleOut)
-def set_import_schedule(body: ImportScheduleIn, ctx: ProjectEditor, session: SessionDep):
-    return service.set_schedule(session, ctx, body)
-
-
-@router.post("/import-schedule/run-now", response_model=ImportQueuedOut, status_code=status.HTTP_202_ACCEPTED)
-def run_imports_now(ctx: ProjectEditor, session: SessionDep):
-    return service.run_now(session, ctx)

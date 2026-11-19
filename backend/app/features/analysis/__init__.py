@@ -11,8 +11,8 @@ Public interface for other slices (insights, work_items read analysis only throu
   ``created_at``, ``completed_at``.
 - ``latest_completed_run(session, project_id) -> RunInfo | None``: the newest ``completed`` or
   ``partial`` run.
-- ``list_finished_runs(session, project_id, *, limit=20, completed_after=None) -> list[RunInfo]``:
-  the ``completed`` / ``partial`` runs, newest first (with ``completed_after``: finished since then).
+- ``list_finished_runs(session, project_id, *, limit=20) -> list[RunInfo]``: the ``completed`` /
+  ``partial`` runs, newest first.
 - ``RunInfo.results``: the aggregated results (snake_case JSON, shape of ``RunResults``):
   ``totals``, ``overall`` (sentiment shares), ``features`` (per feature: ``key``, ``name``,
   ``description``, ``comment_count``, ``sentiment_counts``, ``sentiment`` shares, ``keywords``,

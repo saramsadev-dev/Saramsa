@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator, Sequence
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, func, select, text, update
@@ -64,13 +63,9 @@ def latest_finished(session: Session, project_id: uuid.UUID) -> AnalysisRun | No
     ).first()
 
 
-def list_finished(
-    session: Session, project_id: uuid.UUID, *, limit: int, completed_after: datetime | None = None
-) -> list[AnalysisRun]:
+def list_finished(session: Session, project_id: uuid.UUID, *, limit: int) -> list[AnalysisRun]:
     """The project's ``completed`` / ``partial`` runs, newest first."""
     query = select(AnalysisRun).where(AnalysisRun.project_id == project_id, AnalysisRun.status.in_(FINISHED_STATUSES))
-    if completed_after is not None:
-        query = query.where(AnalysisRun.completed_at >= completed_after)
     return list(session.scalars(
         query.order_by(AnalysisRun.created_at.desc(), AnalysisRun.display_number.desc()).limit(limit)
     ))

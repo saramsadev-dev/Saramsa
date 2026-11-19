@@ -1,13 +1,13 @@
 """Getting customer feedback into a project: file uploads, pasted feedback and channels synced
-from Slack, each landing in a dataset of feedback items, plus the project's import schedule.
+from Slack, each landing in a dataset of feedback items.
 
 Every way in runs the same gates: at most ``FEEDBACK_MAX_ITEMS_PER_UPLOAD`` items, English only
 (``language.py``), PII masked before storage when enabled (``pii.py``). Uploads are processed in
 the request: parse, find the text columns of a table with one model call, check, store. A
 failure stores nothing and answers with the reason.
 
-Viewers read datasets, items, sources and the schedule; editors upload, paste, manage sources,
-sync and set the schedule (enforced by the routes' ``require_project_role``).
+Viewers read datasets, items and sources; editors upload, paste, manage sources and
+sync them (enforced by the routes' ``require_project_role``).
 """
 
 from __future__ import annotations
@@ -28,15 +28,12 @@ from app.features.feedback import columns, parsing, pii
 from app.features.feedback import repository as repo
 from app.features.feedback.columns import ItemDraft
 from app.features.feedback.language import require_english
-from app.features.feedback.models import FeedbackDataset, FeedbackItem, FeedbackSource, FeedbackUpload, ImportSchedule
-from app.features.feedback.schedule import next_run_after
+from app.features.feedback.models import FeedbackDataset, FeedbackItem, FeedbackSource, FeedbackUpload
 from app.features.feedback.schemas import (
     DatasetCreate,
     DatasetOut,
     FeedbackItemOut,
     ImportQueuedOut,
-    ImportScheduleIn,
-    ImportScheduleOut,
     SourceCreate,
     SourceOut,
     UploadOut,
@@ -49,9 +46,6 @@ from app.jobs import enqueue
 logger = logging.getLogger(__name__)
 
 SYNC_JOB = "feedback.sync_source"
-DEFAULT_SCHEDULE = ImportScheduleOut(
-    enabled=False, cadence="daily", hour_utc=2, day_of_week=None, next_run_at=None, last_run_at=None
-)
 
 
 @dataclass(frozen=True)
@@ -403,51 +397,6 @@ def sync_source(session: Session, source_id: uuid.UUID) -> int:
     session.commit()
     logger.info("Feedback source synced", extra={"source_id": str(source.id), "new_items": added})
     return added
-
-
-# --- Import schedule ----------------------------------------------------------------------------
-
-
-def _schedule_out(schedule: ImportSchedule | None) -> ImportScheduleOut:
-    return ImportScheduleOut.model_validate(schedule) if schedule else DEFAULT_SCHEDULE
-
-
-def get_schedule(session: Session, ctx: ProjectContext) -> ImportScheduleOut:
-    return _schedule_out(repo.get_schedule(session, ctx.id))
-
-
-def set_schedule(session: Session, ctx: ProjectContext, body: ImportScheduleIn) -> ImportScheduleOut:
-    schedule = repo.get_schedule(session, ctx.id) or ImportSchedule(project_id=ctx.id)
-    schedule.enabled = body.enabled
-    schedule.cadence = body.cadence
-    schedule.hour_utc = body.hour_utc
-    schedule.day_of_week = body.day_of_week
-    schedule.next_run_at = next_run_after(utcnow(), body.cadence, body.hour_utc, body.day_of_week) if body.enabled else None
-    schedule.updated_by_id = ctx.user.id
-    repo.add(session, schedule)
-    session.commit()
-    return _schedule_out(schedule)
-
-
-def run_now(session: Session, ctx: ProjectContext) -> ImportQueuedOut:
-    """Sync every source of the project now, whatever the schedule says."""
-    source_ids = repo.source_ids_of_projects(session, [ctx.id])
-    if not source_ids:
-        raise ValidationFailed("This project has no feedback sources to import from")
-    return _enqueue_syncs(source_ids)
-
-
-def run_due_imports(session: Session) -> list[uuid.UUID]:
-    """Start the syncs of every enabled schedule that is due and move it to its next slot."""
-    now = utcnow()
-    schedules = repo.take_due_schedules(session, now)
-    for schedule in schedules:
-        schedule.last_run_at = now
-        schedule.next_run_at = next_run_after(now, schedule.cadence, schedule.hour_utc, schedule.day_of_week)
-    source_ids = repo.source_ids_of_projects(session, [s.project_id for s in schedules])
-    session.commit()
-    _enqueue_syncs(source_ids)
-    return source_ids
 
 
 # --- Used by other slices ------------------------------------------------------------------------

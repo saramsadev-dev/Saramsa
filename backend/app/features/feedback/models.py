@@ -1,5 +1,4 @@
-"""Feedback tables: datasets of feedback items, the uploads and Slack channels they come from,
-and each project's import schedule."""
+"""Feedback tables: datasets of feedback items, the uploads and Slack channels they come from."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ from app.core.db import Base, TimestampMixin
 DATASET_KINDS = ("upload", "manual", "source")
 UPLOAD_FORMATS = ("csv", "xlsx", "json", "txt", "pdf", "docx")
 SOURCE_PROVIDERS = ("slack",)
-CADENCES = ("hourly", "daily", "weekly")
 
 
 class FeedbackDataset(TimestampMixin, Base):
@@ -101,21 +99,3 @@ class FeedbackSource(TimestampMixin, Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_sync_error: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-
-
-class ImportSchedule(TimestampMixin, Base):
-    """When a project's sources are synced automatically (UTC)."""
-
-    __tablename__ = "import_schedules"
-    __table_args__ = (Index("ix_import_schedules_due", "enabled", "next_run_at"),)
-
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), unique=True)
-    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    cadence: Mapped[str] = mapped_column(String(8))
-    #: Hour of day (UTC) for daily and weekly runs.
-    hour_utc: Mapped[int] = mapped_column(Integer)
-    #: Monday = 0 ... Sunday = 6; weekly runs only.
-    day_of_week: Mapped[int | None] = mapped_column(Integer)
-    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

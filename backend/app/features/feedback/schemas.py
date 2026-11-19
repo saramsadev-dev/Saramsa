@@ -4,12 +4,11 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints
 
 from app.core.schemas import ApiModel
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
-Cadence = Literal["hourly", "daily", "weekly"]
 
 
 class UploadOut(ApiModel):
@@ -97,30 +96,3 @@ class SourceOut(ApiModel):
 class ImportQueuedOut(ApiModel):
     #: The sources whose sync was started.
     source_ids: list[uuid.UUID]
-
-
-class ImportScheduleIn(ApiModel):
-    enabled: bool
-    cadence: Cadence
-    #: Hour of day (UTC) for daily and weekly runs.
-    hour_utc: int = Field(2, ge=0, le=23)
-    #: Monday = 0 ... Sunday = 6. Required for weekly runs, ignored otherwise.
-    day_of_week: int | None = Field(None, ge=0, le=6)
-
-    @model_validator(mode="after")
-    def _weekly_needs_a_day(self) -> "ImportScheduleIn":
-        if self.cadence == "weekly" and self.day_of_week is None:
-            raise ValueError("dayOfWeek is required for a weekly schedule")
-        if self.cadence != "weekly":
-            self.day_of_week = None
-        return self
-
-
-class ImportScheduleOut(ApiModel):
-    enabled: bool
-    cadence: Cadence
-    hour_utc: int
-    day_of_week: int | None
-    #: When the project's sources are next synced; null while disabled.
-    next_run_at: datetime | None
-    last_run_at: datetime | None

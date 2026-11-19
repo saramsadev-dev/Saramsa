@@ -8,8 +8,6 @@ Public interface for other slices:
   403 unless the user's role is one of ``roles``.
 - ``WorkspaceContext``: ``id``, ``name``, ``role``, ``user`` and ``has_role(minimum)``.
 - ``ROLES`` (owner > admin > member > viewer), ``is_member``, ``get_member_role``.
-- ``resolve_workspace(session, user, workspace_id) -> WorkspaceContext``: outside a request (jobs);
-  ``Forbidden`` unless the user is a member.
 - ``on_workspace_delete(hook)``: ``hook(session, workspace_id)`` runs before a workspace is
   deleted, for slices that must clean up outside the database (raising aborts the delete).
 """
@@ -22,7 +20,6 @@ from app.features.workspaces.service import (
     get_member_role,
     is_member,
     on_workspace_delete,
-    resolve_workspace,
 )
 
 __all__ = [
@@ -35,5 +32,4 @@ __all__ = [
     "is_member",
     "on_workspace_delete",
     "require_workspace_role",
-    "resolve_workspace",
 ]

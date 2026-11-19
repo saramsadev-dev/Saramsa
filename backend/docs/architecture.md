@@ -92,11 +92,8 @@ backend/app/
   runs without Hatchet use it. `JOB_RUNNER=inline|hatchet` selects one.
 - Job progress and results that users see are stored in our own tables
   (for example `analysis_runs.status`), never read back from Hatchet.
-- Periodic work: `@job("slice.sweep", cron="*/15 * * * *")` (five-field cron, UTC). Hatchet
-  registers the task with that cron trigger and runs it with an empty payload; the inline
-  runner has no clock and runs it only when enqueued (tests call `enqueue(name, {})`). A cron
-  job finds what is due in our tables and enqueues the per-item jobs (e.g.
-  `feedback.run_due_imports` → `feedback.sync_source`). There is no Celery beat.
+- No job runs on a schedule (no cron triggers, no Celery beat); every job is enqueued by a request
+  or by another job.
 
 ## LLM calls
 
@@ -170,8 +167,7 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   `WorkspaceContext(id, name, role, user)` (422 if the header is missing or not a
   UUID, 403 if the user is not a member). For role checks use
   `Annotated[WorkspaceContext, Depends(require_workspace_role("owner", "admin"))]`
-  or `ctx.has_role("admin")` (owner > admin > member > viewer). Outside a request (jobs),
-  `resolve_workspace(session, user, workspace_id)` gives the same context (`Forbidden` for non-members).
+  or `ctx.has_role("admin")` (owner > admin > member > viewer).
 
 ## Project access
 
@@ -187,7 +183,7 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   have access. viewer reads, editor changes project data, admin edits/deletes the
   project and manages its members.
 - Outside a request: `get_project(session, id)`, `get_project_role(session, id, user_id)`,
-  `user_can_view(...)`, `user_can_edit(...)`, `list_visible_projects(session, workspace_id, user_id)`.
+  `user_can_view(...)`, `user_can_edit(...)`.
 
 ## Quotas
 
@@ -269,7 +265,7 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
 - `from app.features.analysis import get_run, latest_completed_run, iter_extractions, RunInfo, ...`
   — insights and work items read analysis only through these: `get_run(session, run_id, *,
   project_id) -> RunInfo` (404 outside the project), `latest_completed_run(session, project_id)`
-  (newest `completed`/`partial`), `list_finished_runs(session, project_id, *, limit, completed_after)`
+  (newest `completed`/`partial`), `list_finished_runs(session, project_id, *, limit)`
   (newest first), `RunInfo.results` (aggregates, snake_case), and
   `iter_extractions(session, run_id)` yielding `ExtractionInfo(feedback_item_id, text, attributes,
   sentiment, features: (FeatureSentiment(key, sentiment, confidence), ...))`.
@@ -289,14 +285,6 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
 - Breakdown (a run's comments by one context attribute), trends (runs oldest first, per-feature
   series, change between the two newest runs, alerts) and run comparison are computed from
   finished runs through the analysis exports.
-
-## Digests
-
-- `digest_subscriptions`: opt-in, per user and workspace. The digest covers the analyses finished
-  in the last 7 days in the active projects the user can view (latest results, narrated insights,
-  top issues, negative-share change); no model calls. `digests.send_due` (cron `0 9 * * 1`) queues
-  `digests.send_weekly` for each enabled subscription not sent in 6 days; that job sends only to
-  active members, only when there was activity, and records `last_sent_at`.
 
 ## Work items
 

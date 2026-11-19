@@ -1,5 +1,5 @@
 """Feedback: getting customer feedback into a project as datasets of feedback items, from file
-uploads, pasted feedback and Slack channels (feedback sources), plus each project's import schedule.
+uploads, pasted feedback and Slack channels (feedback sources).
 
 Public interface for other slices (the analysis slice reads feedback only through these):
 

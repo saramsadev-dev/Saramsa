@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, insert, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from app.features.feedback.models import FeedbackDataset, FeedbackItem, FeedbackSource, FeedbackUpload, ImportSchedule
+from app.features.feedback.models import FeedbackDataset, FeedbackItem, FeedbackSource, FeedbackUpload
 
 
 def add(session: Session, obj) -> None:
@@ -181,34 +180,3 @@ def source_for_channel(session: Session, project_id: uuid.UUID, provider: str, c
             FeedbackSource.channel_id == channel_id,
         )
     ).first()
-
-
-def source_ids_of_projects(session: Session, project_ids: Sequence[uuid.UUID]) -> list[uuid.UUID]:
-    if not project_ids:
-        return []
-    return list(
-        session.scalars(
-            select(FeedbackSource.id)
-            .where(FeedbackSource.project_id.in_(project_ids))
-            .order_by(FeedbackSource.created_at)
-        )
-    )
-
-
-# --- Import schedules ----------------------------------------------------------------------
-
-
-def get_schedule(session: Session, project_id: uuid.UUID) -> ImportSchedule | None:
-    return session.scalars(select(ImportSchedule).where(ImportSchedule.project_id == project_id)).first()
-
-
-def take_due_schedules(session: Session, now: datetime) -> list[ImportSchedule]:
-    """Enabled schedules due at ``now``, locked; schedules another worker holds are skipped."""
-    return list(
-        session.scalars(
-            select(ImportSchedule)
-            .where(ImportSchedule.enabled.is_(True), ImportSchedule.next_run_at <= now)
-            .order_by(ImportSchedule.next_run_at)
-            .with_for_update(skip_locked=True)
-        )
-    )

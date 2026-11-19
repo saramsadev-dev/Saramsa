@@ -1,8 +1,7 @@
 """Hatchet engine adapter.
 
 Every registered job becomes one Hatchet task with the same name. The API
-triggers tasks with ``run_no_wait``; ``app.worker`` runs them. A job with a
-``cron`` becomes a task with that cron trigger (Hatchet runs it with ``payload={}``). Credentials come
+triggers tasks with ``run_no_wait``; ``app.worker`` runs them. Credentials come
 from the environment (``HATCHET_CLIENT_TOKEN``, read by the SDK).
 """
 
@@ -39,7 +38,6 @@ def _build_task(spec: JobSpec):
         input_validator=JobInput,
         execution_timeout=timedelta(seconds=spec.timeout_seconds),
         retries=spec.retries,
-        on_crons=[spec.cron] if spec.cron else None,
     )(run)
 
 

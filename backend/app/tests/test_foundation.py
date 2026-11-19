@@ -130,26 +130,6 @@ def test_inline_runner_executes_the_registered_handler_with_its_payload():
     assert seen == [{"analysis_run_id": "abc"}]
 
 
-def test_a_job_can_declare_a_cron_schedule_and_the_inline_runner_still_runs_it_on_demand():
-    seen: list[dict] = []
-    name = f"test.periodic_{uuid.uuid4().hex}"
-
-    @job(name, cron="*/15 * * * *")
-    def periodic(payload):
-        seen.append(payload)
-
-    assert registered_jobs()[name].cron == "*/15 * * * *"
-    enqueue(name, {})
-    assert seen == [{}]
-
-
-def test_jobs_have_no_cron_schedule_by_default():
-    name = f"test.plain_{uuid.uuid4().hex}"
-    job(name)(lambda payload: None)
-
-    assert registered_jobs()[name].cron is None
-
-
 def test_enqueueing_an_unknown_job_fails_fast():
     with pytest.raises(LookupError):
         enqueue("nobody.registered_this", {})

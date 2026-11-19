@@ -4,10 +4,6 @@ Features register handlers with ``@job("slice.action")`` and start work with
 ``enqueue("slice.action", {"analysis_run_id": ...})``. Handlers take a dict of
 IDs and must be idempotent. Which engine runs them is configuration
 (``JOB_RUNNER=inline|hatchet``); features never import an engine.
-
-A job may also run on a schedule: ``@job("slice.sweep", cron="*/15 * * * *")``
-(standard five-field cron, UTC). Hatchet triggers it with an empty payload; the
-inline runner has no clock and only runs it when enqueued.
 """
 
 from __future__ import annotations
@@ -30,23 +26,19 @@ class JobSpec:
     handler: JobHandler
     timeout_seconds: int
     retries: int
-    #: Cron expression (UTC) the engine runs this job on, with an empty payload; None = on demand only.
-    cron: str | None = None
 
 
 _REGISTRY: dict[str, JobSpec] = {}
 
 
-def job(
-    name: str, *, timeout_seconds: int = 300, retries: int = 2, cron: str | None = None
-) -> Callable[[JobHandler], JobHandler]:
-    """Register ``fn`` as the handler for job ``name`` (and run it on ``cron``, if given)."""
+def job(name: str, *, timeout_seconds: int = 300, retries: int = 2) -> Callable[[JobHandler], JobHandler]:
+    """Register ``fn`` as the handler for job ``name``."""
 
     def decorator(fn: JobHandler) -> JobHandler:
         existing = _REGISTRY.get(name)
         if existing is not None and existing.handler is not fn:
             raise ValueError(f"Job '{name}' is already registered")
-        _REGISTRY[name] = JobSpec(name, fn, timeout_seconds, retries, cron)
+        _REGISTRY[name] = JobSpec(name, fn, timeout_seconds, retries)
         return fn
 
     return decorator
