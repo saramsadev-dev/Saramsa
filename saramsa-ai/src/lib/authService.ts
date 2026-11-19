@@ -106,7 +106,8 @@ class AuthService {
     clearTokens();
     
     // Redirect to login if not already there
-    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    // trailingSlash is on, so the login page's pathname is "/login/".
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
       window.location.href = '/login';
     }
   }
