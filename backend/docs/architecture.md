@@ -109,3 +109,44 @@ backend/app/
 - Tests exercise behaviour through the HTTP API or a service function and
   assert on responses and database state. Mock only third-party HTTP
   (Azure OpenAI, Jira, Asana, Stripe, ...), never our own code.
+
+### Test helpers
+
+`app/conftest.py` loads these fixtures for every test, so any slice can use them
+without imports:
+
+- `make_user(email=None, *, password=DEFAULT_PASSWORD, first_name, last_name,
+  is_active=True, is_platform_admin=False) -> User` creates a committed user.
+- `make_workspace(owner, name="Acme", description="") -> WorkspaceOut` creates a
+  workspace with `owner` as its owner.
+- `add_member(workspace_id, user, role="member")` puts a user straight into a
+  workspace (`owner`/`admin`/`member`/`viewer`).
+
+Plain functions for request headers (import them):
+
+```python
+from app.features.identity.tests.fixtures import DEFAULT_PASSWORD, auth_headers
+from app.features.workspaces.tests.fixtures import workspace_headers
+
+def test_viewer_cannot_create_projects(client, make_user, make_workspace, add_member):
+    ws = make_workspace(make_user())
+    viewer = make_user()
+    add_member(ws.id, viewer, "viewer")
+    resp = client.post("/api/v1/projects", headers=workspace_headers(viewer, ws.id), json={...})
+    assert resp.status_code == 403
+```
+
+`auth_headers(user)` gives `Authorization: Bearer <access token>`;
+`workspace_headers(user, workspace_id)` adds `X-Workspace-Id`. Emails sent during a
+test land in `app.infrastructure.email.outbox`, which is cleared after each test.
+
+## Auth and workspace dependencies
+
+- `from app.features.identity import CurrentUser` — the signed-in, active `User`
+  (401 otherwise). `PlatformAdmin` additionally requires `user.is_platform_admin`.
+- `from app.features.workspaces import CurrentWorkspace, WorkspaceContext, require_workspace_role`
+  — `CurrentWorkspace` resolves the `X-Workspace-Id` header to a
+  `WorkspaceContext(id, name, role, user)` (422 if the header is missing or not a
+  UUID, 403 if the user is not a member). For role checks use
+  `Annotated[WorkspaceContext, Depends(require_workspace_role("owner", "admin"))]`
+  or `ctx.has_role("admin")` (owner > admin > member > viewer).

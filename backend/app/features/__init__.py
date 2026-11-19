@@ -7,6 +7,12 @@
 and the worker so ``enqueue`` and the worker know every job).
 """
 
-ROUTER_MODULES: list[str] = []
-MODEL_MODULES: list[str] = []
+ROUTER_MODULES: list[str] = [
+    "app.features.identity.router",
+    "app.features.workspaces.router",
+]
+MODEL_MODULES: list[str] = [
+    "app.features.identity.models",
+    "app.features.workspaces.models",
+]
 JOB_MODULES: list[str] = []
