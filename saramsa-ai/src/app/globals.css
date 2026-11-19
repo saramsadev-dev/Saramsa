@@ -170,6 +170,10 @@
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
+  /* The floating pipeline button would sit on top of any open dialog's actions. */
+  body:has([aria-modal="true"]) .pipeline-status-widget-fab {
+    display: none;
+  }
 }
 
 body::before {
