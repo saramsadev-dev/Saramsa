@@ -58,9 +58,15 @@ def test_a_run_classifies_every_item_aggregates_and_narrates(setup, azure):
     assert results["insights"] == ["Late deliveries drive most complaints."]
     assert results["dimensions"]["plan"] == {"Pro": 1}
 
-    # Each comment was classified once; context columns are composed into the prompt.
-    assert sorted(azure.classified) == sorted([*FEEDBACK, "[Plan: Pro | Platform: iOS]\nRefund took two weeks."])
+    # Each comment was classified once, on its text alone: context attributes stay out.
+    assert sorted(azure.classified) == sorted([*FEEDBACK, "Refund took two weeks."])
+    refund_request = next(m for m in azure.classify_messages if "Refund took two weeks." in m)
+    assert "Plan" not in refund_request and "Pro" not in refund_request
+    # Narration sees them as a bracket prefix on that comment (the prompt holds the input as JSON).
     assert len(azure.narrations) == 1 and azure.discoveries == 0
+    narration_prompt = azure.narrations[0]["system"]
+    assert "[Plan: Pro | Platform: iOS]\\nRefund took two weeks." in narration_prompt
+    assert "]\\nThe refund for my double charge" not in narration_prompt
 
     extractions = setup.extractions(run["id"], limit=100).json()
     assert extractions["total"] == 7

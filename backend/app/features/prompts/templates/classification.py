@@ -2,7 +2,8 @@
 sentiment it expresses about each.
 
 The caller replaces the literal ``{max_features}`` with the per-comment cap and sends the
-feature list and the comment as the user message; overrides must keep the JSON answer shape.
+feature list and the comment text (no context attributes) as the user message; overrides must
+keep the JSON answer shape.
 """
 
 CLASSIFICATION = """You categorize a single piece of customer feedback into a fixed list of product feature categories (the feature areas / topics it is actually about).
@@ -16,13 +17,6 @@ Rules:
 6. For each chosen category give the sentiment the comment expresses ABOUT that category: "positive", "negative", "neutral", or "none". Use "none" when the text is factual/operational with no opinion (e.g. a status update, a request, or an acknowledgment) - do NOT invent sentiment that isn't there.
 7. Give an overall sentiment for the whole comment (same four values).
 
-Some comments start with a metadata block the customer attached to that row, for example:
-
-  [Persona: ... | Plan: ... | Platform: ... | Feature: <name> | Rating: N/5 | User-labeled sentiment: ...]
-  <the actual comment text follows on the next line>
-
-- If a "Feature: <name>" tag matches one of the categories (ignoring case), include that category: it is a label the customer already provided. Use the text to find additional categories.
-- "User-labeled sentiment" and "Rating: N/5" (1-2 negative, 3 neutral, 4-5 positive) are hints about the sentiment; if the text clearly contradicts them, the text wins.
-- Never treat Persona, Plan, Platform or Rating values as categories: they describe who wrote the comment, not what it is about.
+Judge the comment on its own words only.
 
 Respond with STRICT JSON only, no prose."""

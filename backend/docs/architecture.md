@@ -251,13 +251,14 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   `analysis_runs` row and enqueues `analysis.run` `{analysis_run_id}` (2 h timeout, 1 retry). The job
   pins the taxonomy version (discovering one first when the project has none, or with
   `rediscoverFeatures`), classifies each comment with one gpt-5-mini call (`classification` prompt:
-  features + sentiment per feature, the item's attributes composed in as `[Plan: Pro | ...]`), in
+  features + sentiment per feature, on the comment text alone), in
   batches of `ANALYSIS_BATCH_SIZE`, `ANALYSIS_CONCURRENCY` batches at a time. Every finished batch
   commits its `comment_extractions` rows: that table is the checkpoint, so a re-run job or
   `POST .../retry` only classifies items without a row. Cancellation is checked between batches.
 - Under 30% mapped, `should_regenerate` may extend/replace the features and the run classifies
   again (once). Then aggregation (per-feature counts, TF-IDF keywords, samples, dimensions) and one
-  narration call (`narration` prompt). Some comments failed: `partial`; more than
+  narration call (`narration` prompt; its sample comments and evidence carry each item's
+  attributes as a `[Plan: Pro | Platform: iOS]` prefix, as legacy did). Some comments failed: `partial`; more than
   `ANALYSIS_MAX_FAILURE_RATE`, an open circuit breaker or a failed narration: `failed`, keeping the
   extractions for a retry. No dead-letter queue.
 - `from app.features.analysis import get_run, latest_completed_run, iter_extractions, RunInfo, ...`

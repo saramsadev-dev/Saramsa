@@ -5,7 +5,9 @@ The ``narration`` template (admins may override it) gets the JSON input in place
 ``{narration_input}``. The answer is validated against the input: features the input didn't
 have are dropped. gpt-5-mini sometimes returns empty or incomplete JSON, so a bad answer is
 retried with a larger token budget (``NARRATION_MAX_ATTEMPTS``, ``NARRATION_RETRY_TOKEN_STEP``).
-Work-item candidates are the work-items slice's business; analysis sends none.
+Sample comments and evidence carry each comment's context attributes as a bracket prefix
+(``[Plan: Pro | Platform: iOS]``), as legacy's enriched comments did, so the summary can say who
+is complaining. Work-item candidates are the work-items slice's business; analysis sends none.
 """
 
 from __future__ import annotations
@@ -29,13 +31,44 @@ SAMPLE_CHARS = 200
 _CONFIDENCE_SCORE = {"high": 0.9, "medium": 0.6, "low": 0.3}
 
 
+#: Display labels for common context columns (attribute keys are lower_snake column names).
+_LABELS = {
+    "feature area": "Feature",
+    "subscription type": "Plan",
+    "subscription": "Plan",
+    "user type": "Persona",
+    "customer type": "Persona",
+    "user sentiment": "User-labeled sentiment",
+    "sentiment": "User-labeled sentiment",
+    "stars": "Rating",
+}
+
+
+def _label(key: str) -> str:
+    words = " ".join(key.replace("_", " ").replace("-", " ").split())
+    return _LABELS.get(words.lower(), words[:1].upper() + words[1:])
+
+
+def compose_text(text: str, attributes: dict[str, Any] | None) -> str:
+    """The comment as the model sees it: context attributes in a bracket line, then the text."""
+    parts = [
+        f"{_label(key)}: {' '.join(str(value).split())}"
+        for key, value in (attributes or {}).items()
+        if value is not None and str(value).strip()
+    ]
+    return f"[{' | '.join(parts)}]\n{text}" if parts else text
+
+
 class NarrationFailed(AppError):
     status_code, code, default_message = 502, "narration_failed", "Could not write the analysis summary"
 
 
-def build_input(results: dict[str, Any], evidence: list[dict[str, Any]]) -> dict[str, Any]:
+def build_input(
+    results: dict[str, Any], evidence: list[dict[str, Any]], attributes: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
     """The narration input: overall shares, per-feature metrics and keywords, the most confident
-    evidence and up to three sample comments per feature (negative first)."""
+    evidence and up to three sample comments per feature (negative first). ``attributes`` maps a
+    feedback item id (str) to its context attributes; evidence entries carry theirs."""
     features = []
     samples: dict[str, list[str]] = {}
     for feature in results["features"]:
@@ -54,7 +87,9 @@ def build_input(results: dict[str, Any], evidence: list[dict[str, Any]]) -> dict
         for sentiment in ("negative", "positive", "neutral"):
             for sample in feature["sample_comments"][sentiment]:
                 if len(picked) < MAX_SAMPLES_PER_FEATURE:
-                    picked.append(sample["text"][:SAMPLE_CHARS])
+                    picked.append(
+                        compose_text(sample["text"][:SAMPLE_CHARS], attributes.get(str(sample["feedback_item_id"])))
+                    )
         if picked:
             samples[feature["key"]] = picked
     ranked = sorted(evidence, key=lambda e: _CONFIDENCE_SCORE.get(e.get("confidence", ""), 0.0), reverse=True)
@@ -62,7 +97,12 @@ def build_input(results: dict[str, Any], evidence: list[dict[str, Any]]) -> dict
         "overall": results["overall"],
         "features": features,
         "evidence": [
-            {**e, "text": e["text"][:SAMPLE_CHARS], "confidence": _CONFIDENCE_SCORE.get(e.get("confidence", ""), 0.0)}
+            {
+                "aspect_key": e["aspect_key"],
+                "sentiment": e["sentiment"],
+                "text": compose_text(e["text"][:SAMPLE_CHARS], e.get("attributes")),
+                "confidence": _CONFIDENCE_SCORE.get(e.get("confidence", ""), 0.0),
+            }
             for e in ranked[:MAX_EVIDENCE]
         ],
         "work_item_candidates": [],
@@ -114,11 +154,18 @@ def validate(content: str, allowed_keys: set[str]) -> tuple[dict[str, Any] | Non
     }, ""
 
 
-def narrate(template: str, results: dict[str, Any], evidence: list[dict[str, Any]], *, context: UsageContext) -> dict[str, Any]:
+def narrate(
+    template: str,
+    results: dict[str, Any],
+    evidence: list[dict[str, Any]],
+    attributes: dict[str, dict[str, Any]],
+    *,
+    context: UsageContext,
+) -> dict[str, Any]:
     """Call the model (retrying bad answers) and return the validated narration.
     Raises ``NarrationFailed`` after the last attempt."""
     settings = get_settings()
-    narration_input = build_input(results, evidence)
+    narration_input = build_input(results, evidence, attributes)
     prompt = template.replace("{narration_input}", json.dumps(narration_input, ensure_ascii=True))
     allowed = {f["key"] for f in results["features"]}
     problem = "no attempt made"

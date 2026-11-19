@@ -41,7 +41,7 @@ from app.features.analysis import narration
 from app.features.analysis import repository as repo
 from app.features.analysis.aggregation import Record, aggregate, finish_keywords, mapping_rate
 from app.features.analysis.classification import TASK_TYPE as CLASSIFY_TASK
-from app.features.analysis.classification import BatchOutcome, Classifier, WorkItem, compose_text
+from app.features.analysis.classification import BatchOutcome, Classifier, WorkItem
 from app.features.analysis.models import ACTIVE_STATUSES, RETRYABLE_STATUSES, AnalysisRun
 from app.features.analysis.schemas import (
     ExtractionFeature,
@@ -421,11 +421,14 @@ def _pipeline(session: Session, run: AnalysisRun) -> None:
     results = aggregate(taxonomy.features, records, items_total=len(items), failed=failed)
     evidence = [
         {"aspect_key": key, "sentiment": r.feature_sentiments.get(key, r.sentiment), "text": r.text,
-         "confidence": r.feature_confidences.get(key, "")}
+         "attributes": r.attributes, "confidence": r.feature_confidences.get(key, "")}
         for r in records for key in r.feature_keys
     ]
     template = resolve_prompt(session, "narration", workspace_id=project.workspace_id)
-    narration.apply(results, narration.narrate(template, results, evidence, context=context(narration.TASK_TYPE)))
+    attributes = {str(r.item_id): r.attributes for r in records if r.attributes}
+    narration.apply(
+        results, narration.narrate(template, results, evidence, attributes, context=context(narration.TASK_TYPE))
+    )
     finish_keywords(results)
     results["domain"] = taxonomy.domain
     _finish(session, run.id, "partial" if failed else "completed", results=results)
@@ -504,7 +507,7 @@ def _classify_pending(
     settings = get_settings()
     done = repo.extracted_item_ids(session, run.id)
     pending = [
-        WorkItem(index, item.id, compose_text(item.text, item.attributes))
+        WorkItem(index, item.id, item.text)
         for index, item in enumerate(items)
         if item.id not in done
     ]

@@ -1,9 +1,10 @@
 """Classifying one comment: which product features it is about and the sentiment about each.
 
 One model call per comment (gpt-5-mini, JSON mode). The system prompt is the ``classification``
-template (admins may override it); the user message lists the features by name and carries the
-comment, prefixed with its context attributes (``[Plan: Pro | Platform: iOS]``). Names the model
-returns that are not in the list are dropped, so a comment can only ever carry known features.
+template (admins may override it); the user message lists the features and carries the comment
+text only: context attributes (plan, platform...) are left out, as in legacy, where they were
+noise for classification and only helped narration. Names the model returns that are not in the
+list are dropped, so a comment can only ever carry known features.
 """
 
 from __future__ import annotations
@@ -25,36 +26,8 @@ logger = logging.getLogger(__name__)
 TASK_TYPE = "analysis_classification"
 CONFIDENCES = ("high", "medium", "low")
 
-#: Display labels for common context columns (attribute keys are lower_snake column names).
-_LABELS = {
-    "feature area": "Feature",
-    "subscription type": "Plan",
-    "subscription": "Plan",
-    "user type": "Persona",
-    "customer type": "Persona",
-    "user sentiment": "User-labeled sentiment",
-    "sentiment": "User-labeled sentiment",
-    "stars": "Rating",
-}
-
-
 def _norm(value: Any) -> str:
     return " ".join(str(value).lower().split())
-
-
-def _label(key: str) -> str:
-    words = " ".join(key.replace("_", " ").replace("-", " ").split())
-    return _LABELS.get(words.lower(), words[:1].upper() + words[1:])
-
-
-def compose_text(text: str, attributes: dict[str, Any] | None) -> str:
-    """The comment as the model sees it: context attributes in a bracket line, then the text."""
-    parts = [
-        f"{_label(key)}: {' '.join(str(value).split())}"
-        for key, value in (attributes or {}).items()
-        if value is not None and str(value).strip()
-    ]
-    return f"[{' | '.join(parts)}]\n{text}" if parts else text
 
 
 def normalize_sentiment(value: Any) -> str:

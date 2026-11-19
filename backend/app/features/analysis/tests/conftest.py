@@ -74,6 +74,8 @@ class ScriptedAzure:
     narration_status: int = 200
     discovery_features: list[dict] = field(default_factory=lambda: list(FEATURES))
     classified: list[str] = field(default_factory=list)
+    #: The full user message of every classification request.
+    classify_messages: list[str] = field(default_factory=list)
     discoveries: int = 0
     narrations: list[dict] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock)
@@ -90,6 +92,7 @@ class ScriptedAzure:
                 self.on_classify(comment)
             with self._lock:
                 self.classified.append(comment)
+                self.classify_messages.append(user)
             if self.fail_when(comment):
                 return httpx.Response(400, json={"error": {"message": "content filtered", "code": "content_filter"}})
             return httpx.Response(200, json=chat_body(json.dumps(self.classify(comment)), prompt_tokens=300, completion_tokens=40))
