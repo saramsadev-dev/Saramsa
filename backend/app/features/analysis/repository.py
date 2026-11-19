@@ -63,6 +63,23 @@ def latest_finished(session: Session, project_id: uuid.UUID) -> AnalysisRun | No
     ).first()
 
 
+def latest_finished_for_projects(session: Session, project_ids: Sequence[uuid.UUID]) -> list[Any]:
+    """Per project with a finished run, its newest one: ``(project_id, id, status, created_at,
+    completed_at, items_classified, totals)`` rows, ``totals`` the results' totals JSON."""
+    if not project_ids:
+        return []
+    query = (
+        select(
+            AnalysisRun.project_id, AnalysisRun.id, AnalysisRun.status, AnalysisRun.created_at,
+            AnalysisRun.completed_at, AnalysisRun.items_classified, AnalysisRun.results["totals"].label("totals"),
+        )
+        .where(AnalysisRun.project_id.in_(project_ids), AnalysisRun.status.in_(FINISHED_STATUSES))
+        .distinct(AnalysisRun.project_id)
+        .order_by(AnalysisRun.project_id, AnalysisRun.created_at.desc(), AnalysisRun.display_number.desc())
+    )
+    return list(session.execute(query))
+
+
 def list_finished(session: Session, project_id: uuid.UUID, *, limit: int) -> list[AnalysisRun]:
     """The project's ``completed`` / ``partial`` runs, newest first."""
     query = select(AnalysisRun).where(AnalysisRun.project_id == project_id, AnalysisRun.status.in_(FINISHED_STATUSES))

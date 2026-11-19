@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import and_, case, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -37,21 +37,55 @@ def get_last_viewed(session: Session, project_id: uuid.UUID, user_id: uuid.UUID)
 
 
 def list_projects_for_user(
-    session: Session, workspace_id: uuid.UUID, user_id: uuid.UUID, *, all_projects: bool
-) -> list[tuple[Project, str | None, datetime | None]]:
+    session: Session,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    *,
+    all_projects: bool,
+    q: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[list[tuple[Project, str | None, datetime | None]], int]:
     """(project, the user's project role, when they last viewed it) for the workspace's
-    projects: every project when ``all_projects``, else only those the user has a role in.
-    Most recently viewed first; never-viewed projects after, newest first."""
-    query = (
+    projects: every project when ``all_projects``, else only those the user has a role in;
+    ``q`` keeps names containing it (case-insensitive). Most recently viewed first;
+    never-viewed projects after, newest first. Returns one page and the filtered total."""
+    conditions = [Project.workspace_id == workspace_id]
+    if not all_projects:
+        conditions.append(ProjectMember.id.is_not(None))
+    if q:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        conditions.append(Project.name.ilike(f"%{escaped}%", escape="\\"))
+    base = (
         select(Project, ProjectMember.role, ProjectView.viewed_at)
         .outerjoin(ProjectMember, and_(ProjectMember.project_id == Project.id, ProjectMember.user_id == user_id))
         .outerjoin(ProjectView, and_(ProjectView.project_id == Project.id, ProjectView.user_id == user_id))
-        .where(Project.workspace_id == workspace_id)
-        .order_by(ProjectView.viewed_at.desc().nulls_last(), Project.created_at.desc())
+        .where(*conditions)
     )
-    if not all_projects:
-        query = query.where(ProjectMember.id.is_not(None))
-    return [(p, role, viewed_at) for p, role, viewed_at in session.execute(query)]
+    total = session.scalar(select(func.count()).select_from(base.subquery())) or 0
+    query = base.order_by(ProjectView.viewed_at.desc().nulls_last(), Project.created_at.desc(), Project.id)
+    if limit is not None:
+        query = query.limit(limit)
+    rows = session.execute(query.offset(offset))
+    return [(p, role, viewed_at) for p, role, viewed_at in rows], total
+
+
+def get_projects(session: Session, project_ids: list[uuid.UUID]) -> list[Project]:
+    if not project_ids:
+        return []
+    return list(session.scalars(select(Project).where(Project.id.in_(project_ids))))
+
+
+def member_roles(session: Session, project_ids: list[uuid.UUID], user_id: uuid.UUID) -> dict[uuid.UUID, str]:
+    """The user's project role per project, for those of ``project_ids`` they have a row in."""
+    if not project_ids:
+        return {}
+    rows = session.execute(
+        select(ProjectMember.project_id, ProjectMember.role).where(
+            ProjectMember.project_id.in_(project_ids), ProjectMember.user_id == user_id
+        )
+    )
+    return {key: value for key, value in rows}
 
 
 def find_linked_project(

@@ -140,6 +140,16 @@ def user_can_edit(session: Session, project_id: uuid.UUID, user_id: uuid.UUID) -
     return role is not None and _RANK[role] >= _RANK["editor"]
 
 
+def viewable_project_ids(session: Session, project_ids: list[uuid.UUID], user_id: uuid.UUID) -> set[uuid.UUID]:
+    """The ones of ``project_ids`` that exist and the user may view (a few queries, not one per project)."""
+    projects = repo.get_projects(session, list(set(project_ids)))
+    workspace_roles = {ws_id: get_member_role(session, ws_id, user_id) for ws_id in {p.workspace_id for p in projects}}
+    member_roles = repo.member_roles(session, [p.id for p in projects], user_id)
+    return {
+        p.id for p in projects if _effective_role(workspace_roles[p.workspace_id], member_roles.get(p.id)) is not None
+    }
+
+
 def resolve_project(session: Session, user: User, project_id: uuid.UUID, minimum: str = "viewer") -> ProjectContext:
     """The user's view of a project: 404 if it doesn't exist, 403 without at least ``minimum``."""
     project = repo.get_project(session, project_id)
@@ -157,10 +167,17 @@ def resolve_project(session: Session, user: User, project_id: uuid.UUID, minimum
 # --- Projects --------------------------------------------------------------------
 
 
-def list_projects(session: Session, ctx: WorkspaceContext) -> list[ProjectOut]:
-    """Projects in the workspace the user can see, most recently viewed (by them) first."""
-    rows = repo.list_projects_for_user(session, ctx.id, ctx.user.id, all_projects=ctx.has_role("admin"))
-    return [_project_out(p, _effective_role(ctx.role, member_role), viewed_at) for p, member_role, viewed_at in rows]
+def list_projects(
+    session: Session, ctx: WorkspaceContext, *, q: str | None = None, limit: int = 50, offset: int = 0
+) -> tuple[list[ProjectOut], int]:
+    """A page of the projects in the workspace the user can see, most recently viewed (by them)
+    first; ``q`` filters by name (case-insensitive). Returns the page and the filtered total."""
+    rows, total = repo.list_projects_for_user(
+        session, ctx.id, ctx.user.id, all_projects=ctx.has_role("admin"), q=(q or "").strip() or None,
+        limit=limit, offset=offset,
+    )
+    items = [_project_out(p, _effective_role(ctx.role, member_role), viewed_at) for p, member_role, viewed_at in rows]
+    return items, total
 
 
 def get_project_detail(session: Session, ctx: ProjectContext) -> ProjectOut:

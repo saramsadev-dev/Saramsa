@@ -145,6 +145,36 @@ def latest_completed_run(session: Session, project_id: uuid.UUID) -> RunInfo | N
     return _info(run) if run else None
 
 
+@dataclass(frozen=True)
+class LatestRunSummary:
+    """The headline numbers of a project's newest finished run: classified comments and their
+    overall sentiment counts (a comment about nothing counts as neutral, as in ``results.totals``)."""
+
+    project_id: uuid.UUID
+    run_id: uuid.UUID
+    status: str
+    finished_at: datetime
+    comment_count: int
+    positive: int
+    neutral: int
+    negative: int
+
+
+def latest_run_summaries(session: Session, project_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, LatestRunSummary]:
+    """``LatestRunSummary`` of the newest ``completed`` / ``partial`` run per project, in one query.
+    Projects without a finished run are missing from the result. No access check."""
+    summaries = {}
+    for row in repo.latest_finished_for_projects(session, list(project_ids)):
+        totals = row.totals or {}
+        summaries[row.project_id] = LatestRunSummary(
+            project_id=row.project_id, run_id=row.id, status=row.status,
+            finished_at=row.completed_at or row.created_at,
+            comment_count=totals.get("classified", row.items_classified),
+            positive=totals.get("positive", 0), neutral=totals.get("neutral", 0), negative=totals.get("negative", 0),
+        )
+    return summaries
+
+
 def list_finished_runs(session: Session, project_id: uuid.UUID, *, limit: int = 20) -> list[RunInfo]:
     """The project's ``completed`` / ``partial`` runs, newest first (at most ``limit``)."""
     return [_info(r) for r in repo.list_finished(session, project_id, limit=limit)]

@@ -20,6 +20,7 @@ ROUTER_MODULES: list[str] = [
     "app.features.analysis.router",
     "app.features.insights.router",
     "app.features.work_items.router",
+    "app.features.project_overview.router",
 ]
 MODEL_MODULES: list[str] = [
     "app.features.identity.models",

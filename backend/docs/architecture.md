@@ -286,6 +286,15 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   series, change between the two newest runs, alerts) and run comparison are computed from
   finished runs through the analysis exports.
 
+## Project overview
+
+- A read-model slice with no tables: `GET /api/v1/project-summaries?projectIds=...` summarises a page of
+  the projects list (newest finished run's sentiment counts and classified-comment count, open work
+  items) in a fixed number of queries. It filters the ids with `projects.viewable_project_ids`, then
+  calls `analysis.latest_run_summaries` and `work_items.count_open_work_items` (batch exports that do
+  no access check). It lives in its own slice because it is the only consumer that depends on
+  projects, analysis and work items together.
+
 ## Work items
 
 - `POST /api/v1/projects/{id}/user-stories` `{analysisRunId}` (editor, one `WORK_ITEM_GENERATION` quota

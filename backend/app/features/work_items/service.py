@@ -284,6 +284,12 @@ def _work_item(story: UserStory, item: GeneratedItem, feature_names: dict[str, s
     )
 
 
+def count_open_work_items(session: Session, project_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Per project, its work items that are not dismissed or merged into another (one query; no
+    access check, projects without any are missing)."""
+    return repo.count_open_by_project(session, project_ids)
+
+
 # --- Reading and editing work items -------------------------------------------------------------
 
 

@@ -13,6 +13,10 @@ Public interface for other slices (insights, work_items read analysis only throu
   ``partial`` run.
 - ``list_finished_runs(session, project_id, *, limit=20) -> list[RunInfo]``: the ``completed`` /
   ``partial`` runs, newest first.
+- ``latest_run_summaries(session, project_ids) -> dict[project_id, LatestRunSummary]``: one query
+  for many projects; per project with a finished run, its newest one's ``run_id``, ``status``,
+  ``finished_at``, ``comment_count`` (classified comments) and ``positive`` / ``neutral`` /
+  ``negative`` counts. No access check: callers filter the project ids first.
 - ``RunInfo.results``: the aggregated results (snake_case JSON, shape of ``RunResults``):
   ``totals``, ``overall`` (sentiment shares), ``features`` (per feature: ``key``, ``name``,
   ``description``, ``comment_count``, ``sentiment_counts``, ``sentiment`` shares, ``keywords``,
@@ -28,20 +32,24 @@ from app.features.analysis.schemas import RunResults
 from app.features.analysis.service import (
     ExtractionInfo,
     FeatureSentiment,
+    LatestRunSummary,
     RunInfo,
     get_run,
     iter_extractions,
     latest_completed_run,
+    latest_run_summaries,
     list_finished_runs,
 )
 
 __all__ = [
     "ExtractionInfo",
     "FeatureSentiment",
+    "LatestRunSummary",
     "RunInfo",
     "RunResults",
     "get_run",
     "iter_extractions",
     "latest_completed_run",
+    "latest_run_summaries",
     "list_finished_runs",
 ]

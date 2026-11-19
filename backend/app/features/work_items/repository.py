@@ -154,3 +154,15 @@ def delete_items(session: Session, project_id: uuid.UUID, ids: Sequence[uuid.UUI
 
 def get_rule(session: Session, project_id: uuid.UUID) -> WorkItemQualityRule | None:
     return session.scalars(select(WorkItemQualityRule).where(WorkItemQualityRule.project_id == project_id)).first()
+
+
+def count_open_by_project(session: Session, project_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Work items per project that are neither dismissed nor merged into another item."""
+    if not project_ids:
+        return {}
+    rows = session.execute(
+        select(WorkItem.project_id, func.count())
+        .where(WorkItem.project_id.in_(project_ids), WorkItem.status.not_in(("dismissed", "merged")))
+        .group_by(WorkItem.project_id)
+    )
+    return {key: value for key, value in rows}

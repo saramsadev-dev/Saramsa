@@ -118,6 +118,55 @@ def test_list_puts_recently_viewed_first_then_newest(client, make_user, make_wor
     assert page["items"][2]["lastViewedAt"] is None
 
 
+def test_list_pages_with_limit_and_offset_in_last_viewed_order(client, make_user, make_workspace, make_project):
+    owner = make_user()
+    ws = make_workspace(owner)
+    projects = [make_project(ws.id, owner, f"P{i}") for i in range(5)]
+    client.put(f"/api/v1/projects/{projects[0].id}/last-viewed", headers=auth_headers(owner))
+    headers = workspace_headers(owner, ws.id)
+
+    first = client.get("/api/v1/projects", headers=headers, params={"limit": 2}).json()
+    second = client.get("/api/v1/projects", headers=headers, params={"limit": 2, "offset": 2}).json()
+    last = client.get("/api/v1/projects", headers=headers, params={"limit": 2, "offset": 4}).json()
+
+    assert (first["total"], first["limit"], first["offset"]) == (5, 2, 0)
+    assert [p["name"] for p in first["items"]] == ["P0", "P4"]
+    assert [p["name"] for p in second["items"]] == ["P3", "P2"]
+    assert (last["total"], [p["name"] for p in last["items"]]) == (5, ["P1"])
+
+
+def test_list_searches_names_case_insensitively(client, make_user, make_workspace, make_project):
+    owner = make_user()
+    ws = make_workspace(owner)
+    for name in ("Mobile app", "Checkout MOBILE", "Web portal", "100%_done"):
+        make_project(ws.id, owner, name)
+    headers = workspace_headers(owner, ws.id)
+
+    page = client.get("/api/v1/projects", headers=headers, params={"q": "mobile", "limit": 1}).json()
+    assert page["total"] == 2
+    assert len(page["items"]) == 1
+
+    names = {p["name"] for p in client.get("/api/v1/projects", headers=headers, params={"q": " Mobile "}).json()["items"]}
+    assert names == {"Mobile app", "Checkout MOBILE"}
+    literal = client.get("/api/v1/projects", headers=headers, params={"q": "%_"}).json()
+    assert [p["name"] for p in literal["items"]] == ["100%_done"]
+
+
+def test_search_only_finds_projects_the_member_can_see(
+    client, make_user, make_workspace, add_member, make_project, add_project_member
+):
+    owner, member = make_user(), make_user()
+    ws = make_workspace(owner)
+    add_member(ws.id, member, "member")
+    shared = make_project(ws.id, owner, "Alpha shared")
+    make_project(ws.id, owner, "Alpha private")
+    add_project_member(shared.id, member, "viewer")
+
+    page = client.get("/api/v1/projects", headers=workspace_headers(member, ws.id), params={"q": "alpha"}).json()
+
+    assert (page["total"], [p["name"] for p in page["items"]]) == (1, ["Alpha shared"])
+
+
 def test_last_viewed_order_is_per_user(client, make_user, make_workspace, add_member, make_project):
     owner, admin = make_user(), make_user()
     ws = make_workspace(owner)

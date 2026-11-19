@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_session
@@ -31,8 +31,15 @@ def _page(items: list) -> dict:
 
 
 @router.get("/projects", response_model=Page[ProjectOut])
-def list_projects(ctx: CurrentWorkspace, session: SessionDep):
-    return _page(service.list_projects(session, ctx))
+def list_projects(
+    ctx: CurrentWorkspace,
+    session: SessionDep,
+    q: Annotated[str | None, Query(max_length=200, description="Case-insensitive name search")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    items, total = service.list_projects(session, ctx, q=q, limit=limit, offset=offset)
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
