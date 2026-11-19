@@ -254,15 +254,6 @@ export type FeedbackItem = {
   createdAt: string;
 };
 
-export type ImportSchedule = {
-  enabled: boolean;
-  cadence: 'hourly' | 'daily' | 'weekly';
-  hourUtc: number;
-  dayOfWeek: number | null;
-  nextRunAt: string | null;
-  lastRunAt: string | null;
-};
-
 // ─── product features ────────────────────────────────────────────────────
 
 export type TaxonomyFeature = {

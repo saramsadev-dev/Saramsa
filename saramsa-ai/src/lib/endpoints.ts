@@ -86,8 +86,6 @@ export const endpoints = {
       `${project(projectId)}/feedback-sources/${enc(sourceId)}`,
     syncSource: (projectId: string, sourceId: string) =>
       `${project(projectId)}/feedback-sources/${enc(sourceId)}/sync`,
-    importSchedule: (projectId: string) => `${project(projectId)}/import-schedule`,
-    importRunNow: (projectId: string) => `${project(projectId)}/import-schedule/run-now`,
   },
 
   productFeatures: {
@@ -126,12 +124,6 @@ export const endpoints = {
     compare: (projectId: string) => `${project(projectId)}/trends/compare`,
     feature: (projectId: string, featureKey: string) =>
       `${project(projectId)}/trends/features/${enc(featureKey)}`,
-  },
-
-  digests: {
-    subscription: () => '/digests/subscription',
-    preview: () => '/digests/preview',
-    sendNow: () => '/digests/send-now',
   },
 
   userStories: {
