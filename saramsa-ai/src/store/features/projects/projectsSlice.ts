@@ -56,7 +56,8 @@ export const fetchProjects = createAsyncThunk<Project[], void, { rejectValue: st
   'projects/fetchProjects',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await apiRequest('get', endpoints.projects.list());
+      // The largest page the API serves; the selectors that read this list need every project.
+      const response = await apiRequest('get', endpoints.projects.list(), { limit: 200 });
       return (response.data as Page<Project>).items;
     } catch (error) {
       return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch projects'));

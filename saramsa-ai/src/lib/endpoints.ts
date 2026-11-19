@@ -48,6 +48,7 @@ export const endpoints = {
     lastViewed: (projectId: string) => `${project(projectId)}/last-viewed`,
     members: (projectId: string) => `${project(projectId)}/members`,
     member: (projectId: string, userId: string) => `${project(projectId)}/members/${enc(userId)}`,
+    summaries: () => '/project-summaries',
   },
 
   prompts: {

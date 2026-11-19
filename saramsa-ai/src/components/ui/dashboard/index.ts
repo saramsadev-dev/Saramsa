@@ -1,6 +1,5 @@
 // Main Dashboard Component
 export { DashboardComponent } from './Dashboard';
-export { ProjectDashboard } from './ProjectDashboard';
 
 // Individual Components
 export { ProjectSelector } from './ProjectSelector';
@@ -11,8 +10,4 @@ export { FeatureSentimentsTable } from '../../dashboard/analysisDashboard/Featur
 export { SentimentCharts } from '../../dashboard/analysisDashboard/SentimentCharts';
 export { ActionItems } from './ActionItems';
 export { NavigationTabs } from './NavigationTabs';
-export { ProjectCard } from './ProjectCard';
-export { DeleteProjectModal } from './DeleteProjectModal';
-export { CreateProjectModal } from './CreateProjectModal';
-export { EditProjectModal } from './EditProjectModal';
 export { KeywordCloud } from './KeywordCloud';

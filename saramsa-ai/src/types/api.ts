@@ -116,6 +116,19 @@ export type ApiProject = {
   updatedAt: string;
 };
 
+/** `GET /project-summaries`: the numbers behind one row of the projects list. */
+export type ProjectSummary = {
+  projectId: string;
+  /** When the newest completed/partial analysis run finished; null without one. */
+  lastAnalysedAt: string | null;
+  /** Comment counts of that run by overall sentiment; null without one. */
+  sentiment: { positive: number; neutral: number; negative: number } | null;
+  /** Comments that run classified. */
+  commentCount: number;
+  /** Work items not dismissed or merged. */
+  workItemCount: number;
+};
+
 export type ProjectMember = {
   userId: string;
   email: string;

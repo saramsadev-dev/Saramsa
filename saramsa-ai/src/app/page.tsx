@@ -2,10 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/useAuth';
-import { useEffect, useCallback } from 'react';
-import { ProjectDashboard } from '@/components/ui/dashboard/ProjectDashboard';
-import { encryptProjectId } from '@/lib/encryption';
-import type { Project } from '@/store/features/projects/projectsSlice';
+import { useEffect } from 'react';
+import { ProjectsPage } from '@/components/projects/ProjectsPage';
 
 export default function HomePage() {
   const { isAuthenticated, loading } = useAuth();
@@ -17,17 +15,6 @@ export default function HomePage() {
       router.replace('/login/');
     }
   }, [isAuthenticated, loading, router]);
-
-  const handleGoToProject = useCallback((project: Project) => {
-    try {
-      const encryptedId = encryptProjectId(project.id);
-      router.push(`/projects/${encryptedId}/dashboard/`);
-    } catch (error) {
-      console.error('Failed to navigate to project:', error);
-      // Fallback to unencrypted ID if encryption fails
-      router.push(`/projects/${project.id}/dashboard/`);
-    }
-  }, [router]);
 
   // Show loading while checking auth
   if (loading) {
@@ -48,10 +35,8 @@ export default function HomePage() {
 
   // Show projects dashboard if authenticated
   return (
-    <div className="min-h-screen bg-background">
-      <ProjectDashboard 
-        onGoToProject={handleGoToProject}
-      />
+    <div className="h-full bg-background">
+      <ProjectsPage />
     </div>
   );
 }
