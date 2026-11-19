@@ -166,7 +166,8 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   `WorkspaceContext(id, name, role, user)` (422 if the header is missing or not a
   UUID, 403 if the user is not a member). For role checks use
   `Annotated[WorkspaceContext, Depends(require_workspace_role("owner", "admin"))]`
-  or `ctx.has_role("admin")` (owner > admin > member > viewer).
+  or `ctx.has_role("admin")` (owner > admin > member > viewer). Outside a request (jobs),
+  `resolve_workspace(session, user, workspace_id)` gives the same context (`Forbidden` for non-members).
 
 ## Project access
 
@@ -182,7 +183,7 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   have access. viewer reads, editor changes project data, admin edits/deletes the
   project and manages its members.
 - Outside a request: `get_project(session, id)`, `get_project_role(session, id, user_id)`,
-  `user_can_view(...)`, `user_can_edit(...)`.
+  `user_can_view(...)`, `user_can_edit(...)`, `list_visible_projects(session, workspace_id, user_id)`.
 
 ## Quotas
 
@@ -264,8 +265,31 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
 - `from app.features.analysis import get_run, latest_completed_run, iter_extractions, RunInfo, ...`
   — insights and work items read analysis only through these: `get_run(session, run_id, *,
   project_id) -> RunInfo` (404 outside the project), `latest_completed_run(session, project_id)`
-  (newest `completed`/`partial`), `RunInfo.results` (aggregates, snake_case), and
+  (newest `completed`/`partial`), `list_finished_runs(session, project_id, *, limit, completed_after)`
+  (newest first), `RunInfo.results` (aggregates, snake_case), and
   `iter_extractions(session, run_id)` yielding `ExtractionInfo(feedback_item_id, text, attributes,
   sentiment, features: (FeatureSentiment(key, sentiment, confidence), ...))`.
-- Tests script Azure OpenAI per prompt type with `azure` (`app/features/analysis/tests/conftest.py`)
-  and use `deferred_jobs` to run a queued job themselves (crash/resume, cancel mid-run).
+- Tests script Azure OpenAI per prompt type with `azure` (`app/features/analysis/tests/fixtures.py`;
+  `narration_insights` sets what narration answers) and use `deferred_jobs` to run a queued job
+  themselves (crash/resume, cancel mid-run). Other slices import `azure`, `setup`, `_fast_retries` and
+  `_reset_llm_state` from that module into their conftest to build real finished runs.
+
+## Insights
+
+- An insight is a finding a run's narration wrote (`results.insights`); nothing is copied out of
+  the analysis. It is identified by a 16-hex hash of its text, so a review (`insight_reviews`:
+  approved / ignored, by hand or by rule) carries over to later runs that narrate the same
+  finding. `insight_rules` (one per project) auto-review a run's pending insights on its
+  confidence (most common feature-match confidence), classified-comment count and whether the
+  insight names a feature.
+- Breakdown (a run's comments by one context attribute), trends (runs oldest first, per-feature
+  series, change between the two newest runs, alerts) and run comparison are computed from
+  finished runs through the analysis exports.
+
+## Digests
+
+- `digest_subscriptions`: opt-in, per user and workspace. The digest covers the analyses finished
+  in the last 7 days in the active projects the user can view (latest results, narrated insights,
+  top issues, negative-share change); no model calls. `digests.send_due` (cron `0 9 * * 1`) queues
+  `digests.send_weekly` for each enabled subscription not sent in 6 days; that job sends only to
+  active members, only when there was activity, and records `last_sent_at`.

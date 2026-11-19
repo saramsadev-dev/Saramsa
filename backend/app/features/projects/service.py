@@ -140,6 +140,21 @@ def user_can_edit(session: Session, project_id: uuid.UUID, user_id: uuid.UUID) -
     return role is not None and _RANK[role] >= _RANK["editor"]
 
 
+def list_visible_projects(session: Session, workspace_id: uuid.UUID, user_id: uuid.UUID) -> list[ProjectInfo]:
+    """The workspace's projects the user has a role in (every project for workspace owners/admins)."""
+    workspace_role = get_member_role(session, workspace_id, user_id)
+    if workspace_role is None:
+        return []
+    rows = repo.list_projects_for_user(session, workspace_id, user_id, all_projects=workspace_role in ("owner", "admin"))
+    return [
+        ProjectInfo(
+            id=p.id, workspace_id=p.workspace_id, name=p.name, description=p.description, status=p.status,
+            external_links=list(p.external_links),
+        )
+        for p, _, _ in rows
+    ]
+
+
 def resolve_project(session: Session, user: User, project_id: uuid.UUID, minimum: str = "viewer") -> ProjectContext:
     """The user's view of a project: 404 if it doesn't exist, 403 without at least ``minimum``."""
     project = repo.get_project(session, project_id)

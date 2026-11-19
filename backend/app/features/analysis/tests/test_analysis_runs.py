@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-from app.features.analysis.tests.conftest import FEEDBACK
+from app.features.analysis.tests.fixtures import FEEDBACK
 from app.features.identity.tests.fixtures import auth_headers
 from app.features.workspaces.tests.fixtures import workspace_headers
 

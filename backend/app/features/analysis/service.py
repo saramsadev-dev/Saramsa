@@ -145,6 +145,14 @@ def latest_completed_run(session: Session, project_id: uuid.UUID) -> RunInfo | N
     return _info(run) if run else None
 
 
+def list_finished_runs(
+    session: Session, project_id: uuid.UUID, *, limit: int = 20, completed_after: datetime | None = None
+) -> list[RunInfo]:
+    """The project's ``completed`` / ``partial`` runs, newest first (at most ``limit``); with
+    ``completed_after``, only those that finished at or after it."""
+    return [_info(r) for r in repo.list_finished(session, project_id, limit=limit, completed_after=completed_after)]
+
+
 def iter_extractions(session: Session, run_id: uuid.UUID, *, batch_size: int = 1000) -> Iterator[ExtractionInfo]:
     """Every comment the run classified, with its text, read ``batch_size`` rows at a time."""
     chunk: list = []
