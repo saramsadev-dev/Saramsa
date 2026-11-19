@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import type { SlackFeedback } from './useSlackFeedback';
 import { countCsvRows } from './fileRows';
 import { shortDate } from './ProjectOverview';
@@ -19,10 +18,10 @@ interface NewAnalysisPanelProps {
   error: string | null;
   isAnalysing: boolean;
   onAnalyseFile: () => void;
-  settingsHref: string;
+  onOpenSettings: () => void;
 }
 
-export function NewAnalysisPanel({ slack, file, onFileChange, error, isAnalysing, onAnalyseFile, settingsHref }: NewAnalysisPanelProps) {
+export function NewAnalysisPanel({ slack, file, onFileChange, error, isAnalysing, onAnalyseFile, onOpenSettings }: NewAnalysisPanelProps) {
   const [source, setSource] = useState<'slack' | 'file'>(slack?.sources.length ? 'slack' : 'file');
   const [rows, setRows] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -197,9 +196,9 @@ export function NewAnalysisPanel({ slack, file, onFileChange, error, isAnalysing
       </div>
 
       <div className="mt-3 text-sm text-zinc-500">
-        <Link href={settingsHref} className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white">
+        <button type="button" onClick={onOpenSettings} className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white">
           Add a feedback source in Settings
-        </Link>
+        </button>
       </div>
 
       <div className="mt-5 flex items-center gap-4">

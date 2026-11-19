@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import Link from 'next/link';
 import { AnimatePresence } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
@@ -59,14 +58,16 @@ import { ProjectOverview, card } from './ProjectOverview';
 import { FeaturePanel } from './FeaturePanel';
 import { NewAnalysisPanel } from './NewAnalysisPanel';
 import { WorkItemsPanel } from './WorkItemsPanel';
+import { ProjectSettings } from './ProjectSettings';
 import { useSlackFeedback } from './useSlackFeedback';
 
 interface DashboardProps {
   initialProjectId: string;
   initialSelectedAnalysisId?: string | null;
+  initialTab?: Tab;
 }
 
-type Tab = 'overview' | 'work' | 'new';
+export type Tab = 'overview' | 'work' | 'new' | 'settings';
 
 const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
@@ -101,11 +102,11 @@ function timeAgo(iso: string | null | undefined): string {
 const secondaryButton =
   'h-9 rounded-lg px-4 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 disabled:opacity-60 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
 
-export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId }: DashboardProps) {
+export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId, initialTab = 'overview' }: DashboardProps) {
   const dispatch = useDispatch<AppDispatch>();
   const projectId = initialProjectId;
 
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [topFile, setTopFile] = useState<File | null>(null);
   const [topError, setTopError] = useState<string | null>(null);
   const [isSwitchingAnalysis, setIsSwitchingAnalysis] = useState(false);
@@ -146,7 +147,6 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
       : getProviderLabel(link.provider as WorkProvider)
     : null;
   const encryptedId = useMemo(() => encryptProjectId(projectId), [projectId]);
-  const settingsHref = `/projects/${encryptedId}/settings/`;
 
   // The in-flight AbortController for the analysis-switch fetch, so an
   // abandoned fetch can't overwrite the new selection's data.
@@ -546,9 +546,9 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
             Work items
             {runWorkItems.length > 0 && <span className="ml-1.5 font-mono text-xs text-zinc-500">{runWorkItems.length}</span>}
           </button>
-          <Link href={settingsHref} className={tabClass(false)}>
+          <button type="button" className={tabClass(tab === 'settings')} aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => setTab('settings')}>
             Settings
-          </Link>
+          </button>
         </nav>
         <div className="flex-1" />
         <div className="hidden min-w-0 truncate text-xs text-zinc-500 md:block">
@@ -557,9 +557,9 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
               Work items go to <span className="font-mono text-zinc-700 dark:text-zinc-400">{link.externalKey || link.externalId}</span> in {trackerName}
             </>
           ) : (
-            <Link href={settingsHref} className="underline-offset-2 hover:text-zinc-800 hover:underline dark:hover:text-zinc-300">
+            <button type="button" onClick={() => setTab('settings')} className="underline-offset-2 hover:text-zinc-800 hover:underline dark:hover:text-zinc-300">
               No work item tool linked
-            </Link>
+            </button>
           )}
         </div>
         <button
@@ -574,6 +574,11 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
         </button>
       </div>
 
+      {tab === 'settings' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:overflow-hidden">
+          <ProjectSettings projectId={projectId} />
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <AnalysisRunList
           entries={analysisHistory}
@@ -611,7 +616,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
               error={topError}
               isAnalysing={isProjectAnalyzing}
               onAnalyseFile={handleAnalyseFile}
-              settingsHref={settingsHref}
+              onOpenSettings={() => setTab('settings')}
             />
           ) : tab === 'work' ? (
             isRunning ? (
@@ -637,6 +642,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
           )}
         </div>
       </div>
+      )}
 
       <AnimatePresence>
         {openFeature && <FeaturePanel key={openFeature.featureId} feature={openFeature} workItems={runWorkItems} onClose={closeFeature} />}
