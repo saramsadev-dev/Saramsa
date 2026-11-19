@@ -38,6 +38,9 @@ backend/app/
    (its public service functions and the dependencies such as `CurrentUser`).
    Never import another slice's repository or models.
 3. `core`, `infrastructure` and `jobs` never import from `features`.
+   When a lower slice must trigger work in a slice that depends on it, it exposes a
+   registration hook instead of importing upward: e.g. `workspaces.on_workspace_delete(hook)`,
+   which billing registers (from a `JOB_MODULES` module) to cancel the Stripe subscription.
 4. Only `worker.py` and `jobs/hatchet.py` import the Hatchet SDK. Features
    enqueue work through `JobRunner` only.
 
@@ -101,6 +104,9 @@ backend/app/
   `llm_usage`) registers its listener in a module listed in `JOB_MODULES` so both
   the API and the worker load it. Listeners run in the caller's thread and must
   be quick; their exceptions are logged, never raised.
+- Billing's listener stores every call in `llm_usage` and adds its tokens to the
+  workspace's `monthly_usage` (a context with only `project_id` is charged to the
+  project's workspace).
 - `LlmError` (502), `CircuitOpenError` (503) and `LlmEmptyResponse` are
   `AppError`s, so an unhandled one becomes a standard error response.
 
@@ -172,3 +178,12 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   project and manages its members.
 - Outside a request: `get_project(session, id)`, `get_project_role(session, id, user_id)`,
   `user_can_view(...)`, `user_can_edit(...)`.
+
+## Quotas
+
+- `from app.features.billing import QuotaKind, check_quota, consume_quota` — monthly
+  per-workspace limits (`ANALYSIS`, `WORK_ITEM_GENERATION`, `LLM_TOKENS`). Charge the
+  workspace that owns the work (a project's `workspace_id`). `check_quota` before
+  expensive work (429 `quota_exceeded`); `consume_quota(session, workspace_id, kind, amount=1)`
+  is the atomic charge and does not commit, so it lands or rolls back with the caller's work.
+  Limits: `QUOTA_*_PER_MONTH` settings, overridable per workspace via `subscriptions.quota_overrides`.

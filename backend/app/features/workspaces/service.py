@@ -12,6 +12,7 @@ import hashlib
 import logging
 import secrets
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -64,6 +65,19 @@ class WorkspaceContext:
 
     def has_role(self, minimum: str) -> bool:
         return _RANK[self.role] >= _RANK[minimum]
+
+
+#: ``hook(session, workspace_id)``, run inside the delete transaction before the workspace row goes.
+WorkspaceDeleteHook = Callable[[Session, uuid.UUID], None]
+_delete_hooks: list[WorkspaceDeleteHook] = []
+
+
+def on_workspace_delete(hook: WorkspaceDeleteHook) -> WorkspaceDeleteHook:
+    """Register cleanup that slices depending on workspaces need before a workspace is deleted
+    (e.g. billing cancels the Stripe subscription). Raising aborts the delete."""
+    if hook not in _delete_hooks:
+        _delete_hooks.append(hook)
+    return hook
 
 
 def _hash_token(token: str) -> str:
@@ -151,6 +165,8 @@ def update_workspace(session: Session, ctx: WorkspaceContext, changes: Workspace
 def delete_workspace(session: Session, ctx: WorkspaceContext) -> None:
     """Hard-delete the workspace; database cascades remove everything that belongs to it."""
     _require(ctx, "owner", "delete the workspace")
+    for hook in _delete_hooks:
+        hook(session, ctx.id)
     session.delete(repo.get_workspace(session, ctx.id))
     session.commit()
 

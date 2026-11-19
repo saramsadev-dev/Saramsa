@@ -74,6 +74,17 @@ class Settings(BaseSettings):
     llm_pricing_json: str = ""
     llm_pricing_version: str = ""
 
+    # Stripe (billing). Empty keys disable the Stripe endpoints (503 billing_not_configured).
+    stripe_secret_key: str = ""
+    stripe_publishable_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_default_price_id: str = ""
+
+    # Monthly quotas per workspace; a workspace's subscription may override them.
+    quota_analysis_per_month: int = 50
+    quota_work_items_per_month: int = 100
+    quota_llm_tokens_per_month: int = 500_000
+
     # Email
     email_backend: Literal["console", "smtp", "acs", "memory"] = "console"
     default_from_email: str = "no-reply@saramsa.ai"
