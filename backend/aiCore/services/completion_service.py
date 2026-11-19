@@ -167,12 +167,16 @@ async def generate_completions(
 
         # Time the LLM API call
         t0 = time.perf_counter()
+        from aiCore.services.rate_limit import call_with_rate_limit_retry
+
         completion = await asyncio.to_thread(
-            azure_client.chat.completions.create,
-            model=DEFAULT_MODEL,
-            messages=chat_prompt,
-            max_completion_tokens=effective_max_tokens,
-            stream=False,
+            call_with_rate_limit_retry,
+            lambda: azure_client.chat.completions.create(
+                model=DEFAULT_MODEL,
+                messages=chat_prompt,
+                max_completion_tokens=effective_max_tokens,
+                stream=False,
+            ),
         )
         latency_ms = (time.perf_counter() - t0) * 1_000
 
