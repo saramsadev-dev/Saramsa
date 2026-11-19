@@ -361,7 +361,7 @@ export function IntegrationSetup() {
           role="radiogroup"
           aria-label="Destination"
           onKeyDown={onRadioKeyDown}
-          className="flex max-w-full gap-1 overflow-x-auto rounded-xl [scrollbar-width:none] bg-zinc-100 p-1 ring-1 ring-zinc-200 dark:bg-[#111113] dark:ring-zinc-800/80"
+          className="grid w-full grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 ring-1 ring-zinc-200 sm:flex sm:w-auto dark:bg-[#111113] dark:ring-zinc-800/80"
         >
           {ORDER.map((provider) => {
             const checked = provider === current;
@@ -377,7 +377,7 @@ export function IntegrationSetup() {
                 tabIndex={checked ? 0 : -1}
                 onClick={() => select(provider)}
                 className={cn(
-                  'flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition',
+                  'flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:justify-start',
                   checked
                     ? 'bg-white text-zinc-900 shadow-[inset_0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.06)] dark:bg-[#18181b] dark:text-zinc-50 dark:shadow-[inset_0_0_0_1px_#2e2e33,0_1px_2px_rgba(0,0,0,.4)]'
                     : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200',
