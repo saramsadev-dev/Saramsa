@@ -1,58 +1,59 @@
 "use client";
 
-import { ThemeToggle } from "./theme-toggle";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/useAuth";
-import { BrandLogo } from "./brand-logo";
-import { UsageBadge } from "./usage-badge";
-import { WorkspaceMenu } from "./workspace-menu";
 import { shouldShowNavbar } from "@/lib/auth-pages";
+import { BrandLogo } from "./brand-logo";
+import { AccountMenu } from "./nav/account-menu";
+import { ProjectSwitcher, projectIdFromPath } from "./nav/project-switcher";
+import { UsageRing, useUsage } from "./nav/usage-ring";
+import { WorkspaceSwitcher } from "./nav/workspace-switcher";
 
-export function Navbar() {
-  const pathname = usePathname();
-  const { isAuthenticated, loading } = useAuth();
-
-  // Check if navbar should be shown based on current page and auth state
-  const showNavbar = shouldShowNavbar(pathname, isAuthenticated);
-
-  // Don't render until auth state is determined
-  if (loading) {
-    return null;
-  }
-
-  // Hide navbar on auth pages or when not authenticated on home page
-  if (!showNavbar) {
-    return null;
-  }
-
+function Separator() {
   return (
-    <>
-    <nav className="z-100 w-full sticky top-0 bg-card dark:bg-background border-b border-border dark:border-border/60 shadow-md dark:shadow-sm">
-        <div className="px-4 sm:px-6 lg:px-10">
-          <div className="flex justify-between items-center h-13">
-            {/* Logo */}
-            <div className="flex-shrink-0">
-              <Link href="/projects">
-                <BrandLogo size="sm" />
-              </Link>
-            </div>
-
-            {/* Right side - Usage, Theme Toggle and Profile */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              {isAuthenticated && <UsageBadge />}
-              {/* Workspace name + account actions are one menu now (see
-                  WorkspaceMenu). The old OrgSwitcher and first-letter avatar
-                  split four related actions across two adjacent triggers. */}
-              {isAuthenticated && <WorkspaceMenu />}
-              <ThemeToggle className="h-8 w-8 rounded-full [&_svg]:size-4" />
-
-          
-            </div>
-          </div>
-        </div>
-      </nav>
-    </>
+    <span aria-hidden="true" className="mx-0.5 shrink-0 text-lg font-light text-zinc-300 dark:text-zinc-700">
+      /
+    </span>
   );
 }
 
+export function Navbar() {
+  const pathname = usePathname();
+  const { user, isAuthenticated, loading, logout, workspaces, activeWorkspace, workspacesError, switchWorkspace } = useAuth();
+  const usage = useUsage(isAuthenticated && !loading);
+
+  if (loading || !shouldShowNavbar(pathname, isAuthenticated)) return null;
+
+  const projectId = projectIdFromPath(pathname);
+
+  return (
+    <nav className="sticky top-0 z-100 w-full border-b border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-background">
+      <div className="flex h-13 items-center gap-1 px-4 sm:gap-2 sm:px-5">
+        <Link href="/projects" className="shrink-0" aria-label="Projects">
+          <BrandLogo size="xs" />
+        </Link>
+        {isAuthenticated && user && (
+          <>
+            <Separator />
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              activeWorkspace={activeWorkspace}
+              workspacesError={workspacesError}
+              switchWorkspace={switchWorkspace}
+            />
+            {projectId && (
+              <>
+                <Separator />
+                <ProjectSwitcher projectId={projectId} />
+              </>
+            )}
+            <div className="flex-1" />
+            {usage && <UsageRing usage={usage} />}
+            <AccountMenu user={user} usage={usage} onLogout={logout} />
+          </>
+        )}
+      </div>
+    </nav>
+  );
+}

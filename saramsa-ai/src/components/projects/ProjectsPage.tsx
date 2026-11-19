@@ -51,6 +51,16 @@ export function ProjectsPage() {
   const [panel, setPanel] = useState<PanelMode | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
+  // `/projects?new=1` (the navbar's "New project") opens the create panel; drop the flag so a reload doesn't reopen it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new') !== '1') return;
+    setPanel({ kind: 'create' });
+    params.delete('new');
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     listIntegrationAccounts()

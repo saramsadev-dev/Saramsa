@@ -14,6 +14,8 @@ interface FloatingPanelProps {
   className?: string;
   role?: string;
   'aria-label'?: string;
+  /** Line the panel up with the anchor's left edge (`start`) or right edge (`end`). */
+  align?: 'start' | 'end';
 }
 
 /**
@@ -22,7 +24,7 @@ interface FloatingPanelProps {
  * the anchor, flips above when there is no room, stays inside the viewport, and
  * closes on an outside click, Escape, scroll or resize.
  */
-export function FloatingPanel({ anchorRef, onClose, children, className, role, ...aria }: FloatingPanelProps) {
+export function FloatingPanel({ anchorRef, onClose, children, className, role, align = 'end', ...aria }: FloatingPanelProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
 
@@ -34,9 +36,10 @@ export function FloatingPanel({ anchorRef, onClose, children, className, role, .
     const { width, height } = panel.getBoundingClientRect();
     const fitsBelow = a.bottom + GAP + height <= window.innerHeight - EDGE;
     const top = fitsBelow ? a.bottom + GAP : Math.max(EDGE, a.top - GAP - height);
-    const left = Math.min(Math.max(EDGE, a.right - width), window.innerWidth - width - EDGE);
+    const preferred = align === 'start' ? a.left : a.right - width;
+    const left = Math.min(Math.max(EDGE, preferred), window.innerWidth - width - EDGE);
     setPosition({ top, left });
-  }, [anchorRef]);
+  }, [anchorRef, align]);
 
   useLayoutEffect(() => {
     const onPointer = (event: MouseEvent) => {

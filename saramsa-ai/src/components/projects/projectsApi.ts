@@ -12,6 +12,16 @@ export async function listProjectsPage(q: string, offset: number): Promise<Page<
   return response.data as Page<ApiProject>;
 }
 
+export async function listRecentProjects(limit = 8): Promise<ApiProject[]> {
+  const response = await apiRequest('get', endpoints.projects.list(), { limit, offset: 0 });
+  return (response.data as Page<ApiProject>).items;
+}
+
+export async function getProject(projectId: string): Promise<ApiProject> {
+  const response = await apiRequest('get', endpoints.projects.detail(projectId));
+  return response.data as ApiProject;
+}
+
 export async function getProjectSummaries(projectIds: string[]): Promise<Record<string, ProjectSummary>> {
   if (projectIds.length === 0) return {};
   // `projectIds=a&projectIds=b`: the API reads a repeated parameter, not axios' default `projectIds[]=`.

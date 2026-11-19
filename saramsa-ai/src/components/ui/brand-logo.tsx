@@ -10,7 +10,7 @@ const LOGO_DARK = '/logo/Logo_white.svg';
 
 interface BrandLogoProps {
   className?: string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   showText?: boolean;
 }
 
@@ -23,6 +23,7 @@ export function BrandLogo({ className, size = 'md', showText = true }: BrandLogo
   }, []);
 
   const sizeClasses = {
+    xs: 'h-[18px] w-auto',
     sm: 'h-6 w-auto',
     md: 'h-8 w-auto',
     lg: 'h-10 w-auto',
