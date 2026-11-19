@@ -27,6 +27,8 @@ class Settings(BaseSettings):
 
     environment: Literal["local", "test", "production"] = "local"
     debug: bool = False
+    # Signs JWTs and derives the key that encrypts integration credentials (rotating it
+    # means reconnecting every integration).
     secret_key: str = ""
 
     database_url: str
@@ -79,6 +81,14 @@ class Settings(BaseSettings):
     stripe_publishable_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_default_price_id: str = ""
+
+    # Slack app (OAuth bot install). Empty client id/secret/redirect disable the install (503).
+    # SLACK_REDIRECT_URI must point at /api/v1/integrations/slack/oauth/callback.
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+    slack_redirect_uri: str = ""
+    # Pins the install screen to one Slack team (optional).
+    slack_team_id: str = ""
 
     # Monthly quotas per workspace; a workspace's subscription may override them.
     quota_analysis_per_month: int = 50

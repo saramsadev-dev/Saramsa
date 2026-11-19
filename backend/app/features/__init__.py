@@ -14,6 +14,7 @@ ROUTER_MODULES: list[str] = [
     "app.features.projects.router",
     "app.features.prompts.router",
     "app.features.billing.router",
+    "app.features.integrations.router",
 ]
 MODEL_MODULES: list[str] = [
     "app.features.identity.models",
@@ -21,6 +22,7 @@ MODEL_MODULES: list[str] = [
     "app.features.projects.models",
     "app.features.prompts.models",
     "app.features.billing.models",
+    "app.features.integrations.models",
 ]
 JOB_MODULES: list[str] = [
     "app.features.billing.listeners",

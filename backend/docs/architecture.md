@@ -187,3 +187,20 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   expensive work (429 `quota_exceeded`); `consume_quota(session, workspace_id, kind, amount=1)`
   is the atomic charge and does not commit, so it lands or rolls back with the caller's work.
   Limits: `QUOTA_*_PER_MONTH` settings, overridable per workspace via `subscriptions.quota_overrides`.
+
+## Integrations
+
+- `from app.features.integrations import push_work_item, WorkItemPayload, ExternalRef, ...` — a
+  workspace has at most one account per provider (`azure`, `jira`, `asana`, `linear` by API
+  token; `slack` by OAuth). `find_account(session, workspace_id, provider)` finds it.
+- `push_work_item(session, account_id, project_ref, payload, *, workspace_id) -> ExternalRef(id, key, url)`
+  creates a work item; `project_ref` is the `externalId` of the project's external link.
+  `get_tracker_client(...)` gives the full `TrackerClient` (`test_connection`, `list_projects`,
+  `create_work_item`). `fetch_channel_messages(session, account_id, channel_id, since, *, workspace_id)`
+  reads a Slack channel. Every call names the workspace that must own the account (404 otherwise).
+- Provider failures raise `ProviderRejected` (422 `provider_rejected`: credentials, permissions,
+  invalid input) or `UpstreamError` (502). Credentials are Fernet-encrypted with a key derived from
+  `SECRET_KEY`; rotating it means reconnecting every integration.
+- Provider HTTP goes through `httpx` with `providers._http.transport`. Integration tests use the
+  `fake_http` fixture (`app/features/integrations/tests/conftest.py`), which installs an
+  `httpx.MockTransport` that scripts the provider and records the requests sent.
