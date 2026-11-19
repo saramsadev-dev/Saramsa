@@ -94,8 +94,7 @@ function RegisterPageInner() {
       const result = await registerUser({
         email: data.email,
         password: data.password,
-        confirmPassword: data.confirmPassword,
-        invite_token: inviteToken,
+        inviteToken,
       });
 
       if (result.success) {
@@ -131,7 +130,7 @@ function RegisterPageInner() {
             className="max-w-md mx-auto lg:mx-0"
           >
             <h1 className="text-2xl md:text-3xl lg:text-4xl xl:text-2xl 2xl:text-4xl font-semibold mb-4 md:mb-6 text-foreground leading-tight">
-              {invite ? `Joining ${invite.organization.name || 'a workspace'}` : 'Saramsa AI'}
+              {invite ? `Joining ${invite.workspace.name || 'a workspace'}` : 'Saramsa AI'}
             </h1>
             <p className="text-sm md:text-base lg:text-lg xl:text-sm 2xl:text-lg text-muted-foreground mb-6 md:mb-8 leading-relaxed">
               {invite
@@ -212,10 +211,10 @@ function RegisterPageInner() {
                 <h2 className="text-lg sm:text-xl md:text-2xl font-semibold text-foreground leading-tight">
                   {inviteError ? 'Invitation problem' : 'Accept invitation'}
                 </h2>
-                {invite && invite.organization.name && (
+                {invite && invite.workspace.name && (
                   <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Building2 className="h-3.5 w-3.5" />
-                    Joining <span className="font-medium text-foreground">{invite.organization.name}</span>
+                    Joining <span className="font-medium text-foreground">{invite.workspace.name}</span>
                   </p>
                 )}
               </div>

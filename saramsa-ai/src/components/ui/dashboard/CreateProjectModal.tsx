@@ -41,7 +41,7 @@ export function CreateProjectModal({ onClose, onCreate, onImport, integrations, 
       providerOrder.reduce((acc, provider) => {
         acc[provider] = integrations.filter(
           (integration) =>
-            integration.provider === provider && integration.status === 'active'
+            integration.provider === provider
         );
         return acc;
       }, {} as Record<WorkProvider, IntegrationAccount[]>),

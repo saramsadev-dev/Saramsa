@@ -4,28 +4,25 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { apiRequest } from "@/lib/apiRequest";
+import { apiRequest, getApiErrorMessage } from "@/lib/apiRequest";
+import { endpoints } from "@/lib/endpoints";
+import type { ApiProject, Page, ProjectMember } from "@/types/api";
 import { decryptProjectId, isValidEncryptedId, encryptProjectId } from "@/lib/encryption";
 import { ArrowLeft, Loader2, Shield } from 'lucide-react';
 
-type RoleEntry = {
-  user_id: string;
-  role: "viewer" | "editor" | "admin";
-  is_owner?: boolean;
-  updated_at?: string;
-};
+type AssignableRole = "viewer" | "editor" | "admin";
 
 export default function ProjectSettingsPage() {
   const params = useParams();
   const router = useRouter();
   const [projectId, setProjectId] = useState<string | null>(null);
-  const [roles, setRoles] = useState<RoleEntry[]>([]);
+  const [roles, setRoles] = useState<ProjectMember[]>([]);
   const [currentRole, setCurrentRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newUserId, setNewUserId] = useState("");
-  const [newRole, setNewRole] = useState<RoleEntry["role"]>("viewer");
+  const [newRole, setNewRole] = useState<AssignableRole>("viewer");
 
   useEffect(() => {
     const encryptedId = params.id as string;
@@ -52,13 +49,14 @@ export default function ProjectSettingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const response = await apiRequest("get", `/integrations/projects/${resolvedProjectId}/roles/`, undefined, true);
-      const payload = response?.data?.data || {};
-      setRoles(Array.isArray(payload.roles) ? payload.roles : []);
-      setCurrentRole(payload.current_user_role || null);
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail || err?.message || "Failed to load roles.";
-      setError(detail);
+      const [membersRes, projectRes] = await Promise.all([
+        apiRequest("get", endpoints.projects.members(resolvedProjectId)),
+        apiRequest("get", endpoints.projects.detail(resolvedProjectId)),
+      ]);
+      setRoles((membersRes.data as Page<ProjectMember>).items);
+      setCurrentRole((projectRes.data as ApiProject).role || null);
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Failed to load roles."));
     } finally {
       setLoading(false);
     }
@@ -78,17 +76,11 @@ export default function ProjectSettingsPage() {
     setSaving(true);
     setError(null);
     try {
-      await apiRequest(
-        "post",
-        `/integrations/projects/${projectId}/roles/`,
-        { user_id: newUserId.trim(), role: newRole },
-        true
-      );
+      await apiRequest("put", endpoints.projects.member(projectId, newUserId.trim()), { role: newRole });
       setNewUserId("");
       await fetchRoles(projectId);
     } catch (err: any) {
-      const detail = err?.response?.data?.detail || err?.message || "Failed to update role.";
-      setError(detail);
+      setError(getApiErrorMessage(err, "Failed to update role."));
     } finally {
       setSaving(false);
     }
@@ -99,16 +91,10 @@ export default function ProjectSettingsPage() {
     setSaving(true);
     setError(null);
     try {
-      await apiRequest(
-        "delete",
-        `/integrations/projects/${projectId}/roles/`,
-        { user_id: userId },
-        true
-      );
+      await apiRequest("delete", endpoints.projects.member(projectId, userId));
       await fetchRoles(projectId);
     } catch (err: any) {
-      const detail = err?.response?.data?.detail || err?.message || "Failed to remove role.";
-      setError(detail);
+      setError(getApiErrorMessage(err, "Failed to remove role."));
     } finally {
       setSaving(false);
     }
@@ -127,13 +113,8 @@ export default function ProjectSettingsPage() {
     }
   };
 
-  const sortedRoles = useMemo(() => {
-    return [...roles].sort((a, b) => {
-      if (a.is_owner) return -1;
-      if (b.is_owner) return 1;
-      return a.user_id.localeCompare(b.user_id);
-    });
-  }, [roles]);
+  // The API lists the owner first.
+  const sortedRoles = useMemo(() => roles, [roles]);
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6">
@@ -187,7 +168,7 @@ export default function ProjectSettingsPage() {
               <label className="block text-sm font-medium text-foreground mb-2">Role</label>
               <select
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value as RoleEntry["role"])}
+                onChange={(e) => setNewRole(e.target.value as AssignableRole)}
                 className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="viewer">Viewer</option>
@@ -216,21 +197,23 @@ export default function ProjectSettingsPage() {
               <div className="space-y-2">
                 {sortedRoles.map((entry) => (
                   <div
-                    key={`${entry.user_id}-${entry.role}`}
+                    key={entry.userId}
                     className="flex items-center justify-between rounded-lg border border-border bg-secondary/70 px-3 py-2 dark:border-border/60 dark:bg-secondary/40"
                   >
                     <div className="text-sm">
-                      <div className="font-medium text-foreground">{entry.user_id}</div>
+                      <div className="font-medium text-foreground">
+                        {[entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.email}
+                      </div>
                       <div className="text-xs text-muted-foreground">
-                        {entry.is_owner ? "Owner" : entry.role}
+                        {entry.email} · {entry.role === "owner" ? "Owner" : entry.role}
                       </div>
                     </div>
-                    {!entry.is_owner && (
+                    {entry.role !== "owner" && (
                       <Button
                         variant="ghost"
                         size="sm"
                         disabled={saving}
-                        onClick={() => handleRemoveRole(entry.user_id)}
+                        onClick={() => handleRemoveRole(entry.userId)}
                         className="text-red-600 hover:text-red-700"
                       >
                         Remove

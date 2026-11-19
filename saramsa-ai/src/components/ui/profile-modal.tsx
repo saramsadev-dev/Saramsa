@@ -13,8 +13,9 @@ interface ProfileModalProps {
 }
 
 export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
-  const { user, logout } = useAuth();
-  const [userData, setUserData] = useState<any>(null);
+  const { user, logout, activeWorkspace } = useAuth();
+  const [userData, setUserData] = useState<authApi.User | null>(null);
+  const workspaceRole = activeWorkspace?.role;
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -85,15 +86,15 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 <div className="flex items-center space-x-4">
                   <div className="w-16 h-16 bg-gradient-to-br from-saramsa-gradient-from to-saramsa-gradient-to rounded-full flex items-center justify-center">
                     <span className="text-white font-bold text-xl">
-                      {(user?.first_name?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
+                      {(user?.firstName?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold text-foreground dark:text-foreground">
-                      {[user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email || 'User'}
+                      {[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'User'}
                     </h3>
                     <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                      {user?.role || 'User'}
+                      {workspaceRole || 'User'}
                     </p>
                   </div>
                 </div>
@@ -121,9 +122,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                             Full Name
                           </p>
                           <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                            {userData.first_name && userData.last_name
-                              ? `${userData.first_name} ${userData.last_name}`
-                              : 'Not provided'}
+                            {[userData.firstName, userData.lastName].filter(Boolean).join(' ') || 'Not provided'}
                           </p>
                         </div>
                       </div>
@@ -135,7 +134,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                             Role
                           </p>
                     <p className="text-sm text-muted-foreground dark:text-muted-foreground capitalize">
-                      {userData.role || user?.role || 'User'}
+                      {workspaceRole || 'User'}
                           </p>
                         </div>
                       </div>

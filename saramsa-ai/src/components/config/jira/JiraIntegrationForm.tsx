@@ -3,9 +3,15 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from "@/store/store";
-import { fetchProjects, createProject } from "@/store/features/projects/projectsSlice";
+import { fetchProjects, createProject, updateProject } from "@/store/features/projects/projectsSlice";
+import {
+  createIntegrationAccount,
+  listExternalProjects,
+  type IntegrationAccount,
+} from "@/store/features/integrations/integrationsSlice";
 import { JiraFormPanel } from './JiraFormPanel';
-import { apiRequest } from '@/lib/apiRequest';
+import { getApiErrorMessage } from '@/lib/apiRequest';
+import type { ExternalProject } from '@/types/api';
 
 interface JiraIntegrationFormProps {
   onContinue: (projectId: string) => void;
@@ -28,7 +34,7 @@ export function JiraIntegrationForm({ onContinue, onBack, targetProjectId }: Jir
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [validationStatus, setValidationStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<ExternalProject[]>([]);
   const [selectedProject, setSelectedProject] = useState('');
   const [isExistingIntegration, setIsExistingIntegration] = useState(false);
 
@@ -58,35 +64,23 @@ export function JiraIntegrationForm({ onContinue, onBack, targetProjectId }: Jir
       setIsExistingIntegration(true);
       setConfig(prev => ({
         ...prev,
-        domain: jiraAccount.metadata.domain || '',
-        email: jiraAccount.metadata.email || ''
+        domain: jiraAccount.config?.domain || '',
+        email: jiraAccount.config?.email || ''
       }));
       fetchProjectsForExistingIntegration(jiraAccount);
     }
   }, [accounts]);
 
-  const fetchProjectsForExistingIntegration = async (jiraAccount: any) => {
+  const fetchProjectsForExistingIntegration = async (jiraAccount: IntegrationAccount) => {
     setIsLoading(true);
     setErrorMessage('');
     setValidationStatus('loading');
 
     try {
-      const projectsResponse = await apiRequest('get', `/integrations/external/projects/?provider=jira&accountId=${jiraAccount.id}`, undefined, true);
-
-      if (projectsResponse.data.success) {
-        setProjects(projectsResponse.data.data.projects || []);
-        setValidationStatus('success');
-        setErrorMessage('');
-      } else {
-        setErrorMessage(projectsResponse.data.error || 'Failed to fetch projects');
-        setValidationStatus('error');
-      }
-    } catch (error: any) {
-      if (error.response?.data?.error) {
-        setErrorMessage(error.response.data.error);
-      } else {
-        setErrorMessage('Failed to connect to Jira. Please check your credentials.');
-      }
+      setProjects(await listExternalProjects(jiraAccount.id));
+      setValidationStatus('success');
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Failed to load Jira projects.'));
       setValidationStatus('error');
     } finally {
       setIsLoading(false);
@@ -110,30 +104,19 @@ export function JiraIntegrationForm({ onContinue, onBack, targetProjectId }: Jir
     setErrorMessage('');
     setValidationStatus('loading');
 
+    // Connect first (the backend checks the credentials and stores them); the
+    // accounts effect above then lists the projects through the new account.
     try {
-      const projectsResponse = await apiRequest('post', '/integrations/external/projects/', {
-        provider: 'jira' as const,
-        domain: config.domain,
-        email: config.email,
-        api_token: config.apiToken,
-      }, true);
-
-      if (projectsResponse.data.success) {
-        setProjects(projectsResponse.data.data.projects || []);
-        setValidationStatus('success');
-        setErrorMessage('');
-      } else {
-        setErrorMessage(projectsResponse.data.error || 'Failed to fetch projects');
-        setValidationStatus('error');
-      }
-    } catch (error: any) {
-      if (error.response?.data?.error) {
-        setErrorMessage(error.response.data.error);
-      } else {
-        setErrorMessage('Failed to connect to Jira. Please check your credentials.');
-      }
+      await dispatch(createIntegrationAccount({
+        provider: 'jira',
+        domain: config.domain.trim(),
+        email: config.email.trim(),
+        token: config.apiToken.trim(),
+      })).unwrap();
+      setConfig(prev => ({ ...prev, apiToken: '' }));
+    } catch (error) {
+      setErrorMessage(typeof error === 'string' ? error : getApiErrorMessage(error, 'Failed to connect to Jira. Please check your credentials.'));
       setValidationStatus('error');
-    } finally {
       setIsLoading(false);
     }
   };
@@ -142,7 +125,7 @@ export function JiraIntegrationForm({ onContinue, onBack, targetProjectId }: Jir
     setSelectedProject(projectId);
     const selectedProjectData = projects.find(p => p.id === projectId);
     if (selectedProjectData) {
-      setConfig(prev => ({ ...prev, projectKey: selectedProjectData.key }));
+      setConfig(prev => ({ ...prev, projectKey: selectedProjectData.key ?? '' }));
     }
   };
 
@@ -158,116 +141,59 @@ export function JiraIntegrationForm({ onContinue, onBack, targetProjectId }: Jir
     setErrorMessage("");
 
     try {
-      let integrationAccountId;
+      const jiraAccount = accounts.find(acc => acc.provider === 'jira');
+      if (!jiraAccount) throw new Error('Jira integration not found');
+      const domain = jiraAccount.config?.domain || config.domain;
 
-      if (isExistingIntegration) {
-        const jiraAccount = accounts.find(acc => acc.provider === 'jira');
-        if (!jiraAccount) throw new Error('Jira integration not found');
-        integrationAccountId = jiraAccount.id;
-      } else {
-        const integrationResponse = await apiRequest('post', '/integrations/jira/', {
-          domain: config.domain,
-          email: config.email,
-          api_token: config.apiToken
-        }, true);
-
-        if (!integrationResponse.data.success) {
-          throw new Error(integrationResponse.data.error || 'Failed to create Jira integration');
-        }
-        integrationAccountId = integrationResponse.data.data.account.id;
-      }
+      const jiraExternalLink = {
+        provider: 'jira' as const,
+        integrationAccountId: jiraAccount.id,
+        externalId: selectedProject,
+        externalKey: selectedProjectData?.key,
+        url: selectedProjectData?.url || `https://${domain}/browse/${selectedProjectData?.key}`,
+      };
 
       if (currentSaramsaProject && normalizedTargetProjectId) {
-        const jiraExternalLink = {
-          provider: 'jira' as const,
-          integrationAccountId: integrationAccountId,
-          externalId: selectedProject,
-          externalKey: selectedProjectData?.key,
-          url: `https://${config.domain}/browse/${selectedProjectData?.key}`,
-          status: 'ok',
-          lastSyncedAt: null,
-          syncMetadata: {}
-        };
-
         const nextExternalLinks = [
           ...(currentSaramsaProject.externalLinks || []).filter(link => link.provider !== 'jira'),
           jiraExternalLink,
         ];
 
-        await apiRequest('patch', `/integrations/projects/${normalizedTargetProjectId}/`, {
+        await dispatch(updateProject({
+          id: normalizedTargetProjectId,
           externalLinks: nextExternalLinks,
-        }, true);
+        })).unwrap();
         await dispatch(fetchProjects());
 
         onContinue(normalizedTargetProjectId);
         return;
       }
 
+      // Already linked to a Saramsa project in this workspace: open it.
+      const alreadyLinked = linkedProjects[selectedProject];
+      if (alreadyLinked) {
+        onContinue(alreadyLinked.id);
+        return;
+      }
+
       try {
-        const checkResponse = await apiRequest(
-          'get',
-          `/integrations/external/projects/check/?provider=jira&externalId=${selectedProject}`,
-          undefined,
-          true
+        const result = await dispatch(createProject({
+          name: selectedProjectData?.name || 'Jira Project',
+          description: `Imported from Jira: ${domain}`,
+          externalLinks: [jiraExternalLink],
+        })).unwrap();
+        onContinue(result.id);
+      } catch (createError) {
+        // 409 conflict: linked meanwhile; resolve it from the fresh list.
+        const fresh = await dispatch(fetchProjects()).unwrap();
+        const existing = fresh.find(p =>
+          p.externalLinks.some(l => l.provider === 'jira' && l.externalId === selectedProject)
         );
-
-        if (checkResponse.data.data.exists && checkResponse.data.data.project) {
-          const existingSaramsaProject = checkResponse.data.data.project;
-          onContinue(existingSaramsaProject.id);
-          return;
-        }
-      } catch (checkError: any) {
-        const message =
-          checkError?.response?.data?.error ||
-          checkError?.message ||
-          'Failed to verify whether this Jira project is already linked.';
-        setErrorMessage(message);
-        setValidationStatus('error');
-        throw new Error(message);
+        if (!existing) throw createError;
+        onContinue(existing.id);
       }
-
-      const projectData = {
-        name: selectedProjectData?.name || 'Jira Project',
-        description: `Imported from Jira: ${config.domain}`,
-        externalLinks: [{
-          provider: 'jira' as const,
-          integrationAccountId: integrationAccountId,
-          externalId: selectedProject,
-          externalKey: selectedProjectData?.key,
-          url: `https://${config.domain}/browse/${selectedProjectData?.key}`,
-          status: 'ok',
-          lastSyncedAt: null,
-          syncMetadata: {}
-        }]
-      };
-
-      const result = await dispatch(createProject(projectData)).unwrap();
-      onContinue(result.id);
-    } catch (e: any) {
-      if (e.response?.status === 409) {
-        try {
-          const checkResponse = await apiRequest(
-            'get',
-            `/integrations/external/projects/check/?provider=jira&externalId=${selectedProject}`,
-            undefined,
-            true
-          );
-          if (checkResponse.data.data.exists && checkResponse.data.data.project) {
-            const existingProject = checkResponse.data.data.project;
-            onContinue(existingProject.id);
-            return;
-          }
-        } catch (lookupError: any) {
-          const message =
-            lookupError?.response?.data?.error ||
-            lookupError?.message ||
-            'Failed to resolve the existing Jira project after a conflict.';
-          setErrorMessage(message);
-          setValidationStatus('error');
-          throw new Error(message);
-        }
-      }
-      setErrorMessage(e instanceof Error ? e.message : 'Failed to create project');
+    } catch (e) {
+      setErrorMessage(typeof e === 'string' ? e : e instanceof Error ? e.message : 'Failed to create project');
       setValidationStatus('error');
     } finally {
       setIsCreatingProject(false);

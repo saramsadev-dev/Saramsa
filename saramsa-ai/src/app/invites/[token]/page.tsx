@@ -69,8 +69,8 @@ export default function AcceptInvitePage() {
       setAccepting(true);
       setError(null);
       await authApi.acceptInviteAsLoggedInUser(token);
-      // Hard reload so the navbar / org switcher pick up the new
-      // active org from the freshly minted JWT.
+      // The joined workspace is now the selected one; hard reload so the
+      // navbar / workspace switcher reload the workspace list.
       window.location.href = "/projects";
     } catch (err: any) {
       setError(err?.message || "Failed to accept invitation.");
@@ -99,7 +99,7 @@ export default function AcceptInvitePage() {
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Workspace invitation</p>
             <h1 className="text-lg font-semibold text-foreground truncate">
-              {invite?.organization.name || "Saramsa workspace"}
+              {invite?.workspace.name || "Saramsa workspace"}
             </h1>
           </div>
         </div>
@@ -115,7 +115,7 @@ export default function AcceptInvitePage() {
           <div className="space-y-3 text-sm text-muted-foreground">
             <p>
               You've been invited to join{" "}
-              <span className="font-medium text-foreground">{invite.organization.name || "this workspace"}</span>{" "}
+              <span className="font-medium text-foreground">{invite.workspace.name || "this workspace"}</span>{" "}
               as <span className="font-medium text-foreground">{invite.role}</span>.
             </p>
             {authedEmail && (
@@ -124,7 +124,7 @@ export default function AcceptInvitePage() {
               </p>
             )}
             <p className="text-xs">
-              This invite expires {new Date(invite.expires_at).toLocaleString()}.
+              This invite expires {new Date(invite.expiresAt).toLocaleString()}.
             </p>
           </div>
         )}

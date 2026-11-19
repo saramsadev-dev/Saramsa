@@ -5,6 +5,8 @@ import { useSelector } from "react-redux";
 import type { RootState } from "@/store/rootReducer";
 import { apiRequest } from "@/lib/apiRequest";
 import { getValidAccessToken } from "@/lib/auth";
+import { endpoints } from "@/lib/endpoints";
+import type { AnalysisRunStatus, AnalysisRunSummary, Page } from "@/types/api";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, ChevronDown, GitBranch, Loader2 } from 'lucide-react';
 import { cn } from "./utils";
@@ -13,9 +15,7 @@ type StageStatus = "idle" | "pending" | "running" | "success" | "error" | "parti
 
 type TaskItem = {
   id: string;
-  // The real, fetchable analysis id (insight_/analysis_ uuid). Null while the run
-  // has only a Celery task_id and no result yet — clicking such a tile must NOT
-  // navigate, since `/feedback/analysis/<celery_task_id>/` 404s.
+  // The analysis run id the tile navigates to.
   analysisId?: string | null;
   label: string;
   detail: string;
@@ -79,86 +79,66 @@ export function PipelineStatusWidget() {
     (state: RootState) => state.projects.currentProject
   );
   const [apiTasks, setApiTasks] = useState<TaskItem[]>([]);
+  const activeProjectId = currentProject?.id ?? projectId ?? null;
 
   useEffect(() => {
     let isMounted = true;
-    const mapApiTask = (task: any): TaskItem => {
-      // Real, fetchable id only — never the Celery task_id (a click on that 404s).
-      const analysisId = task.insight_id || task.analysis_id || null;
-      const routedId = analysisId || task.task_id;
-      const raw = String(task?.status || "").toUpperCase();
-      if (raw === "PARTIAL") {
-        return {
-          id: routedId,
-          analysisId,
-          label: toLabel(task.project_id, task.file_name),
-          detail: "Sentiment + synthesis pipeline",
-          status: "partial",
-          project_id: task.project_id ?? null,
-          pipelineHealth: task.pipeline_health,
-          commentCount: task.comment_count ?? null,
-          durationSeconds: task.duration_seconds ?? null,
-          updatedAt: Date.now(),
-        };
-      }
-      const status: StageStatus =
-        raw === "RUNNING"
-          ? "running"
-          : raw === "SUCCESS"
-          ? "success"
-          : raw === "FAILED" || raw === "FAILURE"
-          ? "error"
-          : raw === "CANCELLED" || raw === "REVOKED"
-          ? "cancelled"
-          : "pending";
-      return {
-        id: routedId,
-        analysisId,
-        label: toLabel(task.project_id, task.file_name),
-        detail: "Sentiment + synthesis pipeline",
-        status,
-        project_id: task.project_id ?? null,
-        pipelineHealth: task.pipeline_health,
-        commentCount: task.comment_count ?? null,
-        durationSeconds: task.duration_seconds ?? null,
-        updatedAt: Date.now(),
-      };
+    if (!activeProjectId) {
+      setApiTasks([]);
+      return;
+    }
+
+    const STATUS_MAP: Record<AnalysisRunStatus, StageStatus> = {
+      queued: "pending",
+      running: "running",
+      completed: "success",
+      partial: "partial",
+      failed: "error",
+      cancelled: "cancelled",
     };
 
-    const toLabel = (projectId?: string, fileName?: string) => {
-      if (fileName) return fileName;
-      if (projectId) return `Analysis - ${projectId.slice(0, 8)}`;
-      return "Feedback analysis";
+    const mapRun = (run: AnalysisRunSummary): TaskItem => {
+      const durationSeconds =
+        run.startedAt && run.completedAt
+          ? (new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()) / 1000
+          : null;
+      return {
+        id: run.id,
+        analysisId: run.id,
+        label: run.name || `Analysis #${run.displayNumber}`,
+        detail: "Sentiment + synthesis pipeline",
+        status: STATUS_MAP[run.status] ?? "pending",
+        project_id: run.projectId,
+        pipelineHealth: run.error ? { status: run.status, errors: { error: run.error } } : undefined,
+        commentCount: run.progress?.itemsTotal ?? null,
+        durationSeconds,
+        updatedAt: new Date(run.updatedAt).getTime() || Date.now(),
+      };
     };
 
     const fetchTasks = async () => {
       try {
-        const token = getValidAccessToken();
-        if (!token) {
-          return;
-        }
-        const response = await apiRequest("get", "/insights/tasks/", undefined, true);
-        const list = response.data?.data?.tasks ?? [];
-        if (!isMounted || !Array.isArray(list)) {
-          return;
-        }
-        const mapped = list.slice(0, 15).map((task: any) => mapApiTask(task));
-        setApiTasks(dedupeTasks(mapped));
+        if (!getValidAccessToken()) return;
+        const response = await apiRequest(
+          "get",
+          endpoints.analysisRuns.list(activeProjectId),
+          { limit: 15 },
+        );
+        const page = response.data as Page<AnalysisRunSummary> | undefined;
+        if (!isMounted || !Array.isArray(page?.items)) return;
+        setApiTasks(dedupeTasks(page.items.map(mapRun)));
       } catch {
-        // Keep local fallback
+        // Keep the last known list
       }
     };
 
-    const token = getValidAccessToken();
-    if (token) {
-      fetchTasks();
-    }
+    fetchTasks();
     const interval = setInterval(fetchTasks, 30000);
     return () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [activeProjectId]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -177,7 +157,6 @@ export function PipelineStatusWidget() {
     return () => observer.disconnect();
   }, []);
   
-  const activeProjectId = currentProject?.id ?? projectId ?? null;
   const filteredApiTasks = activeProjectId
     ? apiTasks.filter((t: TaskItem) => t.project_id === activeProjectId)
     : apiTasks;

@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 
 interface LinearTeam {
   id: string;
-  key: string;
+  key: string | null;
   name: string;
   description?: string;
   url?: string;

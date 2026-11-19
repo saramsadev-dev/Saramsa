@@ -264,7 +264,7 @@ export function WorkItemsPanel(props: WorkItemsPanelProps) {
                       const effectiveProjectId = currentProjectId || personalProjectId;
                       if (effectiveProjectId && user?.id) {
                         const formattedProjectId = effectiveProjectId.startsWith('project_') ? effectiveProjectId.replace('project_', '') : effectiveProjectId;
-                        const userId = user.id || user.user_id;
+                        const userId = user.id;
                         dispatch(fetchUserStoriesByProject({
                           projectId: formattedProjectId,
                           userId,

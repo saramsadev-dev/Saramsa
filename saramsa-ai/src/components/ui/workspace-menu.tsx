@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
  * avatar still carries Settings/Logout, but would strip them entirely here.
  */
 export function WorkspaceMenu() {
-  const { user, switchOrganization, logout } = useAuth();
+  const { user, workspaces, activeWorkspace, workspacesError, switchWorkspace, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -49,18 +49,15 @@ export function WorkspaceMenu() {
 
   if (!user) return null;
 
-  const orgs = user.organizations ?? [];
-  const activeId = user.active_organization_id;
-  const activeName =
-    user.active_organization?.name ||
-    orgs.find((o) => o.id === activeId)?.name ||
-    "No workspace";
-  const contextError = user.organization_context_error;
+  const orgs = workspaces;
+  const activeId = activeWorkspace?.id ?? null;
+  const activeName = activeWorkspace?.name || "No workspace";
+  const contextError = workspacesError;
   const displayName =
-    [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || "User";
+    [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || "User";
 
-  // Backend failed to load workspace context — keep the explicit retry chip so
-  // an empty org list reads as "load failed", not "no memberships".
+  // Loading the workspace list failed — keep the explicit retry chip so an
+  // empty list reads as "load failed", not "no memberships".
   if (orgs.length === 0 && contextError) {
     return (
       <button
@@ -84,7 +81,7 @@ export function WorkspaceMenu() {
     }
     setSwitchingId(id);
     try {
-      const result = await switchOrganization(id);
+      const result = await switchWorkspace(id);
       if (result.success) {
         setOpen(false);
         if (typeof window !== "undefined") window.location.reload();

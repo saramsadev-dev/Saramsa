@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import dynamic from 'next/dynamic';
-import { apiRequest } from '@/lib/apiRequest';
+import { confirmPasswordReset } from '@/lib/auth';
 import { DataStream, TaskCards, AIProcessing } from '@/components/ui/animations';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -79,29 +79,14 @@ function ResetPasswordContent() {
     setSuccess(false);
     
     try {
-      const result = await apiRequest(
-        'post',
-        '/auth/reset-password/',
-        {
-          token: token,
-          new_password: data.new_password,
-          confirm_password: data.confirm_password,
-        },
-        false // No auth required for reset password
-      );
-      
-      if (result.data?.success || result.status === 200) {
-        setSuccess(true);
-        // Redirect to login after 2 seconds
-        setTimeout(() => {
-          router.push('/login/');
-        }, 2000);
-      } else {
-        setError(result.data?.error || 'Failed to reset password. Please try again.');
-      }
+      await confirmPasswordReset(token, data.new_password);
+      setSuccess(true);
+      setTimeout(() => {
+        router.push('/login');
+      }, 2000);
     } catch (error: any) {
       console.error('Reset password error:', error);
-      setError(error.response?.data?.error || error.response?.data?.message || 'Failed to reset password. Please try again.');
+      setError(error?.message || 'Failed to reset password. Please try again.');
     } finally {
       setIsLoading(false);
     }

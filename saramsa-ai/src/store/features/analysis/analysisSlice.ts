@@ -11,8 +11,17 @@
  */
 
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
-import { apiRequest } from '@/lib/apiRequest';
-import type { AnalysisData } from '@/types/analysis';
+import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
+import type { AnalysisData, FeatureSentiment } from '@/types/analysis';
+import type {
+  AnalysisRun,
+  AnalysisRunStatus,
+  AnalysisRunSummary,
+  FeedbackDataset,
+  FeedbackItem,
+  Page,
+} from '@/types/api';
 import type { RootState } from '@/store/store';
 import { AnalysisLifecycleState, isFetchableAnalysisId } from '@/lib/analysisConstants';
 
@@ -28,8 +37,18 @@ export interface AnalysisHistoryEntry {
   status: string;
   display_number?: number;
   name?: string;
+  /** Run id to cancel while the run is queued/running. */
   task_id?: string;
   file_name?: string;
+}
+
+/** What the run-starting/polling thunks resolve with. */
+export interface AnalysisRunOutcome {
+  id: string;
+  run: AnalysisRun;
+  analysisData: AnalysisData;
+  partial: boolean;
+  cancelled: boolean;
 }
 
 interface AnalysisState {
@@ -44,7 +63,7 @@ interface AnalysisState {
   selectedAnalysisLoading: boolean;
   selectedAnalysisError: string | null;
 
-  // Currently running analysis (upload → analyze flow)
+  // Currently running analysis (upload → analyze flow); the id is the run id
   currentTaskId: string | null;
   currentTaskStatus: 'idle' | 'uploading' | 'analyzing' | 'completed' | 'failed';
   currentTaskError: string | null;
@@ -55,7 +74,7 @@ interface AnalysisState {
   // Project context
   projectId: string | null;
 
-  // Legacy fields consumed by components that read these directly.
+  // Fields consumed by components that read these directly.
   analysisData: AnalysisData | null;
   deepAnalysis: any | null;
   loadedComments: string[] | null;
@@ -79,7 +98,6 @@ const initialState: AnalysisState = {
 
   projectId: null,
 
-  // BACKWARD COMPATIBILITY
   analysisData: null,
   deepAnalysis: null,
   loadedComments: null,
@@ -89,56 +107,144 @@ const initialState: AnalysisState = {
 // HELPERS
 // ============================================================================
 
+const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set<AnalysisRunStatus>(['queued', 'running']);
+
+export function isRunActive(status: string | null | undefined): boolean {
+  return typeof status === 'string' && ACTIVE_RUN_STATUSES.has(status);
+}
+
+/** Map a run status to the sidebar's history vocabulary. */
+export function runHistoryStatus(status: AnalysisRunStatus): string {
+  return isRunActive(status) ? 'analyzing' : status;
+}
+
+/** Sidebar row for a run. */
+export function runToHistoryEntry(run: AnalysisRunSummary | AnalysisRun): AnalysisHistoryEntry {
+  const results = 'results' in run ? run.results : null;
+  return {
+    id: run.id,
+    analysis_date: run.createdAt,
+    comments_count: run.progress?.itemsTotal ?? 0,
+    positive_pct: results ? Math.round(results.overall.positive) : 0,
+    status: runHistoryStatus(run.status),
+    display_number: run.displayNumber,
+    name: run.name,
+    task_id: isRunActive(run.status) ? run.id : undefined,
+  };
+}
+
 /**
- * Poll task status until completion and fetch the analysis result.
+ * Adapt a `/api/v1` analysis run to the dashboard's AnalysisData shape.
+ * Sentiment shares stay percentages (0-100), as the charts expect.
  */
-async function waitForAnalysisTask(taskId: string, dispatch: any, signal?: AbortSignal): Promise<any> {
+export function runToAnalysisData(run: AnalysisRun): AnalysisData {
+  const results = run.results;
+  const features: FeatureSentiment[] = (results?.features ?? []).map((f) => ({
+    featureId: f.key,
+    name: f.name,
+    description: f.description ?? '',
+    sentiment: {
+      positive: f.sentiment.positive,
+      negative: f.sentiment.negative,
+      neutral: f.sentiment.neutral,
+    },
+    keywords: f.keywords ?? [],
+    comment_count: f.commentCount,
+    sample_comments: {
+      positive: (f.sampleComments?.positive ?? []).map((c) => c.text),
+      negative: (f.sampleComments?.negative ?? []).map((c) => c.text),
+      neutral: (f.sampleComments?.neutral ?? []).map((c) => c.text),
+    },
+  }));
+
+  return {
+    id: run.id,
+    projectId: run.projectId,
+    datasetId: run.datasetId,
+    name: run.name,
+    status: run.status,
+    createdAt: run.completedAt ?? run.createdAt,
+    completedAt: run.completedAt,
+    insights: results?.insights ?? [],
+    dimensions: results?.dimensions ?? {},
+    analysisData: {
+      overall: {
+        positive: results?.overall.positive ?? 0,
+        negative: results?.overall.negative ?? 0,
+        neutral: results?.overall.neutral ?? 0,
+      },
+      counts: {
+        total: results?.totals.items ?? run.progress?.itemsTotal ?? 0,
+        positive: results?.totals.positive ?? 0,
+        negative: results?.totals.negative ?? 0,
+        neutral: results?.totals.neutral ?? 0,
+      },
+      features,
+      positive_keywords: results?.positiveKeywords ?? [],
+      negative_keywords: results?.negativeKeywords ?? [],
+    },
+    work_items: [],
+  };
+}
+
+const POLL_INTERVAL_MS = 2000;
+const MAX_POLLS = 900; // 30 minutes
+
+/**
+ * Poll a run until it leaves queued/running. Resolves with the finished run
+ * (completed, partial or cancelled); rejects with the run's error when it failed.
+ */
+function waitForRun(projectId: string, runId: string, signal?: AbortSignal): Promise<AnalysisRun> {
   return new Promise((resolve, reject) => {
     let pollCount = 0;
-    const maxPolls = 900; // 30 minutes max (2s interval)
+    let stopped = false;
+    const stop = () => {
+      stopped = true;
+      clearInterval(pollInterval);
+    };
 
     const pollInterval = setInterval(async () => {
+      if (stopped) return;
       try {
         pollCount++;
-        const response = await apiRequest('get', `/insights/task-status/${taskId}/`, undefined, true);
-        const statusData = response.data.data;
-        const status = statusData.status;
-
-        // PARTIAL is terminal too — a partial run produced results (some comments
-        // failed). Without this branch it would poll until the 30-min timeout.
-        if (status === 'COMPLETED' || status === 'SUCCESS' || status === 'PARTIAL') {
-          clearInterval(pollInterval);
-          const isPartial = status === 'PARTIAL';
-          const insightId = statusData.result?.insight_id;
-          if (insightId) {
-            const analysisRes = await apiRequest('get', `/feedback/analysis/${insightId}/`, undefined, true);
-            resolve({ id: insightId, analysisData: analysisRes.data?.data, taskId, partial: isPartial });
-          } else {
-            resolve({ id: `analysis_${Date.now()}`, analysisData: statusData.result, taskId, partial: isPartial });
-          }
-        } else if (status === 'FAILURE' || status === 'FAILED') {
-          clearInterval(pollInterval);
-          reject(new Error(statusData.error || 'Analysis failed'));
-        } else if (pollCount >= maxPolls) {
-          clearInterval(pollInterval);
+        const response = await apiRequest('get', endpoints.analysisRuns.detail(projectId, runId));
+        if (stopped) return;
+        const run = response.data as AnalysisRun;
+        if (run.status === 'failed') {
+          stop();
+          reject(new Error(run.error || 'Analysis failed'));
+        } else if (!isRunActive(run.status)) {
+          stop();
+          resolve(run);
+        } else if (pollCount >= MAX_POLLS) {
+          stop();
           reject(new Error('Analysis timeout'));
         }
       } catch (error) {
-        clearInterval(pollInterval);
+        stop();
         reject(error);
       }
-    }, 2000); // Poll every 2 seconds
+    }, POLL_INTERVAL_MS);
 
-    // Stop polling if the caller aborts (prevents zombie polling after unmount).
     if (signal) {
       const abort = () => {
-        clearInterval(pollInterval);
+        stop();
         reject(new DOMException('Analysis polling aborted', 'AbortError'));
       };
       if (signal.aborted) abort();
       else signal.addEventListener('abort', abort, { once: true });
     }
   });
+}
+
+function toOutcome(run: AnalysisRun): AnalysisRunOutcome {
+  return {
+    id: run.id,
+    run,
+    analysisData: runToAnalysisData(run),
+    partial: run.status === 'partial',
+    cancelled: run.status === 'cancelled',
+  };
 }
 
 /**
@@ -151,66 +257,12 @@ function shouldSelect(getState: () => any, newId: string): boolean {
   return !cur || cur === newId || String(cur).startsWith('analyzing_');
 }
 
-/**
- * The analysis payload repeats the same work items in several shapes. Only
- * `userStories.work_items` carries the persisted row fields (id, type,
- * priority, status, push_status); `pipeline_work_items` and
- * `narration.work_items` are the LLM phrasing output and have none of them.
- * Pick the richest available list.
- */
-export function pickRichWorkItems(input: any): any[] {
-  const stories = input?.userStories ?? input?.user_stories;
-  const shapes = [stories?.work_items, input?.work_items, input?.pipeline_work_items];
-  const nonEmpty = shapes.filter((l: any) => Array.isArray(l) && l.length > 0);
-  return nonEmpty.find((l: any) => l[0]?.priority && l[0]?.id) ?? nonEmpty[0] ?? [];
-}
-
-/**
- * Normalize API response to expected frontend structure
- * The API can return data in many formats - handle them all
- */
-function normalizeAnalysisData(input: any): AnalysisData {
-  if (!input) return input;
-
-  // Extract the core analysis data from various possible structures
-  let analysisData = input.analysisData || input.analysis?.analysisData || input;
-
-  // If the data has overall/counts/features at top level, it needs wrapping
-  if (analysisData.overall || analysisData.counts || analysisData.features) {
-    // Already has the right inner structure, just make sure it's nested
-    if (!input.analysisData) {
-      analysisData = {
-        overall: analysisData.overall || {},
-        counts: analysisData.counts || {},
-        features: analysisData.features || [],
-        positive_keywords: analysisData.positive_keywords || [],
-        negative_keywords: analysisData.negative_keywords || [],
-      };
-    }
+function projectIdFrom(getState: () => any, explicit?: string | null): string {
+  const projectId = explicit || getState()?.analysis?.projectId;
+  if (!projectId) {
+    throw new Error('No project selected');
   }
-
-  // Build the normalized response
-  const normalized = {
-    id: input.id || input.analysis_id || input.analysisId,
-    projectId: input.projectId || input.project_id,
-    userId: input.userId || input.user_id,
-    createdAt: input.createdAt || input.created_at,
-    analysisType: input.analysisType || input.analysis_type || 'commentSentiment',
-    analysisData: analysisData,
-    userStories: input.userStories || input.user_stories,
-    // Prefer the persisted candidate rows over the phrasing-only
-    // pipeline/narration shape — the latter has no type/priority/status/id,
-    // which blanks the row badges and breaks push + priority sorting.
-    // See pickWorkItems() in Dashboard.tsx for the full explanation.
-    work_items: pickRichWorkItems(input),
-    comments: input.comments,
-    rawLlm: input.rawLlm || input.raw_llm,
-  } as AnalysisData;
-
-  console.log('[normalizeAnalysisData] Normalized ID:', normalized.id);
-  console.log('[normalizeAnalysisData] Work items count:', (normalized as any).work_items?.length || 0);
-
-  return normalized;
+  return projectId;
 }
 
 function dedupeHistory(entries: AnalysisHistoryEntry[]): AnalysisHistoryEntry[] {
@@ -223,13 +275,42 @@ function dedupeHistory(entries: AnalysisHistoryEntry[]): AnalysisHistoryEntry[] 
   });
 }
 
+const MAX_COMMENT_PAGES = 20;
+const COMMENT_PAGE_SIZE = 500;
+
+/**
+ * The comment texts of a feedback dataset (`GET .../feedback-items?datasetId=`),
+ * paged through up to MAX_COMMENT_PAGES * COMMENT_PAGE_SIZE items.
+ */
+export async function loadDatasetComments(projectId: string, datasetId: string): Promise<string[]> {
+  const texts: string[] = [];
+  for (let page = 0; page < MAX_COMMENT_PAGES; page++) {
+    const response = await apiRequest('get', endpoints.feedback.items(projectId), {
+      datasetId,
+      limit: COMMENT_PAGE_SIZE,
+      offset: page * COMMENT_PAGE_SIZE,
+    });
+    const data = response.data as Page<FeedbackItem>;
+    texts.push(...data.items.map((item) => item.text));
+    if (texts.length >= data.total || data.items.length < COMMENT_PAGE_SIZE) break;
+  }
+  return texts;
+}
+
+function runErrorMessage(err: any, fallback: string): string {
+  if (err?.response?.status === 401) return 'Authentication required. Please login again.';
+  if (err?.response?.status >= 500 && !err?.response?.data?.error?.message) {
+    return 'Server error. Please try again later.';
+  }
+  return getApiErrorMessage(err, fallback);
+}
+
 // ============================================================================
 // ASYNC THUNKS
 // ============================================================================
 
 /**
- * Fetch analysis history for a project
- * ALWAYS fetches fresh data from backend - no caching
+ * Fetch the project's analysis runs for the sidebar.
  */
 export const fetchAnalysisHistory = createAsyncThunk<
   AnalysisHistoryEntry[],
@@ -239,37 +320,11 @@ export const fetchAnalysisHistory = createAsyncThunk<
   'analysis/fetchHistory',
   async ({ projectId }, { rejectWithValue }) => {
     try {
-      console.log(`[fetchHistory] Fetching for project: ${projectId}`);
-
-      // Use the correct endpoint from the old API
-      const response = await apiRequest('get', `/feedback/history/list/?project_id=${projectId}`, undefined, true);
-
-      const analyses: any[] = response.data?.data?.analyses ?? [];
-      console.log(`[fetchHistory] Received ${analyses.length} items`);
-
-      // Map the backend's durable status to the sidebar's vocabulary.
-      const statusMap: Record<string, string> = {
-        partially_completed: 'partial',
-        in_progress: 'analyzing',
-        started: 'analyzing',
-        successful: 'completed',
-      };
-
-      // Map to AnalysisHistoryEntry format
-      return analyses.map((a: any): AnalysisHistoryEntry => ({
-        id: a.id,
-        analysis_date: a.created_at ?? '',
-        comments_count: a.comments_count ?? 0,
-        positive_pct: a.positive_pct ?? 0,
-        status: statusMap[a.status] ?? a.status ?? 'completed',
-        display_number: a.display_number,
-        name: a.name,
-        task_id: a.task_id,
-        file_name: a.file_name,
-      }));
+      const response = await apiRequest('get', endpoints.analysisRuns.list(projectId), { limit: 100 });
+      const page = response.data as Page<AnalysisRunSummary>;
+      return (page.items ?? []).map(runToHistoryEntry);
     } catch (error: any) {
-      console.error('[fetchHistory] Error:', error);
-      return rejectWithValue(error.message || 'Failed to fetch history');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch history'));
     }
   }
 );
@@ -279,45 +334,31 @@ export const fetchAnalysisHistory = createAsyncThunk<
 const NON_FETCHABLE_REJECTION = 'No analysis selected';
 
 /**
- * Fetch single analysis by ID
+ * Fetch one analysis run, adapted to AnalysisData.
  */
 export const fetchAnalysisById = createAsyncThunk<
   AnalysisData,
-  { analysisId: string },
+  { analysisId: string; projectId?: string },
   { rejectValue: string }
 >(
   'analysis/fetchById',
-  async ({ analysisId }, { rejectWithValue }) => {
+  async ({ analysisId, projectId }, { rejectWithValue, getState }) => {
     try {
-      // Synthetic placeholder ids (analyzing_<task>, analysis_<ts>) are client-only
-      // and have no backend row — fetching them is a guaranteed 404. Reject locally
-      // so the UI never surfaces a spurious "failed to load" for a placeholder.
+      // Placeholder ids are client-only; fetching them is a guaranteed 404.
       if (!isFetchableAnalysisId(analysisId)) {
         return rejectWithValue(NON_FETCHABLE_REJECTION);
       }
-
-      console.log(`[fetchById] Fetching analysis: ${analysisId}`);
-
-      // Use the correct endpoint from the old API
-      const response = await apiRequest('get', `/feedback/analysis/${analysisId}/`, undefined, true);
-
-      const data = response.data?.data ?? response.data;
-
-      // CRITICAL: API returns {exists, analysis} - extract the analysis object!
-      const analysisData = data.analysis ?? data;
-      console.log(`[fetchById] Loaded analysis ID:`, analysisData.id);
-
-      return analysisData as AnalysisData;
+      const pid = projectIdFrom(getState, projectId);
+      const response = await apiRequest('get', endpoints.analysisRuns.detail(pid, analysisId));
+      return runToAnalysisData(response.data as AnalysisRun);
     } catch (error: any) {
-      console.error('[fetchById] Error:', error);
-      return rejectWithValue(error.message || 'Analysis not found');
+      return rejectWithValue(getApiErrorMessage(error, 'Analysis not found'));
     }
   }
 );
 
 /**
- * Delete analysis
- * After deletion, automatically refetches history to stay in sync
+ * Delete an analysis run, then refetch history to stay in sync.
  */
 export const deleteAnalysis = createAsyncThunk<
   { deletedId: string; projectId: string },
@@ -327,72 +368,34 @@ export const deleteAnalysis = createAsyncThunk<
   'analysis/delete',
   async ({ analysisId, projectId }, { rejectWithValue, dispatch }) => {
     try {
-      console.log(`[delete] Deleting analysis: ${analysisId}`);
-
-      // Use the correct endpoint from the old API
-      await apiRequest('delete', `/feedback/analysis/${encodeURIComponent(analysisId)}/`, undefined, true);
-
-      console.log(`[delete] Deleted successfully`);
-
-      // Refetch history to stay in sync with backend
+      await apiRequest('delete', endpoints.analysisRuns.detail(projectId, analysisId));
       dispatch(fetchAnalysisHistory({ projectId }));
-
       return { deletedId: analysisId, projectId };
     } catch (error: any) {
-      console.error('[delete] Error:', error);
-      return rejectWithValue(error.message || 'Failed to delete analysis');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to delete analysis'));
     }
   }
 );
 
 /**
- * Rename analysis
+ * Rename an analysis run.
  */
 export const renameAnalysis = createAsyncThunk<
   { analysisId: string; newName: string },
-  { analysisId: string; newName: string },
+  { analysisId: string; newName: string; projectId?: string },
   { rejectValue: string }
 >(
   'analysis/rename',
-  async ({ analysisId, newName }, { rejectWithValue }) => {
+  async ({ analysisId, newName, projectId }, { rejectWithValue, getState }) => {
     try {
-      console.log(`[rename] Renaming ${analysisId} to: ${newName}`);
-
-      const response = await apiRequest('post', `/feedback/analysis/${analysisId}/rename/`, {
+      const pid = projectIdFrom(getState, projectId);
+      const response = await apiRequest('patch', endpoints.analysisRuns.detail(pid, analysisId), {
         name: newName,
       });
-
-      if (response.status < 200 || response.status >= 300) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      console.log(`[rename] Renamed successfully`);
-
-      return { analysisId, newName };
+      const run = response.data as AnalysisRunSummary | undefined;
+      return { analysisId, newName: run?.name ?? newName };
     } catch (error: any) {
-      console.error('[rename] Error:', error);
-      return rejectWithValue(error.message || 'Failed to rename analysis');
-    }
-  }
-);
-
-/**
- * Poll task status
- */
-export const pollTaskStatus = createAsyncThunk<
-  { status: string; result?: any; error?: string },
-  { taskId: string },
-  { rejectValue: string }
->(
-  'analysis/pollStatus',
-  async ({ taskId }, { rejectWithValue }) => {
-    try {
-      // Canonical status endpoint (same as waitForAnalysisTask); payload nests under data.data.
-      const response = await apiRequest('get', `/insights/task-status/${taskId}/`, undefined, true);
-      const data = response.data?.data ?? {};
-      return { status: data.status, result: data.result, error: data.error };
-    } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to poll status');
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to rename analysis'));
     }
   }
 );
@@ -439,6 +442,12 @@ const analysisSlice = createSlice({
       state.currentTaskError = null;
     },
 
+    // A run was created for the in-flight upload/analyze: track it as current.
+    runStartedAction: (state, action: PayloadAction<{ runId: string }>) => {
+      state.currentTaskId = action.payload.runId;
+      state.currentTaskStatus = 'analyzing';
+    },
+
     // Add placeholder to history (for "Analyzing..." state)
     prependToHistoryAction: (state, action: PayloadAction<AnalysisHistoryEntry>) => {
       console.log(`[prependToHistory] Adding placeholder:`, action.payload.id);
@@ -453,9 +462,9 @@ const analysisSlice = createSlice({
     },
 
     // Resolve an "analyzing" placeholder to a terminal state (cancelled / completed
-    // / failed). Used by the hydration sweeper and cancelAnalysisTask. Maps onto the
-    // flat v2 state: patch the placeholder row, swap its id to the real insight id
-    // when known, release the selection, and clear the current-task tracking.
+    // / failed). Used by the hydration sweeper and cancelAnalysisTask: patch the
+    // placeholder row, swap its id to the real run id when known, release the
+    // selection, and clear the current-task tracking.
     resolveAnalyzingTaskAction: (
       state,
       action: PayloadAction<{ placeholderId?: string; taskId?: string; historyStatus?: string; insightId?: string | null }>
@@ -493,7 +502,7 @@ const analysisSlice = createSlice({
       state.analysisHistory = dedupeHistory(state.analysisHistory);
     },
 
-    // Attach the real Celery task id to a placeholder row (so Cancel can target it).
+    // Attach the run id to a placeholder row (so Cancel can target it).
     setTaskIdForEntryAction: (state, action: PayloadAction<{ tempId: string; taskId: string }>) => {
       const entry = state.analysisHistory.find(e => e.id === action.payload.tempId);
       if (entry) {
@@ -507,25 +516,15 @@ const analysisSlice = createSlice({
       return initialState;
     },
 
-    // BACKWARD COMPATIBILITY: Dashboard calls setAnalysisData after fetchAnalysisById
-    setAnalysisDataAction: (state, action: PayloadAction<any>) => {
-      console.log(`[setAnalysisData] Setting analysis data:`, action.payload?.id);
-
-      // Dashboard already normalizes data before calling this
-      // Don't normalize again - just store it
+    // Dashboard sets the displayed analysis (already adapted by runToAnalysisData).
+    setAnalysisDataAction: (state, action: PayloadAction<AnalysisData | null>) => {
       const data = action.payload;
-
-      // Set both new and old fields for compatibility
       state.selectedAnalysisData = data;
       state.analysisData = data;
-      // CRITICAL: WorkItemsPanel expects { work_items: [...] }, not just the array!
-      if (data?.work_items) {
-        console.log(`[setAnalysisData] ✅ Setting deepAnalysis from work_items (${data.work_items.length} items)`);
-        state.deepAnalysis = { work_items: data.work_items };
-      } else {
-        state.deepAnalysis = data?.userStories ?? null;
-      }
-      state.loadedComments = data?.comments ?? null;
+      // WorkItemsPanel expects { work_items: [...] }, not just the array.
+      state.deepAnalysis = data?.work_items?.length ? { work_items: data.work_items } : null;
+      // Comments belong to the run's dataset; the Dashboard reloads them.
+      state.loadedComments = null;
     },
 
     // BACKWARD COMPATIBILITY: Dashboard calls setDeepAnalysis for work items
@@ -597,17 +596,8 @@ const analysisSlice = createSlice({
     builder.addCase(fetchAnalysisById.fulfilled, (state, action) => {
       state.selectedAnalysisLoading = false;
 
-      // Normalize the data to ensure correct structure
-      const normalizedData = normalizeAnalysisData(action.payload);
-
-      state.selectedAnalysisData = normalizedData;
-
-      // Populate legacy fields for components that read these directly.
-      state.analysisData = normalizedData;
-      state.deepAnalysis = (normalizedData as any)?.userStories ?? null;
-      state.loadedComments = (normalizedData as any)?.comments ?? null;
-
-      console.log(`[fetchById.fulfilled] Loaded`, normalizedData?.id);
+      state.selectedAnalysisData = action.payload;
+      state.analysisData = action.payload;
     });
 
     builder.addCase(fetchAnalysisById.rejected, (state, action) => {
@@ -659,19 +649,6 @@ const analysisSlice = createSlice({
     });
 
     // ========================================
-    // pollTaskStatus
-    // ========================================
-    builder.addCase(pollTaskStatus.fulfilled, (state, action) => {
-      const { status } = action.payload;
-
-      if (status === 'COMPLETED' || status === 'SUCCESS' || status === 'PARTIAL') {
-        state.currentTaskStatus = 'completed';
-      } else if (status === 'FAILURE' || status === 'FAILED') {
-        state.currentTaskStatus = 'failed';
-      }
-    });
-
-    // ========================================
     // ingestFile (upload + analyze flow)
     // ========================================
     builder.addCase(ingestFile.pending, (state) => {
@@ -680,15 +657,9 @@ const analysisSlice = createSlice({
       console.log(`[ingestFile.pending] Starting upload...`);
     });
 
-    builder.addCase(ingestFile.fulfilled, (state, action) => {
+    builder.addCase(ingestFile.fulfilled, (state) => {
       state.currentTaskStatus = 'completed';
-
-      // The result should have the analysis data
-      const result = action.payload;
-      console.log(`[ingestFile.fulfilled] Upload complete:`, result?.id);
-
-      // If we got an analysis ID, it will appear in the next history fetch
-      // For now, just mark as completed
+      state.currentTaskId = null;
     });
 
     builder.addCase(ingestFile.rejected, (state, action) => {
@@ -707,6 +678,7 @@ export const {
   setProjectId,
   setSelectedAnalysisId,
   clearCurrentTask,
+  runStartedAction,
   prependToHistoryAction,
   removeFromHistoryAction,
   resolveAnalyzingTaskAction,
@@ -759,174 +731,153 @@ export const clearAnalysisData = (_params?: any) => clearAnalysisDataAction();
 export const clearError = (_params?: any) => clearErrorAction();
 
 /**
- * Re-attach to an in-flight analysis task on cold mount (the hydration sweeper
- * dispatches this for the newest non-terminal task). Re-polls to completion and
- * refreshes history so the placeholder resolves to the real run.
+ * Start an analysis run on a stored dataset, then poll it until it finishes.
+ * When `placeholderId` is given, the placeholder history row gets the run id
+ * as soon as the run exists, so it can be cancelled while it runs.
+ */
+async function startRunAndWait(
+  args: { projectId: string; datasetId: string; name?: string; placeholderId?: string },
+  dispatch: any,
+  signal?: AbortSignal,
+): Promise<AnalysisRun> {
+  const body: Record<string, unknown> = { datasetId: args.datasetId };
+  if (args.name) body.name = args.name;
+  const response = await apiRequest('post', endpoints.analysisRuns.create(args.projectId), body);
+  const started = response.data as AnalysisRun;
+  dispatch(runStartedAction({ runId: started.id }));
+  if (args.placeholderId) {
+    dispatch(setTaskIdForEntryAction({ tempId: args.placeholderId, taskId: started.id }));
+  }
+  return waitForRun(args.projectId, started.id, signal);
+}
+
+/** After a run finished: refresh the sidebar and select the run if appropriate. */
+async function refreshAndSelect(run: AnalysisRun, dispatch: any, getState: () => any): Promise<void> {
+  await dispatch(fetchAnalysisHistory({ projectId: run.projectId })).unwrap();
+  if (shouldSelect(getState, run.id)) {
+    dispatch(setSelectedAnalysisId(run.id));
+  }
+}
+
+/**
+ * Re-attach to a run that is still queued/running on cold mount (the
+ * hydration sweeper dispatches this). Polls to completion and refreshes history.
  */
 export const resumeInFlightTask = createAsyncThunk<
-  any,
+  AnalysisRunOutcome,
   { taskId: string; projectId?: string },
   { rejectValue: string }
 >('analysis/resumeInFlightTask', async ({ taskId, projectId }, { dispatch, rejectWithValue, getState, signal }) => {
   try {
-    const result = await waitForAnalysisTask(taskId, dispatch, signal);
-    const state: any = getState();
-    const stateProjectId = state?.analysis?.projectId || projectId;
-    if (stateProjectId) {
-      await dispatch(fetchAnalysisHistory({ projectId: stateProjectId })).unwrap();
-      if (isFetchableAnalysisId(result?.id) && shouldSelect(getState, result.id)) {
-        dispatch(setSelectedAnalysisId(result.id));
-      }
-    }
-    return result;
+    const pid = projectIdFrom(getState, projectId);
+    const run = await waitForRun(pid, taskId, signal);
+    await refreshAndSelect(run, dispatch, getState);
+    return toOutcome(run);
   } catch (err: any) {
-    return rejectWithValue(err?.message || 'Failed to resume task.');
-  }
-});
-
-export const ingestFile = createAsyncThunk<
-  any,
-  { file: File; projectId?: string },
-  { rejectValue: string }
->('analysis/ingestFile', async ({ file, projectId }, { dispatch, rejectWithValue, getState, signal }) => {
-  try {
-    const form = new FormData();
-    form.append('file', file);
-    if (projectId) {
-      form.append('project_id', projectId);
-    }
-
-    const response = await apiRequest('post', '/insights/ingest/', form, true, true);
-    const data = response.data.data;
-    const taskId = data?.task_id;
-
-    if (!taskId) {
-      throw new Error('No task ID received from server');
-    }
-
-    // Store comments if available
-    if (Array.isArray(data?.comments) && data.comments.length > 0) {
-      dispatch(setLoadedComments(data.comments));
-    }
-
-    // Poll until analysis completes
-    const result = await waitForAnalysisTask(taskId, dispatch, signal);
-
-    // Refresh history after completion so new analysis appears in sidebar
-    const state: any = getState();
-    const stateProjectId = state?.analysis?.projectId || projectId;
-    if (stateProjectId) {
-      await dispatch(fetchAnalysisHistory({ projectId: stateProjectId })).unwrap();
-
-      // Auto-select the new analysis so center panel displays it. Skip synthetic
-      // `analysis_<ts>` / placeholder ids — they have no backend row and selecting
-      // one would drive a 404 fetch (the bug that surfaced runs as "failed").
-      if (isFetchableAnalysisId(result?.id) && shouldSelect(getState, result.id)) {
-        dispatch(setSelectedAnalysisId(result.id));
-      }
-    }
-
-    return result;
-  } catch (err: any) {
-    let errorMessage = 'File ingestion failed. Please try again.';
-    if (err.response?.status === 401) {
-      errorMessage = 'Authentication required. Please login again.';
-    } else if (err.response?.status === 400) {
-      errorMessage = err.response?.data?.detail || 'Invalid file.';
-    } else if (err.response?.status === 503) {
-      errorMessage = err.response?.data?.detail || 'Analysis service unavailable.';
-    } else if (err.response?.status >= 500) {
-      errorMessage = 'Server error. Please try again later.';
-    } else if (err.message) {
-      errorMessage = err.message;
-    }
-    return rejectWithValue(errorMessage);
+    return rejectWithValue(getApiErrorMessage(err, 'Failed to resume analysis.'));
   }
 });
 
 /**
- * Re-run a failed or partially-completed analysis from its durable record.
- * Posts the retrigger endpoint, then polls the new task to completion and
- * refreshes the history so the updated run appears.
+ * Start an analysis run on an existing dataset (e.g. one synced from Slack)
+ * and wait for it to finish.
+ */
+export const startAnalysisRun = createAsyncThunk<
+  AnalysisRunOutcome,
+  { projectId: string; datasetId: string; name?: string; placeholderId?: string },
+  { rejectValue: string }
+>('analysis/startAnalysisRun', async (args, { dispatch, rejectWithValue, getState, signal }) => {
+  try {
+    const run = await startRunAndWait(args, dispatch, signal);
+    await refreshAndSelect(run, dispatch, getState);
+    return toOutcome(run);
+  } catch (err: any) {
+    return rejectWithValue(runErrorMessage(err, 'Analysis failed. Please try again.'));
+  }
+});
+
+/**
+ * Upload a feedback file (stored as a dataset), start an analysis run on it
+ * and wait for the run to finish.
+ */
+export const ingestFile = createAsyncThunk<
+  AnalysisRunOutcome,
+  { file: File; projectId?: string; placeholderId?: string },
+  { rejectValue: string }
+>('analysis/ingestFile', async ({ file, projectId, placeholderId }, { dispatch, rejectWithValue, getState, signal }) => {
+  try {
+    const pid = projectIdFrom(getState, projectId);
+    const form = new FormData();
+    form.append('file', file);
+
+    const upload = await apiRequest('post', endpoints.feedback.uploads(pid), form, true, true);
+    const dataset = upload.data as FeedbackDataset;
+
+    const run = await startRunAndWait({ projectId: pid, datasetId: dataset.id, placeholderId }, dispatch, signal);
+    await refreshAndSelect(run, dispatch, getState);
+    return toOutcome(run);
+  } catch (err: any) {
+    return rejectWithValue(runErrorMessage(err, 'File ingestion failed. Please try again.'));
+  }
+});
+
+/**
+ * Retry a failed, partial or cancelled run in place: only the comments
+ * without a result are classified again. Polls the same run to completion.
  */
 export const retriggerAnalysis = createAsyncThunk<
-  any,
+  AnalysisRunOutcome,
   { analysisId: string; projectId?: string },
   { rejectValue: string }
 >('analysis/retrigger', async ({ analysisId, projectId }, { dispatch, rejectWithValue, getState, signal }) => {
   try {
-    const response = await apiRequest('post', `/insights/analyses/${analysisId}/retrigger/`, undefined, true);
-    const taskId = response.data?.data?.task_id;
-    if (!taskId) {
-      throw new Error('No task ID received from retrigger');
-    }
-
-    const result = await waitForAnalysisTask(taskId, dispatch, signal);
-
-    const state: any = getState();
-    const stateProjectId = state?.analysis?.projectId || projectId;
-    if (stateProjectId) {
-      await dispatch(fetchAnalysisHistory({ projectId: stateProjectId })).unwrap();
-      // Only auto-select a real row id. The cache-evicted PARTIAL fallback yields a
-      // synthetic `analysis_<ts>` id that isn't in the refreshed history; selecting
-      // it would highlight nothing — let the refreshed list stand instead.
-      if (isFetchableAnalysisId(result?.id) && shouldSelect(getState, result.id)) {
-        dispatch(setSelectedAnalysisId(result.id));
-      }
-    }
-    return result;
+    const pid = projectIdFrom(getState, projectId);
+    await apiRequest('post', endpoints.analysisRuns.retry(pid, analysisId));
+    // Show the run as in progress while it is retried.
+    dispatch(fetchAnalysisHistory({ projectId: pid }));
+    const run = await waitForRun(pid, analysisId, signal);
+    await refreshAndSelect(run, dispatch, getState);
+    return toOutcome(run);
   } catch (err: any) {
-    let errorMessage = 'Re-run failed. Please try again.';
-    if (err.response?.status === 429) {
-      errorMessage = err.response?.data?.detail || 'Quota exceeded.';
-    } else if (err.response?.status === 404) {
-      errorMessage = 'Analysis not found.';
-    } else if (err.response?.status === 503) {
-      errorMessage = err.response?.data?.detail || 'Analysis service unavailable.';
-    } else if (err.message) {
-      errorMessage = err.message;
-    }
-    return rejectWithValue(errorMessage);
+    if (err?.response?.status === 404) return rejectWithValue('Analysis not found.');
+    return rejectWithValue(getApiErrorMessage(err, 'Re-run failed. Please try again.'));
   }
 });
 
 /**
- * Analyze pasted/loaded comments (the "Analyze" button path, distinct from file
- * upload which uses ingestFile). POSTs the comments, then polls to completion.
- * The component swaps its placeholder via setTaskIdForEntry/replaceInHistory.
+ * Analyze comments that are not in a stored file: save them as a dataset,
+ * start a run on it and wait for it to finish.
  */
 export const analyzeComments = createAsyncThunk<
-  any,
-  { comments: string[]; projectId?: string; fileName?: string },
+  AnalysisRunOutcome,
+  { comments: string[]; projectId?: string; fileName?: string; placeholderId?: string },
   { rejectValue: string }
->('analysis/analyzeComments', async (data, { dispatch, rejectWithValue, signal }) => {
+>('analysis/analyzeComments', async (data, { dispatch, rejectWithValue, getState, signal }) => {
   try {
-    const payload: any = { comments: data.comments };
-    if (data.projectId) payload.project_id = data.projectId;
-    if (data.fileName) payload.file_name = data.fileName;
+    const pid = projectIdFrom(getState, data.projectId);
+    const datasetResponse = await apiRequest('post', endpoints.feedback.datasets(pid), {
+      name: data.fileName || `Pasted feedback ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`,
+      items: data.comments.map((text) => ({ text })),
+    });
+    const dataset = datasetResponse.data as FeedbackDataset;
 
-    const response = await apiRequest('post', '/insights/analyze/', payload, true, false);
-    const taskId = response.data?.data?.task_id;
-    if (!taskId) {
-      throw new Error('No task ID received from server');
-    }
-    return await waitForAnalysisTask(taskId, dispatch, signal);
+    const run = await startRunAndWait(
+      { projectId: pid, datasetId: dataset.id, placeholderId: data.placeholderId },
+      dispatch,
+      signal,
+    );
+    await refreshAndSelect(run, dispatch, getState);
+    return toOutcome(run);
   } catch (err: any) {
-    let errorMessage = 'Sentiment analysis failed. Please try again.';
-    if (err.response?.status === 401) errorMessage = 'Authentication required. Please login again.';
-    else if (err.response?.status === 400) errorMessage = err.response?.data?.detail || 'Invalid input data.';
-    else if (err.response?.status === 429) errorMessage = err.response?.data?.detail || 'Quota exceeded.';
-    else if (err.response?.status >= 500) errorMessage = 'Server error. Please try again later.';
-    else if (err.message) errorMessage = err.message;
-    return rejectWithValue(errorMessage);
+    return rejectWithValue(runErrorMessage(err, 'Sentiment analysis failed. Please try again.'));
   }
 });
 
 /**
  * Generate work items / user stories from an analysis (the "Generate" button).
- * `platform` is the work-item provider (azure/jira/asana/linear). Returns the
- * work-items payload the panel renders.
+ * `platform` is the work-item provider (azure/jira/asana/linear).
  */
+// TODO(work_items v1): legacy endpoint and payload; migrate with the work_items slice.
 export const generateUserStories = createAsyncThunk<
   any,
   { analysisData: any; comments: string[]; platform: string; processTemplate?: string; projectId?: string; projectMetadata?: any },
@@ -945,7 +896,7 @@ export const generateUserStories = createAsyncThunk<
 
     // LLM generation can be slow — 3-minute timeout.
     const response = await apiRequest(
-      'post', '/insights/user-story-creation/', payload, true, false, { timeout: 180000 }
+      'post', endpoints.legacyWorkItems.generate(), payload, true, false, { timeout: 180000 }
     );
     const innerData = response.data?.data || response.data;
     return innerData?.user_stories?.[0] || innerData;
@@ -969,9 +920,9 @@ export const generateUserStories = createAsyncThunk<
 });
 
 /**
- * Submit/push generated work items to the external tracker (Jira/Azure/Asana/
- * Linear). Returns the submission response.
+ * Submit/push generated work items to the external tracker.
  */
+// TODO(work_items v1): legacy endpoint and payload; migrate with the work_items slice.
 export const submitUserStories = createAsyncThunk<
   any,
   { userId: string; projectId: string; userStories: any[]; platform: string; processTemplate?: string; time?: string },
@@ -986,7 +937,7 @@ export const submitUserStories = createAsyncThunk<
       process_template: data.processTemplate || 'Agile',
       time: data.time || new Date().toISOString(),
     };
-    const response = await apiRequest('post', '/insights/user-story-submission/', payload, true, false);
+    const response = await apiRequest('post', endpoints.legacyWorkItems.submit(), payload, true, false);
     return response.data;
   } catch (err: any) {
     let errorMessage = 'Work item submission failed. Please try again.';
@@ -1000,21 +951,21 @@ export const submitUserStories = createAsyncThunk<
 });
 
 /**
- * Cancel a running analysis: tell the backend to stop the task, then mark the
- * placeholder row cancelled and release the selection. `tempId` is the
- * placeholder row id; `taskId` is the Celery task id.
+ * Cancel a running analysis run, then mark its placeholder row cancelled and
+ * release the selection. `tempId` is the history row id; `taskId` the run id.
  */
 export const cancelAnalysisTask = createAsyncThunk<
   { taskId: string; tempId: string },
-  { taskId: string; tempId: string },
+  { taskId: string; tempId: string; projectId?: string },
   { rejectValue: string }
->('analysis/cancelAnalysisTask', async ({ taskId, tempId }, { dispatch, rejectWithValue }) => {
+>('analysis/cancelAnalysisTask', async ({ taskId, tempId, projectId }, { dispatch, rejectWithValue, getState }) => {
   try {
-    await apiRequest('post', `/insights/task-cancel/${taskId}/`, undefined, true);
+    const pid = projectIdFrom(getState, projectId);
+    await apiRequest('post', endpoints.analysisRuns.cancel(pid, taskId));
     dispatch(resolveAnalyzingTaskAction({ placeholderId: tempId, taskId, historyStatus: 'cancelled' }));
     return { taskId, tempId };
   } catch (err: any) {
-    return rejectWithValue(err?.message || 'Failed to cancel task.');
+    return rejectWithValue(getApiErrorMessage(err, 'Failed to cancel analysis.'));
   }
 });
 

@@ -32,9 +32,7 @@ export function DashboardPlatformSelection({
     dispatch(fetchIntegrationAccounts());
   }, [dispatch]);
 
-  const activeProviders = accounts
-    .filter((account) => account.status === "active")
-    .map((account) => account.provider);
+  const activeProviders = accounts.map((account) => account.provider);
   const platforms = getProviderSelectionCards(
     "dashboardSelection",
     activeProviders

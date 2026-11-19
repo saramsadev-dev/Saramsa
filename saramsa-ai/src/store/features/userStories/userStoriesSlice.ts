@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiRequest } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
 
 export interface UserStory {
   id: string;
@@ -83,7 +84,8 @@ export const fetchUserStoriesByProject = createAsyncThunk<
       queryParams.user_id = params.userId;
     }
 
-    const response = await apiRequest('get', '/insights/user-stories/', queryParams, true);
+    // TODO(work_items v1)
+    const response = await apiRequest('get', endpoints.legacyWorkItems.userStories(), queryParams, true);
 
     return {
       userStories: response.data.data.user_stories || [],
@@ -110,7 +112,8 @@ export const updateUserStory = createAsyncThunk<
   { rejectValue: string }
 >('userStories/updateUserStory', async (params, { rejectWithValue }) => {
   try {
-    const response = await apiRequest('put', `/insights/user-stories/${params.userStoryId}/`, params.updatedData, true);
+    // TODO(work_items v1)
+    const response = await apiRequest('put', endpoints.legacyWorkItems.userStory(params.userStoryId), params.updatedData, true);
     return {
       userStory: response.data.data.user_story,
       userStoryId: params.userStoryId
@@ -138,7 +141,8 @@ export const deleteUserStory = createAsyncThunk<
 >('userStories/deleteUserStory', async (params, { rejectWithValue }) => {
   try {
     // Use the individual endpoint for single user story deletion
-    await apiRequest('delete', `/insights/user-stories/${params.userStoryId}/delete/`, undefined, true);
+    // TODO(work_items v1)
+    await apiRequest('delete', endpoints.legacyWorkItems.deleteUserStory(params.userStoryId), undefined, true);
     return {
       userStoryId: params.userStoryId
     };
@@ -169,7 +173,8 @@ export const deleteUserStories = createAsyncThunk<
     // For single user story, use the individual endpoint for better performance
     if (params.userStoryIds.length === 1) {
       const userStoryId = params.userStoryIds[0];
-      await apiRequest('delete', `/insights/user-stories/${userStoryId}/delete/`, undefined, true);
+      // TODO(work_items v1)
+      await apiRequest('delete', endpoints.legacyWorkItems.deleteUserStory(userStoryId), undefined, true);
       return {
         deletedIds: [userStoryId],
         failedDeletions: []
@@ -177,7 +182,8 @@ export const deleteUserStories = createAsyncThunk<
     }
     
     // For multiple user stories, use the bulk endpoint
-    const response = await apiRequest('delete', '/insights/user-stories/delete-items/', {
+    // TODO(work_items v1)
+    const response = await apiRequest('delete', endpoints.legacyWorkItems.deleteUserStoryItems(), {
       ids: params.userStoryIds,
       type: 'user_stories'
     }, true);
@@ -215,7 +221,8 @@ export const deleteWorkItems = createAsyncThunk<
 >('userStories/deleteWorkItems', async (params, { rejectWithValue }) => {
     try {
       // Use PUT method for updating user story (removing work items)
-      const response = await apiRequest('put', '/insights/user-stories/remove-work-items/', {
+      // TODO(work_items v1)
+      const response = await apiRequest('put', endpoints.legacyWorkItems.removeUserStoryWorkItems(), {
         ids: params.workItemIds,
         user_story_id: params.userStoryId,
         project_id: params.projectId

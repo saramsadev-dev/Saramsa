@@ -1,0 +1,427 @@
+/**
+ * Wire types of the `/api/v1` backend (camelCase JSON).
+ * See backend/docs/api-migration.md for the full contract.
+ */
+
+export type Page<T> = {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type ApiErrorBody = {
+  error: {
+    code: string;
+    message: string;
+    details?: Record<string, unknown> | null;
+  };
+};
+
+// ─── identity ────────────────────────────────────────────────────────────
+
+export type ApiUser = {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  companyName: string;
+  companyUrl: string;
+  avatarUrl: string;
+  isPlatformAdmin: boolean;
+  createdAt: string;
+};
+
+export type AuthTokensResponse = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: 'bearer';
+  user: ApiUser;
+};
+
+export type AccessTokenResponse = {
+  accessToken: string;
+  tokenType: 'bearer';
+  user: ApiUser;
+};
+
+// ─── workspaces ──────────────────────────────────────────────────────────
+
+export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'viewer';
+export type AssignableWorkspaceRole = Exclude<WorkspaceRole, 'owner'>;
+
+export type Workspace = {
+  id: string;
+  name: string;
+  description: string;
+  role: WorkspaceRole;
+  isDefault: boolean;
+  createdAt: string;
+};
+
+export type WorkspaceMember = {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: WorkspaceRole;
+  joinedAt: string;
+};
+
+export type WorkspaceInvite = {
+  id: string;
+  email: string;
+  role: WorkspaceRole;
+  status: 'pending' | 'expired' | 'accepted' | 'revoked';
+  expiresAt: string;
+  invitedById: string | null;
+  createdAt: string;
+};
+
+export type WorkspaceInviteCreated = WorkspaceInvite & {
+  inviteUrl: string;
+  emailSent: boolean;
+};
+
+export type InvitePreview = {
+  email: string;
+  role: WorkspaceRole;
+  workspace: { id: string; name: string };
+  expiresAt: string;
+};
+
+// ─── projects ────────────────────────────────────────────────────────────
+
+export type ExternalProvider = 'azure' | 'jira' | 'asana' | 'linear';
+export type ProjectRole = 'owner' | 'admin' | 'editor' | 'viewer';
+
+export type ProjectExternalLink = {
+  provider: ExternalProvider;
+  externalId: string;
+  externalKey?: string | null;
+  url?: string;
+  integrationAccountId?: string | null;
+};
+
+export type ApiProject = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string;
+  status: 'active' | 'archived';
+  externalLinks: ProjectExternalLink[];
+  role: ProjectRole;
+  lastViewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProjectMember = {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: ProjectRole;
+  addedAt: string;
+};
+
+// ─── prompts ─────────────────────────────────────────────────────────────
+
+export type PromptOverride = {
+  key: string;
+  workspaceId: string | null;
+  content: string;
+  updatedById: string | null;
+  updatedAt: string;
+};
+
+export type PromptEntry = {
+  key: string;
+  defaultContent: string;
+  platformOverride: PromptOverride | null;
+  workspaceOverride: PromptOverride | null;
+};
+
+// ─── billing ─────────────────────────────────────────────────────────────
+
+export type QuotaUsage = { used: number; limit: number };
+
+export type UsageSummary = {
+  period: string;
+  analysis: QuotaUsage;
+  workItemGeneration: QuotaUsage;
+  llmTokens: QuotaUsage;
+};
+
+export type Subscription = {
+  hasSubscription: boolean;
+  status: string;
+  isActive: boolean;
+  priceId: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+};
+
+// ─── integrations ────────────────────────────────────────────────────────
+
+export type IntegrationProvider = ExternalProvider | 'slack';
+
+export type IntegrationAccount = {
+  id: string;
+  workspaceId: string;
+  provider: IntegrationProvider;
+  displayName: string;
+  config: {
+    organization?: string;
+    domain?: string;
+    email?: string;
+    userName?: string;
+    workspaceGid?: string;
+    workspaceName?: string;
+    urlKey?: string;
+    teamId?: string;
+    teamName?: string;
+  };
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ConnectionTestResult = { ok: boolean; message: string };
+
+export type ExternalProject = {
+  id: string;
+  name: string;
+  key: string | null;
+  url: string;
+  description: string;
+};
+
+export type SlackChannel = {
+  id: string;
+  name: string;
+  isPrivate: boolean;
+  memberCount: number;
+};
+
+// ─── feedback ────────────────────────────────────────────────────────────
+
+export type FeedbackSource = {
+  id: string;
+  projectId: string;
+  provider: 'slack';
+  integrationAccountId: string;
+  channelId: string;
+  channelName: string;
+  datasetId: string;
+  lastSyncedAt: string | null;
+  lastSyncError: string | null;
+  createdById: string | null;
+  createdAt: string;
+};
+
+export type FeedbackDataset = {
+  id: string;
+  projectId: string;
+  name: string;
+  kind: 'upload' | 'manual' | 'source';
+  sourceId: string | null;
+  itemCount: number;
+  upload: {
+    filename: string;
+    contentType: string;
+    format: string;
+    sizeBytes: number;
+    textColumns: string[];
+    contextColumns: string[];
+    categoryColumn: string | null;
+    warnings: string[];
+  } | null;
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type FeedbackItem = {
+  id: string;
+  datasetId: string;
+  text: string;
+  author: string | null;
+  postedAt: string | null;
+  attributes: Record<string, unknown>;
+  externalId: string | null;
+  piiMasked: boolean;
+  createdAt: string;
+};
+
+export type ImportSchedule = {
+  enabled: boolean;
+  cadence: 'hourly' | 'daily' | 'weekly';
+  hourUtc: number;
+  dayOfWeek: number | null;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+};
+
+// ─── product features ────────────────────────────────────────────────────
+
+export type TaxonomyFeature = {
+  key: string;
+  name: string;
+  description: string;
+  keywords: string[];
+};
+
+export type FeatureTaxonomy = {
+  id: string;
+  projectId: string;
+  version: number;
+  isActive: boolean;
+  source: 'discovered' | 'seeded' | 'extended' | 'edited';
+  method: 'sample' | 'cluster' | 'direct' | null;
+  domain: string | null;
+  features: TaxonomyFeature[];
+  datasetId: string | null;
+  lastRegeneratedAt: string | null;
+  analysesSinceRegeneration: number;
+  cooldownActive: boolean;
+  createdById: string | null;
+  createdAt: string;
+};
+
+// ─── analysis ────────────────────────────────────────────────────────────
+
+export type AnalysisRunStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled';
+
+export type SentimentCounts = { positive: number; negative: number; neutral: number };
+export type SentimentShares = { positive: number; negative: number; neutral: number };
+
+export type RunSampleComment = { feedbackItemId: string; text: string };
+
+export type RunFeatureResult = {
+  key: string;
+  name: string;
+  description: string;
+  commentCount: number;
+  sentimentCounts: SentimentCounts;
+  sentiment: SentimentShares;
+  keywords: string[];
+  sampleComments: {
+    positive: RunSampleComment[];
+    negative: RunSampleComment[];
+    neutral: RunSampleComment[];
+  };
+};
+
+export type RunResults = {
+  totals: {
+    items: number;
+    classified: number;
+    failed: number;
+    mapped: number;
+    unmapped: number;
+    positive: number;
+    negative: number;
+    neutral: number;
+  };
+  overall: SentimentShares;
+  features: RunFeatureResult[];
+  positiveKeywords: string[];
+  negativeKeywords: string[];
+  insights: string[];
+  dimensions: Record<string, Record<string, number>>;
+  domain: string | null;
+};
+
+export type RunProgress = {
+  itemsTotal: number;
+  itemsClassified: number;
+  itemsFailed: number;
+  batchesTotal: number;
+  batchesDone: number;
+  batchesFailed: number;
+};
+
+export type AnalysisRunSummary = {
+  id: string;
+  projectId: string;
+  datasetId: string | null;
+  taxonomyId: string | null;
+  displayNumber: number;
+  name: string;
+  status: AnalysisRunStatus;
+  error: string | null;
+  rediscoverFeatures: boolean;
+  progress: RunProgress;
+  requestedById: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AnalysisRun = AnalysisRunSummary & { results: RunResults | null };
+
+export type Extraction = {
+  feedbackItemId: string;
+  text: string | null;
+  attributes: Record<string, unknown>;
+  sentiment: 'positive' | 'negative' | 'neutral' | 'none';
+  features: Array<{ key: string; name: string; sentiment: string; confidence: string | null }>;
+  rationale: string | null;
+  batchIndex: number;
+};
+
+// ─── insights & trends ───────────────────────────────────────────────────
+
+export type InsightReviewStatus = 'pending' | 'approved' | 'ignored';
+
+export type Insight = {
+  key: string;
+  text: string;
+  runId: string;
+  status: InsightReviewStatus;
+  reviewSource: 'manual' | 'rule' | null;
+  reviewedById: string | null;
+  reviewedAt: string | null;
+  features: Array<{ key: string; name: string }>;
+};
+
+export type InsightBreakdown = {
+  runId: string;
+  groupBy: string;
+  segments: Array<{
+    value: string;
+    commentCount: number;
+    sentimentCounts: SentimentCounts;
+    features: Array<{ key: string; name: string; commentCount: number; sentimentCounts: SentimentCounts }>;
+  }>;
+  withoutValue: number;
+};
+
+export type TrendRunPoint = {
+  runId: string;
+  displayNumber: number;
+  name: string;
+  completedAt: string;
+  taxonomyId: string | null;
+  items: number;
+  classified: number;
+  mapped: number;
+  unmappedShare: number;
+  sentiment: SentimentShares;
+};
+
+export type TrendsCompare = {
+  base: TrendRunPoint;
+  current: TrendRunPoint;
+  change: { items: number; positive: number; negative: number; neutral: number };
+  features: Array<{
+    key: string;
+    name: string;
+    status: 'present' | 'new' | 'gone';
+    base: { commentCount: number; sentiment: SentimentShares } | null;
+    current: { commentCount: number; sentiment: SentimentShares } | null;
+    change: { commentCount: number; positive: number; negative: number; neutral: number } | null;
+  }>;
+};

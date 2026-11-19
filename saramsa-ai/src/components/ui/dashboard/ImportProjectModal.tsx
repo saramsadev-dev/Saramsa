@@ -38,7 +38,7 @@ export function ImportProjectModal({ provider, onClose, onSuccess }: ImportProje
   const [selectedAccount, setSelectedAccount] = useState<string>('');
 
   const providerName = PROVIDER_NAMES[provider];
-  const providerAccounts = accounts.filter(acc => acc.provider === provider && acc.status === 'active');
+  const providerAccounts = accounts.filter(acc => acc.provider === provider);
 
   const getLinkedProject = (externalProjectId: string) =>
     projects.find(p =>

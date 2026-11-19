@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Check, Inbox } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { apiRequest } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
 
 export default function ReviewQueuePage() {
   const params = useParams();
@@ -106,7 +107,8 @@ export default function ReviewQueuePage() {
 
   const handleSaveDraft = useCallback(async (candidateId: string, updates: Record<string, any>) => {
     if (!projectId) return;
-    await apiRequest('put', '/work-items/review/update/', { candidate_id: candidateId, project_id: projectId, updates }, true);
+    // TODO(work_items v1)
+    await apiRequest('put', endpoints.legacyWorkItems.reviewUpdate(), { candidate_id: candidateId, project_id: projectId, updates }, true);
     refresh();
   }, [projectId, refresh]);
 

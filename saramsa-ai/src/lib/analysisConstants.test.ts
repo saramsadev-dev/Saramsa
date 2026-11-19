@@ -14,9 +14,7 @@ describe('analysis id classification', () => {
     it('does not flag a real insight id', () => {
       expect(isSyntheticAnalysisId('insight_7ca2a98b-5c69-4954-be56-9321f0deed4e')).toBe(false);
     });
-    it('does not flag the backend analysis_<uuid> alias (only the digit timestamp form)', () => {
-      // The backend rewrites analysis_<uuid> -> insight_<uuid>; it is a real,
-      // fetchable id and must NOT be treated as synthetic.
+    it('does not flag an analysis_<uuid> id (only the digit timestamp form)', () => {
       expect(isSyntheticAnalysisId('analysis_7ca2a98b-5c69-4954-be56-9321f0deed4e')).toBe(false);
     });
     it('is safe on null/undefined', () => {
@@ -35,7 +33,7 @@ describe('analysis id classification', () => {
     it('rejects the synthetic analysis_<ts> fallback (the run-shows-as-failed bug)', () => {
       expect(isFetchableAnalysisId('analysis_1781572317081')).toBe(false);
     });
-    it('accepts the backend analysis_<uuid> alias', () => {
+    it('accepts an analysis_<uuid> id', () => {
       expect(isFetchableAnalysisId('analysis_7ca2a98b-5c69-4954-be56-9321f0deed4e')).toBe(true);
     });
     it('rejects the in-flight analyzing_ placeholder', () => {

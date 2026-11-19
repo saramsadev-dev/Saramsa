@@ -28,9 +28,7 @@ export function PlatformSelectionScreen({
 }: PlatformSelectionScreenProps) {
   const { accounts } = useSelector((state: RootState) => state.integrations);
   const [selectedPlatform, setSelectedPlatform] = useState<WorkProvider | null>(null);
-  const activeProviders = accounts
-    .filter((account) => account.status === "active")
-    .map((account) => account.provider);
+  const activeProviders = accounts.map((account) => account.provider);
   const platforms = getProviderSelectionCards("configSelection", activeProviders);
 
   const handlePlatformSelect = (platform: WorkProvider) => {

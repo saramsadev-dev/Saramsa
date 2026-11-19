@@ -4,95 +4,73 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, Building2, Copy, Loader2, Mail, Save, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { apiRequest } from "@/lib/apiRequest";
 import { useAuth } from "@/lib/useAuth";
+import { setActiveWorkspaceId } from "@/lib/workspace";
+import * as workspacesApi from "@/lib/workspacesApi";
+import type { AssignableWorkspaceRole, WorkspaceInvite, WorkspaceMember } from "@/types/api";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type WorkspaceMember = {
-  membership_id: string;
-  user_id: string;
-  email?: string;
-  username?: string;
-  first_name?: string;
-  last_name?: string;
-  role: string;
-  status: string;
-  is_current_user: boolean;
-};
-
-type WorkspacePayload = {
-  organization?: {
-    id: string;
-    name: string;
-    slug: string;
-    description?: string;
-  };
-  current_membership?: {
-    role?: string;
-  };
-  members: WorkspaceMember[];
-};
-
-type PendingInvite = {
-  id: string;
-  email: string;
-  role: string;
-  status: string;
-  expires_at: string;
-  invited_by_user_id?: string | null;
-  created_at?: string;
-};
-
 export function WorkspacePage() {
-  const { user, refreshUser } = useAuth();
-  const [data, setData] = useState<WorkspacePayload>({ members: [] });
+  const { user, activeWorkspace, reloadWorkspaces } = useAuth();
+  const workspaceId = activeWorkspace?.id ?? null;
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
-  // Per-action busy marker (was a single shared `saving` boolean, which made
-  // every button in the page — Save, Transfer, Delete — spin together
-  // whenever ANY one of them was in flight). Each handler sets/clears its
-  // own tag; buttons only react to the tag that identifies them.
+  // Per-action busy marker: each handler sets/clears its own tag so only the
+  // button that started an action spins.
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("member");
+  const [inviteRole, setInviteRole] = useState<AssignableWorkspaceRole>("member");
   const [renameDraft, setRenameDraft] = useState("");
   const [transferTarget, setTransferTarget] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
-  const [invites, setInvites] = useState<PendingInvite[]>([]);
+  const [invites, setInvites] = useState<WorkspaceInvite[]>([]);
   const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
   const [lastInviteEmail, setLastInviteEmail] = useState<string | null>(null);
   const [lastInviteEmailSent, setLastInviteEmailSent] = useState<boolean>(true);
 
+  const role = activeWorkspace?.role;
+  const canManageMembers = role === "owner" || role === "admin";
+  const isOwner = role === "owner";
+  const workspaceName = activeWorkspace?.name ?? "";
+
   const loadMembers = async () => {
+    if (!workspaceId) return;
     try {
       setLoading(true);
       setError(null);
-      const [memRes, invRes] = await Promise.all([
-        apiRequest("get", "/auth/organizations/members/", undefined, true),
-        apiRequest("get", "/auth/organizations/invites/", undefined, true).catch(() => null),
+      const [memberList, inviteList] = await Promise.all([
+        workspacesApi.listMembers(workspaceId),
+        // Invites are admin/owner only; other members see none.
+        canManageMembers
+          ? workspacesApi.listInvites(workspaceId).catch(() => [] as WorkspaceInvite[])
+          : Promise.resolve([] as WorkspaceInvite[]),
       ]);
-      const payload = memRes.data?.data || { members: [] };
-      setData(payload);
-      setRenameDraft(payload.organization?.name || "");
-      const invitesPayload = invRes?.data?.data?.invites || [];
-      setInvites(invitesPayload);
+      setMembers(memberList);
+      setInvites(inviteList);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to load workspace members.");
+      setError(err?.message || "Failed to load workspace members.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (user?.active_organization_id) {
+    setRenameDraft(workspaceName);
+  }, [workspaceName]);
+
+  useEffect(() => {
+    if (workspaceId) {
       loadMembers();
     } else {
       setLoading(false);
     }
-  }, [user?.active_organization_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, canManageMembers]);
 
   const handleInvite = async () => {
+    if (!workspaceId) return;
     const cleanedEmail = inviteEmail.trim();
     if (!cleanedEmail) {
       setError("Email is required.");
@@ -108,46 +86,31 @@ export function WorkspacePage() {
       setError(null);
       setLastInviteUrl(null);
       setLastInviteEmail(null);
-      const res = await apiRequest(
-        "post",
-        "/auth/organizations/invites/",
-        { email: cleanedEmail, role: inviteRole },
-        true,
-      );
-      const invite = res.data?.data;
-      const token: string | undefined = invite?.token;
-      const emailSent: boolean = invite?.email_sent !== false;
-      const inviteUrl = token
-        ? `${window.location.origin}/register?invite=${encodeURIComponent(token)}`
-        : null;
-      setLastInviteUrl(inviteUrl);
-      setLastInviteEmail(invite?.email || cleanedEmail);
-      setLastInviteEmailSent(emailSent);
+      const invite = await workspacesApi.createInvite(workspaceId, { email: cleanedEmail, role: inviteRole });
+      setLastInviteUrl(invite.inviteUrl || null);
+      setLastInviteEmail(invite.email || cleanedEmail);
+      setLastInviteEmailSent(invite.emailSent);
       setInviteEmail("");
       setInviteRole("member");
-      toast.success(`Invite sent to ${invite?.email || cleanedEmail}`);
+      toast.success(`Invite sent to ${invite.email || cleanedEmail}`);
       await loadMembers();
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to send invitation.");
+      setError(err?.message || "Failed to send invitation.");
     } finally {
       setBusyAction(null);
     }
   };
 
   const handleRevokeInvite = async (inviteId: string) => {
+    if (!workspaceId) return;
     try {
       setBusyAction(`revoke:${inviteId}`);
       setError(null);
-      await apiRequest(
-        "delete",
-        `/auth/organizations/invites/?invite_id=${encodeURIComponent(inviteId)}`,
-        undefined,
-        true,
-      );
+      await workspacesApi.revokeInvite(workspaceId, inviteId);
       toast.success("Invitation revoked");
       await loadMembers();
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to revoke invitation.");
+      setError(err?.message || "Failed to revoke invitation.");
     } finally {
       setBusyAction(null);
     }
@@ -158,9 +121,8 @@ export function WorkspacePage() {
     try {
       await navigator.clipboard.writeText(lastInviteUrl);
     } catch (err) {
-      // Clipboard API may be blocked in insecure contexts or when the
-      // tab isn't focused. Logged so it isn't completely invisible — the
-      // URL is still visible in the panel for manual copy.
+      // Clipboard API may be blocked in insecure contexts; the URL is still
+      // visible in the panel for manual copy.
       if (typeof console !== "undefined") {
         console.warn("WorkspacePage: clipboard copy failed", err);
       }
@@ -168,91 +130,79 @@ export function WorkspacePage() {
   };
 
   const handleRemove = async (memberUserId: string, displayName: string) => {
+    if (!workspaceId) return;
     if (!confirm(`Remove ${displayName} from this workspace? This cannot be undone.`)) return;
     try {
       setBusyAction(`remove:${memberUserId}`);
       setError(null);
-      const res = await apiRequest(
-        "delete",
-        `/auth/organizations/members/?user_id=${encodeURIComponent(memberUserId)}`,
-        undefined,
-        true,
-      );
-      setData(res.data?.data || { members: [] });
+      await workspacesApi.removeMember(workspaceId, memberUserId);
+      setMembers((current) => current.filter((m) => m.userId !== memberUserId));
       toast.success(`Removed ${displayName} from the workspace`);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to remove member.");
+      setError(err?.message || "Failed to remove member.");
     } finally {
       setBusyAction(null);
     }
   };
 
   const handleRename = async () => {
+    if (!workspaceId) return;
     const cleaned = renameDraft.trim();
-    if (!cleaned || cleaned === data.organization?.name) return;
+    if (!cleaned || cleaned === workspaceName) return;
     try {
       setBusyAction("rename");
       setError(null);
-      const res = await apiRequest(
-        "patch", "/auth/organizations/current/", { name: cleaned }, true,
-      );
-      const updatedOrg = res.data?.data?.organization;
-      if (updatedOrg) {
-        setData((current) => ({ ...current, organization: updatedOrg }));
-      }
-      // Refresh the Redux user so every consumer of active_organization.name
-      // (header chip, org switcher) picks up the new name immediately —
-      // loadMembers() only re-fetches /members and /invites, never /me.
-      await Promise.all([loadMembers(), refreshUser()]);
+      await workspacesApi.updateWorkspace(workspaceId, { name: cleaned });
+      // Reload the workspace list so the navbar chip and switcher show the new name.
+      await reloadWorkspaces();
       toast.success("Workspace renamed");
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to rename workspace.");
+      setError(err?.message || "Failed to rename workspace.");
     } finally {
       setBusyAction(null);
     }
   };
 
   const handleTransfer = async () => {
-    if (!transferTarget) return;
+    if (!workspaceId || !transferTarget) return;
     if (!confirm("Transfer ownership of this workspace? You will be demoted to admin.")) return;
     try {
       setBusyAction("transfer");
       setError(null);
-      const res = await apiRequest(
-        "post", "/auth/organizations/transfer/", { new_owner_user_id: transferTarget }, true,
-      );
-      setData(res.data?.data || data);
+      const updated = await workspacesApi.transferOwnership(workspaceId, transferTarget);
+      setMembers(updated);
       setTransferTarget("");
+      // The caller's own role changed (owner -> admin).
+      await reloadWorkspaces();
       toast.success("Ownership transferred");
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to transfer ownership.");
+      setError(err?.message || "Failed to transfer ownership.");
     } finally {
       setBusyAction(null);
     }
   };
 
   const handleDelete = async () => {
-    if (deleteConfirm !== data.organization?.name) {
+    if (!workspaceId) return;
+    if (deleteConfirm !== workspaceName) {
       setError("Type the workspace name exactly to confirm deletion.");
       return;
     }
     try {
       setBusyAction("delete");
       setError(null);
-      await apiRequest("delete", "/auth/organizations/current/", undefined, true);
-      // Hard reload: active org reassignment + token rotation happened
-      // server-side; easiest way to re-bootstrap state cleanly is a refresh.
+      await workspacesApi.deleteWorkspace(workspaceId);
+      // Forget the deleted workspace; the reload selects the user's default.
+      setActiveWorkspaceId(null);
       window.location.href = "/settings?tab=workspace";
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to delete workspace.");
+      setError(err?.message || "Failed to delete workspace.");
       setBusyAction(null);
     }
   };
 
-  const canManageMembers = ["owner", "admin"].includes(data.current_membership?.role || "");
-  const isOwner = data.current_membership?.role === "owner";
-  const transferableMembers = (data.members || []).filter(
-    (m) => !m.is_current_user && m.role !== "owner",
+  const transferableMembers = members.filter(
+    (m) => m.userId !== user?.id && m.role !== "owner",
   );
 
   return (
@@ -260,11 +210,11 @@ export function WorkspacePage() {
       <header className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Workspace</h2>
-          <p className="text-sm text-muted-foreground mt-2">Manage the active organization and its members.</p>
+          <p className="text-sm text-muted-foreground mt-2">Manage the active workspace and its members.</p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-2.5 py-1.5 text-xs font-medium text-foreground">
           <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate max-w-[12rem]">{user?.active_organization?.name || "No workspace selected"}</span>
+          <span className="truncate max-w-[12rem]">{activeWorkspace?.name || "No workspace selected"}</span>
         </div>
       </header>
 
@@ -274,7 +224,7 @@ export function WorkspacePage() {
         </div>
       )}
 
-      {canManageMembers && data.organization && (
+      {canManageMembers && activeWorkspace && (
         <section className="rounded-lg border border-border bg-card">
           <div className="border-b border-border px-6 py-4">
             <h3 className="text-sm font-medium text-foreground">Workspace name</h3>
@@ -289,7 +239,7 @@ export function WorkspacePage() {
               />
               <Button
                 onClick={handleRename}
-                disabled={busyAction === "rename" || !renameDraft.trim() || renameDraft.trim() === data.organization.name}
+                disabled={busyAction === "rename" || !renameDraft.trim() || renameDraft.trim() === workspaceName}
                 variant="saramsa"
                 className="h-10 flex items-center gap-2"
               >
@@ -326,7 +276,7 @@ export function WorkspacePage() {
               />
               <select
                 value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value)}
+                onChange={(e) => setInviteRole(e.target.value as AssignableWorkspaceRole)}
                 className="h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
               >
                 <option value="viewer">Viewer</option>
@@ -377,7 +327,7 @@ export function WorkspacePage() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">{inv.email}</p>
                   <p className="text-xs text-muted-foreground">
-                    {inv.role} · expires {new Date(inv.expires_at).toLocaleDateString()}
+                    {inv.role} · {inv.status === "expired" ? "expired" : "expires"} {new Date(inv.expiresAt).toLocaleDateString()}
                   </p>
                 </div>
                 <Button
@@ -411,29 +361,29 @@ export function WorkspacePage() {
           </div>
         ) : (
           <ul className="divide-y divide-border max-h-[28rem] overflow-y-auto">
-            {data.members.map((member) => {
+            {members.map((member) => {
               const displayName =
-                `${member.first_name || ""} ${member.last_name || ""}`.trim() ||
-                member.username ||
+                `${member.firstName || ""} ${member.lastName || ""}`.trim() ||
                 member.email ||
-                member.user_id;
-              const removing = busyAction === `remove:${member.user_id}`;
+                member.userId;
+              const removing = busyAction === `remove:${member.userId}`;
+              const isCurrentUser = member.userId === user?.id;
               return (
-                <li key={member.membership_id} className="flex items-center justify-between gap-4 px-6 py-4">
+                <li key={member.userId} className="flex items-center justify-between gap-4 px-6 py-4">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
-                    <p className="text-xs text-muted-foreground truncate">{member.email || member.user_id}</p>
+                    <p className="text-xs text-muted-foreground truncate">{member.email || member.userId}</p>
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0">
                     <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium capitalize text-foreground">
                       {member.role}
                     </span>
-                    {member.is_current_user && (
+                    {isCurrentUser && (
                       <span className="text-xs text-muted-foreground">You</span>
                     )}
-                    {canManageMembers && member.role !== "owner" && !member.is_current_user && (
+                    {canManageMembers && member.role !== "owner" && !isCurrentUser && (
                       <Button
-                        onClick={() => handleRemove(member.user_id, displayName)}
+                        onClick={() => handleRemove(member.userId, displayName)}
                         disabled={removing}
                         variant="ghost"
                         className="h-8 px-2 text-destructive hover:bg-destructive/10"
@@ -445,14 +395,14 @@ export function WorkspacePage() {
                 </li>
               );
             })}
-            {!data.members.length && (
+            {!members.length && (
               <li className="px-6 py-10 text-sm text-muted-foreground">No members found for this workspace.</li>
             )}
           </ul>
         )}
       </section>
 
-      {isOwner && data.organization && (
+      {isOwner && activeWorkspace && (
         <section className="rounded-lg border border-destructive/30 bg-destructive/5">
           <div className="flex items-center gap-2 border-b border-destructive/30 px-6 py-4">
             <AlertTriangle className="h-4 w-4 text-destructive" />
@@ -476,8 +426,8 @@ export function WorkspacePage() {
                 >
                   <option value="">{transferableMembers.length === 0 ? "No eligible members" : "Choose a new owner"}</option>
                   {transferableMembers.map((m) => (
-                    <option key={m.user_id} value={m.user_id}>
-                      {(m.first_name || m.last_name) ? `${m.first_name || ""} ${m.last_name || ""}`.trim() : m.email || m.user_id}
+                    <option key={m.userId} value={m.userId}>
+                      {(m.firstName || m.lastName) ? `${m.firstName || ""} ${m.lastName || ""}`.trim() : m.email || m.userId}
                       {m.email ? ` (${m.email})` : ""}
                     </option>
                   ))}
@@ -505,12 +455,12 @@ export function WorkspacePage() {
                 <input
                   value={deleteConfirm}
                   onChange={(e) => setDeleteConfirm(e.target.value)}
-                  placeholder={`Type "${data.organization.name}" to confirm`}
+                  placeholder={`Type "${workspaceName}" to confirm`}
                   className="h-10 rounded-xl border border-destructive/40 bg-background px-3 text-sm text-foreground outline-none focus:border-destructive focus:ring-2 focus:ring-destructive/30"
                 />
                 <Button
                   onClick={handleDelete}
-                  disabled={busyAction === "delete" || deleteConfirm !== data.organization.name}
+                  disabled={busyAction === "delete" || deleteConfirm !== workspaceName}
                   variant="ghost"
                   className="h-10 flex items-center gap-2 text-destructive hover:bg-destructive/10 disabled:opacity-50"
                 >

@@ -3,9 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
-import { fetchProjects, createProject } from '@/store/features/projects/projectsSlice';
-import { fetchIntegrationAccounts } from '@/store/features/integrations/integrationsSlice';
-import { apiRequest } from '@/lib/apiRequest';
+import { fetchProjects, createProject, updateProject } from '@/store/features/projects/projectsSlice';
+import {
+  createIntegrationAccount,
+  fetchIntegrationAccounts,
+  listAsanaWorkspaces,
+  listExternalProjects,
+} from '@/store/features/integrations/integrationsSlice';
+import { getApiErrorMessage } from '@/lib/apiRequest';
 import { AlertCircle, CheckCircle, ExternalLink, Eye, EyeOff, Loader2 } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { Input } from '@/components/ui/input';
@@ -74,7 +79,7 @@ export function AsanaIntegrationForm({ onContinue, onBack, targetProjectId }: As
   });
 
   const asanaAccount = useMemo(
-    () => accounts.find((acc) => acc.provider === 'asana' && acc.status === 'active'),
+    () => accounts.find((acc) => acc.provider === 'asana'),
     [accounts]
   );
 
@@ -89,8 +94,8 @@ export function AsanaIntegrationForm({ onContinue, onBack, targetProjectId }: As
     }
 
     setIsExistingIntegration(true);
-    const workspaceGid = asanaAccount.metadata.workspaceGid || '';
-    const workspaceName = asanaAccount.metadata.workspaceName || '';
+    const workspaceGid = asanaAccount.config?.workspaceGid || '';
+    const workspaceName = asanaAccount.config?.workspaceName || '';
     setSelectedWorkspaceGid(workspaceGid);
     setSelectedWorkspaceName(workspaceName);
     setWorkspaces(workspaceGid ? [{ gid: workspaceGid, name: workspaceName || 'Selected workspace' }] : []);
@@ -99,40 +104,20 @@ export function AsanaIntegrationForm({ onContinue, onBack, targetProjectId }: As
 
   const selectedProject = availableProjects.find((project) => project.id === selectedProjectId) || null;
 
-  const ensureAsanaProjectSetup = async (saramsaProjectId: string, asanaProjectGid: string) => {
-    const normalizedProjectId = saramsaProjectId.startsWith('project_')
-      ? saramsaProjectId.replace('project_', '')
-      : saramsaProjectId;
-
-    await apiRequest(
-      'post',
-      `/integrations/asana/projects/${normalizedProjectId}/target/`,
-      { asana_project_gid: asanaProjectGid },
-      true
-    );
-  };
-
   const fetchProjectsForExistingIntegration = async (accountId: string) => {
     setLoadingProjects(true);
     setError('');
     try {
-      const response = await apiRequest(
-        'get',
-        `/integrations/external/projects/?provider=asana&accountId=${accountId}`,
-        undefined,
-        true
-      );
-      if (!response.data.success) {
-        throw new Error(response.data.detail || 'Failed to fetch Asana projects');
-      }
-      setAvailableProjects(response.data.data.projects || []);
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || 'Failed to fetch Asana projects');
+      setAvailableProjects(await listExternalProjects(accountId));
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to fetch Asana projects'));
     } finally {
       setLoadingProjects(false);
     }
   };
 
+  // Asana needs a workspace chosen before the account can be connected, so
+  // this is the one call that still takes the raw token.
   const handleLoadWorkspaces = async () => {
     if (!patToken.trim()) {
       setError('Please enter your Asana PAT');
@@ -145,34 +130,34 @@ export function AsanaIntegrationForm({ onContinue, onBack, targetProjectId }: As
     setError('');
 
     try {
-      const response = await apiRequest(
-        'post',
-        '/integrations/asana/workspaces/',
-        { pat_token: patToken.trim() },
-        true
-      );
-      if (!response.data.success) {
-        throw new Error(response.data.detail || 'Failed to fetch Asana workspaces');
-      }
-      const fetchedWorkspaces = response.data.data.workspaces || [];
+      const fetchedWorkspaces = (await listAsanaWorkspaces(patToken.trim())).map((w) => ({
+        gid: w.id,
+        name: w.name,
+      }));
       setWorkspaces(fetchedWorkspaces);
       if (fetchedWorkspaces.length > 0) {
         setSelectedWorkspaceGid(fetchedWorkspaces[0].gid);
         setSelectedWorkspaceName(fetchedWorkspaces[0].name);
       }
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || 'Failed to fetch Asana workspaces');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to fetch Asana workspaces'));
     } finally {
       setLoadingWorkspaces(false);
     }
   };
 
+  // Connect the workspace first; the asanaAccount effect then lists its
+  // projects through the stored account.
   const handleLoadProjects = async () => {
     if (!selectedWorkspaceGid) {
       setError('Please select a workspace');
       return;
     }
-    if (!isExistingIntegration && !patToken.trim()) {
+    if (isExistingIntegration && asanaAccount) {
+      await fetchProjectsForExistingIntegration(asanaAccount.id);
+      return;
+    }
+    if (!patToken.trim()) {
       setError('Please enter your Asana PAT');
       return;
     }
@@ -182,22 +167,14 @@ export function AsanaIntegrationForm({ onContinue, onBack, targetProjectId }: As
     setError('');
 
     try {
-      const response = await apiRequest(
-        'post',
-        '/integrations/asana/projects/',
-        {
-          pat_token: patToken.trim(),
-          workspace_gid: selectedWorkspaceGid,
-        },
-        true
-      );
-      if (!response.data.success) {
-        throw new Error(response.data.detail || 'Failed to fetch Asana projects');
-      }
-      setAvailableProjects(response.data.data.projects || []);
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || 'Failed to fetch Asana projects');
-    } finally {
+      await dispatch(createIntegrationAccount({
+        provider: 'asana',
+        token: patToken.trim(),
+        workspaceGid: selectedWorkspaceGid,
+      })).unwrap();
+      setPatToken('');
+    } catch (err) {
+      setError(typeof err === 'string' ? err : getApiErrorMessage(err, 'Failed to connect Asana'));
       setLoadingProjects(false);
     }
   };
@@ -222,110 +199,61 @@ export function AsanaIntegrationForm({ onContinue, onBack, targetProjectId }: As
     setWarning('');
 
     try {
-      let integrationAccountId = asanaAccount?.id || '';
-
+      const integrationAccountId = asanaAccount?.id;
       if (!integrationAccountId) {
-        const integrationResponse = await apiRequest(
-          'post',
-          '/integrations/asana/',
-          {
-            pat_token: patToken.trim(),
-            workspace_gid: selectedWorkspaceGid,
-            workspace_name: selectedWorkspaceName,
-          },
-          true
-        );
-        if (!integrationResponse.data.success) {
-          throw new Error(integrationResponse.data.detail || 'Failed to create Asana integration');
-        }
-        integrationAccountId = integrationResponse.data.data.account.id;
-        await dispatch(fetchIntegrationAccounts());
+        throw new Error('Connect your Asana workspace first');
       }
 
-      if (currentSaramsaProject && normalizedTargetProjectId) {
-        const asanaExternalLink = {
-          provider: 'asana',
-          integrationAccountId,
-          externalId: selectedProject.id,
-          url: selectedProject.url,
-          status: 'ok',
-          lastSyncedAt: null,
-          syncMetadata: {
-            workspaceGid: selectedWorkspaceGid,
-            workspaceName: selectedWorkspaceName,
-          },
-        };
+      const asanaExternalLink = {
+        provider: 'asana' as const,
+        integrationAccountId,
+        externalId: selectedProject.id,
+        url: selectedProject.url,
+      };
 
+      if (currentSaramsaProject && normalizedTargetProjectId) {
         const nextExternalLinks = [
           ...(currentSaramsaProject.externalLinks || []).filter((link) => link.provider !== 'asana'),
           asanaExternalLink,
         ];
 
-        await apiRequest(
-          'patch',
-          `/integrations/projects/${normalizedTargetProjectId}/`,
-          { externalLinks: nextExternalLinks },
-          true
-        );
+        await dispatch(updateProject({
+          id: normalizedTargetProjectId,
+          externalLinks: nextExternalLinks,
+        })).unwrap();
         await dispatch(fetchProjects());
-        await ensureAsanaProjectSetup(normalizedTargetProjectId, selectedProject.id);
 
         onContinue(normalizedTargetProjectId);
         return;
       }
 
+      // Already linked to a Saramsa project in this workspace: open it.
+      const alreadyLinked = linkedProjects[selectedProject.id];
+      if (alreadyLinked) {
+        onContinue(alreadyLinked.id);
+        return;
+      }
+
       try {
-        const checkResponse = await apiRequest(
-          'get',
-          `/integrations/external/projects/check/?provider=asana&externalId=${selectedProject.id}`,
-          undefined,
-          true
+        const result = await dispatch(
+          createProject({
+            name: selectedProject.name,
+            description: selectedProject.description || `Imported from Asana: ${selectedWorkspaceName}`,
+            externalLinks: [asanaExternalLink],
+          })
+        ).unwrap();
+        onContinue(result.id);
+      } catch (createError) {
+        // 409 conflict: linked meanwhile; resolve it from the fresh list.
+        const fresh = await dispatch(fetchProjects()).unwrap();
+        const existing = fresh.find((p) =>
+          p.externalLinks.some((l) => l.provider === 'asana' && l.externalId === selectedProject.id)
         );
-        if (checkResponse.data.data.exists && checkResponse.data.data.project) {
-          const existingProject = checkResponse.data.data.project;
-          await ensureAsanaProjectSetup(existingProject.id, selectedProject.id);
-          onContinue(existingProject.id);
-          return;
-        }
-      } catch (checkError: any) {
-        throw new Error(
-          checkError?.response?.data?.detail ||
-          checkError?.message ||
-          'Failed to verify whether this Asana project is already linked.'
-        );
+        if (!existing) throw createError;
+        onContinue(existing.id);
       }
-
-      const result = await dispatch(
-        createProject({
-          name: selectedProject.name,
-          description: selectedProject.description || `Imported from Asana: ${selectedWorkspaceName}`,
-          externalLinks: [
-            {
-              provider: 'asana',
-              integrationAccountId,
-              externalId: selectedProject.id,
-              url: selectedProject.url,
-              status: 'ok',
-              lastSyncedAt: null,
-              syncMetadata: {
-                workspaceGid: selectedWorkspaceGid,
-                workspaceName: selectedWorkspaceName,
-              },
-            },
-          ],
-        })
-      ).unwrap();
-
-      const setupWarning = result?.asanaSetupWarning || result?.asanaWebhookWarning;
-      if (setupWarning) {
-        setWarning(`Project created, but Asana automation setup is incomplete: ${setupWarning}`);
-      }
-
-      await ensureAsanaProjectSetup(result.id, selectedProject.id);
-
-      onContinue(result.id);
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || 'Failed to create Asana project');
+    } catch (err) {
+      setError(typeof err === 'string' ? err : getApiErrorMessage(err, 'Failed to create Asana project'));
     } finally {
       setCreatingProject(false);
     }

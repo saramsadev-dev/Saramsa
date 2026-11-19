@@ -31,7 +31,7 @@ export default function SettingsPage() {
   // Compute superadmin only after client mount so the Prompts tab can't
   // appear on the SSR pass and disappear on the client — that swap was
   // triggering a hydration mismatch.
-  const isSuperadmin = mounted && !!user?.is_staff;
+  const isSuperadmin = mounted && !!user?.isPlatformAdmin;
   // Temporarily hidden: this tab renders our raw system/technical prompts in
   // the UI. The page component is deliberately left in place — flip this to
   // `true` to bring the tab back (see settings/PromptSettingsPage.tsx).

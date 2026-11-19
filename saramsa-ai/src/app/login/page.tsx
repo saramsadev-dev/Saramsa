@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/useAuth';
 import { apiRequest } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
 import * as authApi from '@/lib/auth';
 import { DataStream, TaskCards, AIProcessing } from '@/components/ui/animations';
 import { Input } from '@/components/ui/input';
@@ -61,7 +62,7 @@ function LoginPageInner() {
     if (raw.includes('://')) return null;
     return raw;
   })();
-  const { login } = useAuth();
+  const { login, reloadWorkspaces } = useAuth();
 
   // Handle component mount
   useEffect(() => {
@@ -95,10 +96,11 @@ function LoginPageInner() {
       if (result.success) {
         // If we got here via an invite link, accept the invite first so
         // the user lands inside the inviting workspace instead of their
-        // default one. Acceptance rotates tokens server-side.
+        // default one. The joined workspace becomes the selected one.
         if (inviteToken) {
           try {
             await authApi.acceptInviteAsLoggedInUser(inviteToken);
+            await reloadWorkspaces();
             // After invite accept, prefer the original redirect target if
             // the user was sent here from a protected route. Falls back to
             // /projects which is the default invite-acceptance landing.
@@ -122,11 +124,11 @@ function LoginPageInner() {
 
         // After successful login, fetch user's projects and route accordingly
         try {
-          const res = await apiRequest('get', '/integrations/projects/list/', undefined, true);
-          const projects = res.data?.projects || [];
+          const res = await apiRequest('get', endpoints.projects.list());
+          const projects: any[] = res.data?.items || [];
           if (projects.length > 0) {
             const first = projects[0];
-            const projectId = first?.id || first?.project_id;
+            const projectId = first?.id;
             if (projectId && typeof window !== 'undefined') {
               localStorage.setItem('project_id', projectId);
               // Extract organization from externalLinks if it's an Azure project
@@ -144,19 +146,10 @@ function LoginPageInner() {
           } else {
             // If no projects exist, still prefer home page if Azure is configured
             try {
-              const saved = await apiRequest('get', '/integrations/', undefined, true);
-              if (saved.data?.success) {
-                // Check if there's an Azure integration account
-                const accounts = saved.data?.data?.accounts || [];
-                const hasAzureIntegration = accounts.some((acc: any) => acc.provider === 'azure');
-                if (hasAzureIntegration) {
-                  router.push('/');
-                } else {
-                  router.push('/config/');
-                }
-              } else {
-                router.push('/config/');
-              }
+              const saved = await apiRequest('get', endpoints.integrations.list());
+              const accounts: any[] = saved.data?.items || [];
+              const hasAzureIntegration = accounts.some((acc: any) => acc.provider === 'azure');
+              router.push(hasAzureIntegration ? '/' : '/config/');
             } catch {
               router.push('/config/');
             }

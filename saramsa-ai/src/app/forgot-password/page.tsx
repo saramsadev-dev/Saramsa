@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import dynamic from 'next/dynamic';
-import { apiRequest } from '@/lib/apiRequest';
+import { requestPasswordReset } from '@/lib/auth';
 import { DataStream, TaskCards, AIProcessing } from '@/components/ui/animations';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -36,7 +36,6 @@ export default function ForgotPasswordPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [resetLink, setResetLink] = useState<string | null>(null);
 
   // Handle component mount
   useEffect(() => {
@@ -60,30 +59,13 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
     setError(null);
     setSuccess(false);
-    setResetLink(null);
     
     try {
-      const result = await apiRequest(
-        'post',
-        '/auth/forgot-password/',
-        { email: data.email },
-        false // No auth required for forgot password
-      );
-      
-      if (result.data?.success || result.status === 200) {
-        setSuccess(true);
-        // In development, log the reset link if provided
-        if (result.data?.reset_link) {
-          setResetLink(result.data.reset_link);
-          if (typeof window !== 'undefined') {
-          }
-        }
-      } else {
-        setError(result.data?.error || 'Failed to send reset email. Please try again.');
-      }
+      await requestPasswordReset(data.email);
+      setSuccess(true);
     } catch (error: any) {
       console.error('Forgot password error:', error);
-      setError(error.response?.data?.error || error.response?.data?.message || 'Failed to send reset email. Please try again.');
+      setError(error?.message || 'Failed to send reset email. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -196,32 +178,6 @@ export default function ForgotPasswordPage() {
               <p className="text-sm text-muted-foreground">
                 If an account exists with this email, you will receive a password reset link shortly.
               </p>
-              {resetLink && process.env.NODE_ENV === 'development' && (
-                <div className="mt-3 space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    Development link:
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Input
-                      value={resetLink}
-                      readOnly
-                      className="text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="text-xs"
-                      onClick={() => {
-                        if (typeof window !== 'undefined') {
-                          window.open(resetLink, '_blank', 'noopener,noreferrer');
-                        }
-                      }}
-                    >
-                      Open Link
-                    </Button>
-                  </div>
-                </div>
-              )}
             </motion.div>
           )}
 

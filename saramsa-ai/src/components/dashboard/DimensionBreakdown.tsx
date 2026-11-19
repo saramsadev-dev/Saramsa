@@ -3,19 +3,11 @@
 import { useState, useEffect } from 'react';
 import { TrendingUp, TrendingDown, Users, BarChart3 } from 'lucide-react';
 import { apiRequest } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
 import { Badge } from '@/components/ui/badge';
+import type { InsightBreakdown } from '@/types/api';
 
-interface SegmentData {
-  comment_count: number;
-  comment_indices?: number[];
-  features?: any[];
-}
-
-interface BreakdownData {
-  group_by: string;
-  segments: Record<string, SegmentData>;
-  total_segments: number;
-}
+type BreakdownData = InsightBreakdown;
 
 interface DimensionBreakdownProps {
   projectId: string;
@@ -49,13 +41,13 @@ export function DimensionBreakdown({
 
         for (const dimension of dimensions) {
           try {
-            const response = await apiRequest(
-              'GET',
-              `/feedback/insights/breakdown/?project_id=${projectId}&analysis_id=${analysisId}&group_by=${dimension}`
-            );
-
-            if (response.data && response.data.data && response.data.data.total_segments > 0) {
-              results[dimension] = response.data.data;
+            const response = await apiRequest('get', endpoints.insights.breakdown(projectId), {
+              groupBy: dimension,
+              runId: analysisId,
+            });
+            const breakdown = response.data as InsightBreakdown | undefined;
+            if (breakdown && breakdown.segments.length > 0) {
+              results[dimension] = breakdown;
             }
           } catch (err) {
             // Dimension might not exist, skip silently
@@ -140,17 +132,18 @@ export function DimensionBreakdown({
       {/* Breakdown Display */}
       {selectedBreakdown && (
         <div className="space-y-1.5">
-          {Object.entries(selectedBreakdown.segments)
-            .sort(([, a], [, b]) => b.comment_count - a.comment_count)
+          {[...selectedBreakdown.segments]
+            .sort((a, b) => b.commentCount - a.commentCount)
             .slice(0, 5) // Show top 5 segments
-            .map(([segmentName, segmentData]) => {
-              const totalComments = Object.values(selectedBreakdown.segments).reduce(
-                (sum, seg) => sum + seg.comment_count,
+            .map((segmentData) => {
+              const segmentName = segmentData.value;
+              const totalComments = selectedBreakdown.segments.reduce(
+                (sum, seg) => sum + seg.commentCount,
                 0
               );
               const percentage =
                 totalComments > 0
-                  ? (segmentData.comment_count / totalComments) * 100
+                  ? (segmentData.commentCount / totalComments) * 100
                   : 0;
 
               return (
@@ -171,7 +164,7 @@ export function DimensionBreakdown({
                     className="text-xs px-2 py-0 shrink-0"
                   >
                     <Users className="w-3 h-3 mr-1" />
-                    {segmentData.comment_count}
+                    {segmentData.commentCount}
                   </Badge>
 
                   {/* Percentage Bar */}
@@ -185,7 +178,7 @@ export function DimensionBreakdown({
                   {/* Percentage Text */}
                   <span
                     className={`text-xs font-medium w-10 text-right shrink-0 ${getSentimentColor(
-                      segmentData.comment_count,
+                      segmentData.commentCount,
                       totalComments
                     )}`}
                   >
@@ -201,14 +194,11 @@ export function DimensionBreakdown({
       {selectedBreakdown && (
         <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/40">
           <span>
-            {selectedBreakdown.total_segments} {formatDimensionLabel(selectedDimension!)} segments
+            {selectedBreakdown.segments.length} {formatDimensionLabel(selectedDimension!)} segments
           </span>
           <span>
             Total:{' '}
-            {Object.values(selectedBreakdown.segments).reduce(
-              (sum, seg) => sum + seg.comment_count,
-              0
-            )}{' '}
+            {selectedBreakdown.segments.reduce((sum, seg) => sum + seg.commentCount, 0)}{' '}
             comments
           </span>
         </div>

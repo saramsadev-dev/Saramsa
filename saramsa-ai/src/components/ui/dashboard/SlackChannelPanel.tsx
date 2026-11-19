@@ -7,17 +7,16 @@ import {
   fetchSlackChannels,
   fetchFeedbackSources,
   createFeedbackSource,
+  deleteFeedbackSource,
   syncFeedbackSource,
 } from "@/store/features/integrations/integrationsSlice";
 import {
   fetchAnalysisHistory,
-  fetchAnalysisById,
-  pollTaskStatus,
-  prependToHistory,
-  removeFromHistory,
-  replaceInHistory,
   setSelectedAnalysisId,
 } from "@/store/features/analysis/analysisSlice";
+import { apiRequest, getApiErrorMessage } from "@/lib/apiRequest";
+import { endpoints } from "@/lib/endpoints";
+import type { AnalysisRun, FeedbackSource } from "@/types/api";
 import {
   MessageSquare,
   Search,
@@ -38,6 +37,9 @@ interface SlackChannelPanelProps {
   slackAccountId: string;
   slackDisplayName: string | null;
 }
+
+const SYNC_POLL_INTERVAL_MS = 2000;
+const SYNC_TIMEOUT_MS = 5 * 60 * 1000;
 
 export function SlackChannelPanel({
   projectId,
@@ -63,20 +65,19 @@ export function SlackChannelPanel({
   const [syncInProgress, setSyncInProgress] = useState(false);
   const [syncStatusText, setSyncStatusText] = useState<string | null>(null);
 
-  // Find existing Slack source for this project
-  const existingSource = useMemo(() => {
-    return feedbackSources.find(
-      (s) =>
-        s.provider === "slack" &&
-        s.accountId === slackAccountId
-    );
-  }, [feedbackSources, slackAccountId]);
+  // A source is one Slack channel of this project.
+  const slackSources = useMemo(
+    () =>
+      feedbackSources.filter(
+        (s) => s.provider === "slack" && s.integrationAccountId === slackAccountId
+      ),
+    [feedbackSources, slackAccountId]
+  );
+  const hasSources = slackSources.length > 0;
 
-  const isSyncing = syncInProgress || (existingSource
-    ? syncingSource[existingSource.id]
-    : false);
+  const isSyncing =
+    syncInProgress || slackSources.some((s) => syncingSource[s.id]);
 
-  // Fetch channels and sources on mount
   useEffect(() => {
     if (slackAccountId) {
       dispatch(fetchSlackChannels({ accountId: slackAccountId }));
@@ -89,16 +90,16 @@ export function SlackChannelPanel({
     }
   }, [dispatch, projectId]);
 
-  // Pre-select channels when editing
+  // Pre-select the linked channels when editing
   useEffect(() => {
-    if (isEditing && existingSource) {
+    if (isEditing) {
       const map = new Map<string, string>();
-      for (const ch of existingSource.config.channels) {
-        map.set(ch.id, ch.name);
+      for (const source of slackSources) {
+        map.set(source.channelId, source.channelName);
       }
       setSelectedChannels(map);
     }
-  }, [isEditing, existingSource]);
+  }, [isEditing, slackSources]);
 
   const filteredChannels = useMemo(() => {
     if (!searchTerm) return slackChannels;
@@ -118,8 +119,7 @@ export function SlackChannelPanel({
     });
   };
 
-  // Guards against running after unmount: the sync poll can loop for minutes, and
-  // without this it keeps polling and mutating Redux/state after the panel is gone.
+  // Guards against running after unmount: the sync poll can loop for minutes.
   const isMountedRef = useRef(true);
   useEffect(() => {
     isMountedRef.current = true;
@@ -128,149 +128,137 @@ export function SlackChannelPanel({
     };
   }, []);
 
-  const pollTaskUntilDone = async (taskId: string) => {
+  /**
+   * Wait until a queued sync finished: the source's `lastSyncedAt` or
+   * `lastSyncError` changes from what it was before the sync started.
+   */
+  const waitForSync = async (before: FeedbackSource): Promise<FeedbackSource | null> => {
     const startedAt = Date.now();
-    const timeoutMs = 15 * 60 * 1000;
-    const intervalMs = 2000;
-
-    while (Date.now() - startedAt < timeoutMs) {
-      if (!isMountedRef.current) return { ok: false, error: "cancelled" };
-      const payload: any = await dispatch(pollTaskStatus({ taskId })).unwrap();
-      const status = payload?.status;
-      if (status === "SUCCESS" || status === "PARTIAL") {
-        return { ok: true, result: payload?.result };
+    while (Date.now() - startedAt < SYNC_TIMEOUT_MS) {
+      if (!isMountedRef.current) return null;
+      await new Promise((resolve) => setTimeout(resolve, SYNC_POLL_INTERVAL_MS));
+      const res = await apiRequest("get", endpoints.feedback.source(projectId, before.id));
+      const current = res.data as FeedbackSource;
+      if (
+        current.lastSyncedAt !== before.lastSyncedAt ||
+        (current.lastSyncError && current.lastSyncError !== before.lastSyncError)
+      ) {
+        return current;
       }
-      if (status === "FAILURE" || status === "FAILED") {
-        return {
-          ok: false,
-          error: payload?.error || "Slack analysis failed during processing.",
-        };
-      }
-      await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
-
-    return { ok: false, error: "Slack analysis timed out." };
+    return null;
   };
 
-  const startSyncAndTrack = async (sourceId: string) => {
+  /**
+   * Sync each channel's messages into its dataset, then start one analysis
+   * run per synced dataset (a sync no longer starts an analysis on its own).
+   */
+  const startSyncAndTrack = async (sources: FeedbackSource[]) => {
+    if (sources.length === 0) return;
     setSyncTriggered(true);
     setSyncInProgress(true);
     setSyncStatusText("Syncing Slack feedback...");
-    let tempId: string | null = null;
     try {
-      const syncResult = await dispatch(syncFeedbackSource({ sourceId }));
-      if (!syncFeedbackSource.fulfilled.match(syncResult)) {
-        setSyncStatusText("Failed to start Slack sync.");
-        return;
-      }
-
-      const taskId = syncResult.payload?.taskId;
-      if (!taskId) {
-        setSyncStatusText("Sync started, but analysis status is unavailable.");
-        return;
-      }
-
-      tempId = `analyzing_${Date.now()}`;
-      dispatch(
-        prependToHistory({
-          id: tempId,
-          analysis_date: new Date().toISOString(),
-          comments_count: 0,
-          positive_pct: 0,
-          status: "analyzing",
-          name: "Slack Sync Run",
-        })
-      );
-      dispatch(setSelectedAnalysisId(tempId));
-
-      setSyncStatusText("Sync complete. Analysis is running...");
-      const pollResult = await pollTaskUntilDone(taskId);
-      if (!isMountedRef.current) return;
-      if (!pollResult.ok) {
-        if (tempId) dispatch(removeFromHistory(tempId));
-        setSyncStatusText(pollResult.error || "Slack analysis failed.");
-        return;
-      }
-
-      const syncedCount = Number(pollResult?.result?.messages_synced ?? 0);
-      if (!syncedCount) {
-        if (tempId) dispatch(removeFromHistory(tempId));
-        setSyncStatusText("No new messages for analysis.");
-      } else {
-        setSyncStatusText("Loading new analysis result...");
-      }
-      const newInsightId = pollResult?.result?.insight_id as string | undefined;
-      if (newInsightId) {
-        let loaded = false;
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-          try {
-            await dispatch(fetchAnalysisById({ analysisId: newInsightId })).unwrap();
-            loaded = true;
-            break;
-          } catch {
-            await new Promise((resolve) => setTimeout(resolve, 1200));
-          }
+      const synced: FeedbackSource[] = [];
+      const errors: string[] = [];
+      for (const source of sources) {
+        const syncResult = await dispatch(syncFeedbackSource({ projectId, sourceId: source.id }));
+        if (!syncFeedbackSource.fulfilled.match(syncResult)) {
+          errors.push(`#${source.channelName}: ${syncResult.payload || "failed to start sync"}`);
+          continue;
         }
-        if (loaded) {
-          dispatch(setSelectedAnalysisId(newInsightId));
-          if (tempId) {
-            dispatch(
-              replaceInHistory({
-                oldId: tempId,
-                entry: {
-                  id: newInsightId,
-                  analysis_date: new Date().toISOString(),
-                  comments_count: syncedCount,
-                  positive_pct: 0,
-                  status: "completed",
-                  name: "Slack Sync Run",
-                },
-              })
-            );
-          }
-          setSyncStatusText("Analysis complete.");
+        const after = await waitForSync(source);
+        if (!isMountedRef.current) return;
+        if (!after) {
+          errors.push(`#${source.channelName}: sync timed out`);
+        } else if (after.lastSyncError && after.lastSyncedAt === source.lastSyncedAt) {
+          errors.push(`#${source.channelName}: ${after.lastSyncError}`);
+        } else {
+          synced.push(after);
         }
-      } else if (tempId) {
-        dispatch(removeFromHistory(tempId));
       }
+
       dispatch(fetchFeedbackSources({ projectId }));
-      dispatch(fetchAnalysisHistory({ projectId }));
+
+      if (synced.length === 0) {
+        setSyncStatusText(errors.join("; ") || "Slack sync failed.");
+        return;
+      }
+
+      setSyncStatusText("Sync complete. Starting analysis...");
+      let lastRunId: string | null = null;
+      for (const source of synced) {
+        try {
+          const res = await apiRequest("post", endpoints.analysisRuns.create(projectId), {
+            datasetId: source.datasetId,
+          });
+          lastRunId = (res.data as AnalysisRun).id;
+        } catch (error) {
+          errors.push(`#${source.channelName}: ${getApiErrorMessage(error, "analysis failed to start")}`);
+        }
+      }
+
+      if (!isMountedRef.current) return;
+      await dispatch(fetchAnalysisHistory({ projectId }));
+      if (lastRunId) {
+        dispatch(setSelectedAnalysisId(lastRunId));
+      }
+      setSyncStatusText(
+        errors.length > 0
+          ? `Analysis started. Some channels failed: ${errors.join("; ")}`
+          : "Analysis started."
+      );
       if (typeof window !== "undefined") {
         const target = document.getElementById("analysis-results-section");
         if (target) {
           target.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       }
-    } catch (error: any) {
-      setSyncStatusText(error?.message || "Slack sync/analysis failed.");
+    } catch (error) {
+      setSyncStatusText(getApiErrorMessage(error, "Slack sync/analysis failed."));
     } finally {
       setSyncInProgress(false);
     }
   };
 
   const handleSaveAndSync = async () => {
-    const channels = Array.from(selectedChannels.entries()).map(
-      ([id, name]) => ({ id, name })
-    );
-    const result = await dispatch(
-      createFeedbackSource({
-        projectId,
-        accountId: slackAccountId,
-        channels,
-      })
-    );
-    if (createFeedbackSource.fulfilled.match(result)) {
-      const newSource = result.payload;
-      await startSyncAndTrack(newSource.id);
-      setIsEditing(false);
-      setSelectedChannels(new Map());
+    const selectedIds = new Set(selectedChannels.keys());
+
+    // A source holds one channel: drop deselected channels, add new ones.
+    for (const source of slackSources) {
+      if (!selectedIds.has(source.channelId)) {
+        await dispatch(deleteFeedbackSource({ projectId, sourceId: source.id }));
+      }
     }
+
+    const kept = slackSources.filter((s) => selectedIds.has(s.channelId));
+    const linkedIds = new Set(kept.map((s) => s.channelId));
+    const created: FeedbackSource[] = [];
+    for (const [channelId, channelName] of Array.from(selectedChannels.entries())) {
+      if (linkedIds.has(channelId)) continue;
+      const result = await dispatch(
+        createFeedbackSource({
+          projectId,
+          integrationAccountId: slackAccountId,
+          channelId,
+          channelName,
+        })
+      );
+      if (createFeedbackSource.fulfilled.match(result)) {
+        created.push(result.payload);
+      } else {
+        setSyncTriggered(true);
+        setSyncStatusText(result.payload || `Failed to link #${channelName}.`);
+      }
+    }
+
+    setIsEditing(false);
+    setSelectedChannels(new Map());
+    await startSyncAndTrack([...kept, ...created]);
   };
 
   const handleSyncNow = async () => {
-    if (existingSource) {
-      await startSyncAndTrack(existingSource.id);
-    }
+    await startSyncAndTrack(slackSources);
   };
 
   const isLoading = fetchingChannels || fetchingSources;
@@ -292,10 +280,15 @@ export function SlackChannelPanel({
     );
   }
 
-  // Source exists — show status
-  if (existingSource && !isEditing) {
-    const lastSynced = existingSource.config?.last_synced_at;
-    const channels = existingSource.config?.channels || [];
+  // Sources exist — show status
+  if (hasSources && !isEditing) {
+    const lastSynced = slackSources
+      .map((s) => s.lastSyncedAt)
+      .filter((t): t is string => !!t)
+      .sort()
+      .pop();
+    const lastError = slackSources.find((s) => s.lastSyncError)?.lastSyncError;
+    const channels = slackSources.map((s) => ({ id: s.channelId, name: s.channelName }));
 
     return (
       <section id="slack-channel-panel" className="space-y-3 py-2">
@@ -328,6 +321,8 @@ export function SlackChannelPanel({
               <p className="text-xs text-muted-foreground mt-2">
                 {syncTriggered && syncStatusText
                   ? syncStatusText
+                  : lastError
+                  ? `Last sync failed: ${lastError}`
                   : lastSynced
                   ? `Last synced: ${new Date(lastSynced).toLocaleString()}`
                   : "Not yet synced"}
@@ -440,7 +435,7 @@ export function SlackChannelPanel({
                         <Check className="w-3 h-3 text-white" />
                       )}
                     </div>
-                    {ch.is_private ? (
+                    {ch.isPrivate ? (
                       <Lock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     ) : (
                       <Hash className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -450,7 +445,7 @@ export function SlackChannelPanel({
                     </span>
                     <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
                       <Users className="w-3 h-3" />
-                      {ch.num_members}
+                      {ch.memberCount}
                     </span>
                   </button>
                 );

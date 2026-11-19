@@ -3,9 +3,15 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from "@/store/store";
-import { fetchProjects, createProject } from "@/store/features/projects/projectsSlice";
+import { fetchProjects, createProject, updateProject } from "@/store/features/projects/projectsSlice";
+import {
+  createIntegrationAccount,
+  listExternalProjects,
+  type IntegrationAccount,
+} from "@/store/features/integrations/integrationsSlice";
 import { LinearFormPanel } from './LinearFormPanel';
-import { apiRequest } from '@/lib/apiRequest';
+import { getApiErrorMessage } from '@/lib/apiRequest';
+import type { ExternalProject } from '@/types/api';
 
 interface LinearIntegrationFormProps {
   onContinue: (projectId: string) => void;
@@ -27,7 +33,7 @@ export function LinearIntegrationForm({ onContinue, onBack, targetProjectId }: L
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [validationStatus, setValidationStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<ExternalProject[]>([]);
   const [selectedProject, setSelectedProject] = useState('');
   const [isExistingIntegration, setIsExistingIntegration] = useState(false);
 
@@ -59,28 +65,16 @@ export function LinearIntegrationForm({ onContinue, onBack, targetProjectId }: L
     }
   }, [accounts]);
 
-  const fetchProjectsForExistingIntegration = async (linearAccount: any) => {
+  const fetchProjectsForExistingIntegration = async (linearAccount: IntegrationAccount) => {
     setIsLoading(true);
     setErrorMessage('');
     setValidationStatus('loading');
 
     try {
-      const projectsResponse = await apiRequest('get', `/integrations/external/projects/?provider=linear&accountId=${linearAccount.id}`, undefined, true);
-
-      if (projectsResponse.data.success) {
-        setProjects(projectsResponse.data.data.projects || []);
-        setValidationStatus('success');
-        setErrorMessage('');
-      } else {
-        setErrorMessage(projectsResponse.data.error || 'Failed to fetch teams');
-        setValidationStatus('error');
-      }
-    } catch (error: any) {
-      if (error.response?.data?.error) {
-        setErrorMessage(error.response.data.error);
-      } else {
-        setErrorMessage('Failed to connect to Linear. Please check your API key.');
-      }
+      setProjects(await listExternalProjects(linearAccount.id));
+      setValidationStatus('success');
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Failed to load Linear teams.'));
       setValidationStatus('error');
     } finally {
       setIsLoading(false);
@@ -104,27 +98,17 @@ export function LinearIntegrationForm({ onContinue, onBack, targetProjectId }: L
     setErrorMessage('');
     setValidationStatus('loading');
 
+    // Connect first (the backend checks the key and stores it); the accounts
+    // effect above then lists the teams through the new account.
     try {
-      const projectsResponse = await apiRequest('post', '/integrations/linear/projects/', {
-        api_key: config.apiKey,
-      }, true);
-
-      if (projectsResponse.data.success) {
-        setProjects(projectsResponse.data.data.projects || []);
-        setValidationStatus('success');
-        setErrorMessage('');
-      } else {
-        setErrorMessage(projectsResponse.data.error || 'Failed to fetch teams');
-        setValidationStatus('error');
-      }
-    } catch (error: any) {
-      if (error.response?.data?.error) {
-        setErrorMessage(error.response.data.error);
-      } else {
-        setErrorMessage('Failed to connect to Linear. Please check your API key.');
-      }
+      await dispatch(createIntegrationAccount({
+        provider: 'linear',
+        token: config.apiKey.trim(),
+      })).unwrap();
+      setConfig(prev => ({ ...prev, apiKey: '' }));
+    } catch (error) {
+      setErrorMessage(typeof error === 'string' ? error : getApiErrorMessage(error, 'Failed to connect to Linear. Please check your API key.'));
       setValidationStatus('error');
-    } finally {
       setIsLoading(false);
     }
   };
@@ -133,7 +117,7 @@ export function LinearIntegrationForm({ onContinue, onBack, targetProjectId }: L
     setSelectedProject(projectId);
     const selectedProjectData = projects.find(p => p.id === projectId);
     if (selectedProjectData) {
-      setConfig(prev => ({ ...prev, teamId: projectId, teamKey: selectedProjectData.key }));
+      setConfig(prev => ({ ...prev, teamId: projectId, teamKey: selectedProjectData.key ?? '' }));
     }
   };
 
@@ -149,119 +133,62 @@ export function LinearIntegrationForm({ onContinue, onBack, targetProjectId }: L
     setErrorMessage("");
 
     try {
-      let integrationAccountId;
+      const linearAccount = accounts.find(acc => acc.provider === 'linear');
+      if (!linearAccount) throw new Error('Linear integration not found');
 
-      if (isExistingIntegration) {
-        const linearAccount = accounts.find(acc => acc.provider === 'linear');
-        if (!linearAccount) throw new Error('Linear integration not found');
-        integrationAccountId = linearAccount.id;
-      } else {
-        const integrationResponse = await apiRequest('post', '/integrations/linear/', {
-          api_key: config.apiKey,
-        }, true);
-
-        if (!integrationResponse.data.success) {
-          throw new Error(integrationResponse.data.error || 'Failed to create Linear integration');
-        }
-        integrationAccountId = integrationResponse.data.data.account.id;
-      }
-
-      // Backend builds the proper https://linear.app/<urlKey>/team/<key>
-      // URL using the workspace urlKey it persisted. If for some reason
-      // it's missing, fall back to the workspace landing — never the
-      // short https://linear.app/team/<key> form, which 404s.
+      // The backend builds https://linear.app/<urlKey>/team/<key>; fall back
+      // to the workspace landing, never the short form (it 404s).
       const teamUrl = selectedProjectData?.url || 'https://linear.app/';
 
-      if (currentSaramsaProject && normalizedTargetProjectId) {
-        const linearExternalLink = {
-          provider: 'linear' as const,
-          integrationAccountId: integrationAccountId,
-          externalId: selectedProject,
-          externalKey: selectedProjectData?.key,
-          url: teamUrl,
-          status: 'ok',
-          lastSyncedAt: null,
-          syncMetadata: {}
-        };
+      const linearExternalLink = {
+        provider: 'linear' as const,
+        integrationAccountId: linearAccount.id,
+        externalId: selectedProject,
+        externalKey: selectedProjectData?.key,
+        url: teamUrl,
+      };
 
+      if (currentSaramsaProject && normalizedTargetProjectId) {
         const nextExternalLinks = [
           ...(currentSaramsaProject.externalLinks || []).filter(link => link.provider !== 'linear'),
           linearExternalLink,
         ];
 
-        await apiRequest('patch', `/integrations/projects/${normalizedTargetProjectId}/`, {
+        await dispatch(updateProject({
+          id: normalizedTargetProjectId,
           externalLinks: nextExternalLinks,
-        }, true);
+        })).unwrap();
         await dispatch(fetchProjects());
 
         onContinue(normalizedTargetProjectId);
         return;
       }
 
+      // Already linked to a Saramsa project in this workspace: open it.
+      const alreadyLinked = linkedProjects[selectedProject];
+      if (alreadyLinked) {
+        onContinue(alreadyLinked.id);
+        return;
+      }
+
       try {
-        const checkResponse = await apiRequest(
-          'get',
-          `/integrations/external/projects/check/?provider=linear&externalId=${selectedProject}`,
-          undefined,
-          true
+        const result = await dispatch(createProject({
+          name: selectedProjectData?.name || 'Linear Team',
+          description: `Imported from Linear team ${selectedProjectData?.key || selectedProject}`,
+          externalLinks: [linearExternalLink],
+        })).unwrap();
+        onContinue(result.id);
+      } catch (createError) {
+        // 409 conflict: linked meanwhile; resolve it from the fresh list.
+        const fresh = await dispatch(fetchProjects()).unwrap();
+        const existing = fresh.find(p =>
+          p.externalLinks.some(l => l.provider === 'linear' && l.externalId === selectedProject)
         );
-
-        if (checkResponse.data.data.exists && checkResponse.data.data.project) {
-          const existingSaramsaProject = checkResponse.data.data.project;
-          onContinue(existingSaramsaProject.id);
-          return;
-        }
-      } catch (checkError: any) {
-        const message =
-          checkError?.response?.data?.error ||
-          checkError?.message ||
-          'Failed to verify whether this Linear team is already linked.';
-        setErrorMessage(message);
-        setValidationStatus('error');
-        throw new Error(message);
+        if (!existing) throw createError;
+        onContinue(existing.id);
       }
-
-      const projectData = {
-        name: selectedProjectData?.name || 'Linear Team',
-        description: `Imported from Linear team ${selectedProjectData?.key || selectedProject}`,
-        externalLinks: [{
-          provider: 'linear' as const,
-          integrationAccountId: integrationAccountId,
-          externalId: selectedProject,
-          externalKey: selectedProjectData?.key,
-          url: teamUrl,
-          status: 'ok',
-          lastSyncedAt: null,
-          syncMetadata: {}
-        }]
-      };
-
-      const result = await dispatch(createProject(projectData)).unwrap();
-      onContinue(result.id);
-    } catch (e: any) {
-      if (e.response?.status === 409) {
-        try {
-          const checkResponse = await apiRequest(
-            'get',
-            `/integrations/external/projects/check/?provider=linear&externalId=${selectedProject}`,
-            undefined,
-            true
-          );
-          if (checkResponse.data.data.exists && checkResponse.data.data.project) {
-            onContinue(checkResponse.data.data.project.id);
-            return;
-          }
-        } catch (lookupError: any) {
-          setErrorMessage(
-            lookupError?.response?.data?.error ||
-              lookupError?.message ||
-              'Failed to resolve the existing Linear team after a conflict.'
-          );
-          setValidationStatus('error');
-          return;
-        }
-      }
-      setErrorMessage(e instanceof Error ? e.message : 'Failed to create project');
+    } catch (e) {
+      setErrorMessage(typeof e === 'string' ? e : e instanceof Error ? e.message : 'Failed to create project');
       setValidationStatus('error');
     } finally {
       setIsCreatingProject(false);

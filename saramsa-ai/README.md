@@ -33,8 +33,8 @@ npm install
 
 3. Set up environment variables:
 ```bash
-# Create .env.local file
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api
+# Create .env.local file (backend server root; requests go to <root>/api/v1)
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 ```
 
 4. Run the development server:
@@ -114,10 +114,12 @@ npm run lint         # Run ESLint
 
 **Local:**
 ```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 ```
 
-**Production (Azure):** See [PRODUCTION-URLS.md](../PRODUCTION-URLS.md) for the backend URL. Set `NEXT_PUBLIC_API_URL` to `https://saramsa-backend-h6b6edbjbcawbnee.centralus-01.azurewebsites.net/api` for production builds.
+`NEXT_PUBLIC_API_BASE_URL` is the backend server root; every request goes to `<root>/api/v1` (`src/lib/apiBase.ts`). A legacy `NEXT_PUBLIC_API_URL` ending in `/api` still works: the suffix is stripped. All backend paths live in `src/lib/endpoints.ts`.
+
+**Production (Azure):** See [PRODUCTION-URLS.md](../PRODUCTION-URLS.md) for the backend URL. Set `NEXT_PUBLIC_API_BASE_URL` to `https://saramsa-backend-h6b6edbjbcawbnee.centralus-01.azurewebsites.net` for production builds.
 
 ## Security Features
 

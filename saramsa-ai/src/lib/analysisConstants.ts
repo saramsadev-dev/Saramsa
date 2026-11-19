@@ -3,10 +3,9 @@
  * an in-flight analysis in Redux state.
  *
  * Convention: when an upload is dispatched, frontend creates an
- * AnalysisHistoryEntry with id = `analyzing_<task_id>` and uses that
- * same string as the placeholder for state.selectedAnalysisId. When the
- * task reaches a terminal state, both are swapped to the real
- * insight_<analysis_id> via the resolveAnalyzingTask reducer.
+ * AnalysisHistoryEntry with id = `analyzing_<suffix>` and uses that same
+ * string as the placeholder for state.selectedAnalysisId. When the analysis
+ * run reaches a terminal state, both are swapped to the real run id.
  */
 export const ANALYZING_PREFIX = 'analyzing_';
 
@@ -24,14 +23,9 @@ export function extractTaskIdFromPlaceholder(id: string | null | undefined): str
 }
 
 /**
- * Client-only synthetic id minted as `analysis_<Date.now()>` when a finished
- * task carries no real insight id (e.g. a cache-evicted PARTIAL result). It is
- * never a backend row, so it must never be sent to `/feedback/analysis/<id>/`.
- *
- * Match ONLY the digit-suffixed timestamp form. The backend also exposes a real
- * `analysis_<uuid>` alias (repositories._normalize_analysis_id rewrites it to
- * `insight_<uuid>`), so a bare `analysis_` prefix check would wrongly classify a
- * real, fetchable id as synthetic.
+ * Client-only synthetic id of the form `analysis_<Date.now()>`. It is never a
+ * backend run, so it must never be fetched. Match ONLY the digit-suffixed
+ * timestamp form so that no real id is misclassified.
  */
 const SYNTHETIC_ID_RE = /^analysis_\d+$/;
 
@@ -62,23 +56,6 @@ export const HISTORY_STATUS = {
   FAILED: 'failed',
 } as const;
 export type HistoryStatus = (typeof HISTORY_STATUS)[keyof typeof HISTORY_STATUS];
-
-/** Status values used on state.analysisStatus. */
-export const TASK_STATUS = {
-  IDLE: 'idle',
-  PENDING: 'pending',
-  PROCESSING: 'processing',
-  SUCCESS: 'success',
-  FAILURE: 'failure',
-} as const;
-export type TaskStatus = (typeof TASK_STATUS)[keyof typeof TASK_STATUS];
-
-/** Backend's task-status response — what `/api/insights/task-status/<id>/` returns. */
-export const BACKEND_TERMINAL_STATUSES = new Set(['SUCCESS', 'PARTIAL', 'FAILURE', 'FAILED', 'CANCELLED', 'REVOKED']);
-
-export function isBackendTerminal(status: string | null | undefined): boolean {
-  return typeof status === 'string' && BACKEND_TERMINAL_STATUSES.has(status);
-}
 
 // ============================================================================
 // STATE MACHINE TYPE DEFINITION
@@ -120,8 +97,8 @@ export enum AnalysisLifecycleState {
 }
 
 /**
- * Per-task tracking structure. Keyed by analysis ID (either placeholder
- * `analyzing_<task_id>` for in-flight or `insight_<id>` for completed).
+ * Per-run tracking structure. Keyed by analysis ID (either placeholder
+ * `analyzing_<suffix>` for in-flight or the run id for completed).
  */
 export interface AnalysisTaskState {
   /** Current lifecycle state */
@@ -130,10 +107,10 @@ export interface AnalysisTaskState {
   /** Project this analysis belongs to */
   projectId: string;
 
-  /** Backend task ID for polling */
+  /** Analysis run id being polled */
   taskId: string | null;
 
-  /** Real insight ID once backend completes (null while in-flight) */
+  /** Real run id once known (null while in-flight) */
   insightId: string | null;
 
   /** Timestamp when this task entered current state */

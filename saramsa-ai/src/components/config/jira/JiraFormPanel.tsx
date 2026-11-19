@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 
 interface JiraProject {
   id: string;
-  key: string;
+  key: string | null;
   name: string;
   isCompanyManaged?: boolean;
   isTeamManaged?: boolean;

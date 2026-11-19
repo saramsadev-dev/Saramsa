@@ -2,7 +2,11 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { configureStore } from '@reduxjs/toolkit'
 
 // apiRequest is the only side-effecting dependency the tested thunks use.
-vi.mock('@/lib/apiRequest', () => ({ apiRequest: vi.fn() }))
+vi.mock('@/lib/apiRequest', () => ({
+  apiRequest: vi.fn(),
+  getApiErrorMessage: (e: any, fallback = 'Something went wrong') =>
+    e?.response?.data?.error?.message || e?.message || fallback,
+}))
 
 import { apiRequest } from '@/lib/apiRequest'
 import analysisReducer, {
@@ -20,6 +24,8 @@ import analysisReducer, {
   clearError,
   selectIsGeneratingWorkItems,
   selectAnalysisLifecycleState,
+  runToAnalysisData,
+  runToHistoryEntry,
 } from './analysisSlice'
 import { AnalysisLifecycleState } from '@/lib/analysisConstants'
 
@@ -70,10 +76,10 @@ describe('analysisSlice reducers (restored)', () => {
     expect(next2.analysisHistory[0].id).toBe('insight_y')
   })
 
-  test('setTaskIdForEntry attaches the celery task id to the matching row', () => {
+  test('setTaskIdForEntry attaches the run id to the matching row', () => {
     const start = { ...baseState(), analysisHistory: [entry({ id: 'analyzing_z' })] }
-    const next = analysisReducer(start, setTaskIdForEntry({ tempId: 'analyzing_z', taskId: 'celery-1' }))
-    expect(next.analysisHistory[0].task_id).toBe('celery-1')
+    const next = analysisReducer(start, setTaskIdForEntry({ tempId: 'analyzing_z', taskId: 'run-1' }))
+    expect(next.analysisHistory[0].task_id).toBe('run-1')
   })
 })
 
@@ -85,7 +91,7 @@ describe('analysisSlice thunks (restored)', () => {
     ;(apiRequest as any).mockResolvedValue({ data: { data: { work_items: [{ id: 'wi1' }] } } })
     const res: any = await invoke(generateUserStories({ analysisData: { x: 1 }, comments: ['a'], platform: 'asana', projectId: 'p1' }))
     expect(apiRequest).toHaveBeenCalledWith(
-      'post', '/insights/user-story-creation/',
+      'post', '/api/insights/user-story-creation/',
       expect.objectContaining({ platform: 'asana', project_id: 'p1' }),
       true, false, expect.objectContaining({ timeout: 180000 }),
     )
@@ -97,15 +103,15 @@ describe('analysisSlice thunks (restored)', () => {
     ;(apiRequest as any).mockResolvedValue({ data: { success: true } })
     const res: any = await invoke(submitUserStories({ userId: 'u1', projectId: 'p1', userStories: [{}], platform: 'jira' }))
     expect(apiRequest).toHaveBeenCalledWith(
-      'post', '/insights/user-story-submission/',
+      'post', '/api/insights/user-story-submission/',
       expect.objectContaining({ user_id: 'u1', project_id: 'p1', platform: 'jira' }),
       true, false,
     )
     expect(res.payload.success).toBe(true)
   })
 
-  test('cancelAnalysisTask POSTs task-cancel and transitions a real store to cancelled', async () => {
-    ;(apiRequest as any).mockResolvedValue({ data: { success: true } })
+  test('cancelAnalysisTask POSTs the run cancel and transitions a real store to cancelled', async () => {
+    ;(apiRequest as any).mockResolvedValue({ data: { id: 'run-9', status: 'cancelled' } })
     const store = configureStore({
       reducer: { analysis: analysisReducer },
       preloadedState: {
@@ -113,13 +119,14 @@ describe('analysisSlice thunks (restored)', () => {
           ...baseState(),
           analysisHistory: [entry({ id: 'analyzing_9' })],
           selectedAnalysisId: 'analyzing_9',
-          currentTaskId: 'celery-9',
+          projectId: 'p1',
+          currentTaskId: 'run-9',
           currentTaskStatus: 'analyzing' as const,
         },
       },
     })
-    const res: any = await store.dispatch(cancelAnalysisTask({ taskId: 'celery-9', tempId: 'analyzing_9' }) as any)
-    expect(apiRequest).toHaveBeenCalledWith('post', '/insights/task-cancel/celery-9/', undefined, true)
+    const res: any = await store.dispatch(cancelAnalysisTask({ taskId: 'run-9', tempId: 'analyzing_9' }) as any)
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/analysis-runs/run-9/cancel')
     expect(res.type).toContain('/fulfilled')
     // End state: placeholder marked cancelled, selection released, task cleared.
     expect(store.getState().analysis.analysisHistory[0].status).toBe('cancelled')
@@ -135,115 +142,210 @@ describe('analysisSlice thunks (restored)', () => {
   })
 })
 
-// The polling thunks go through waitForAnalysisTask (setInterval). We drive them
-// with a real store (so nested dispatches like fetchAnalysisHistory run) + fake
-// timers, and route apiRequest by URL.
+const run = (over: any = {}) => ({
+  id: 'run-1',
+  projectId: 'p1',
+  datasetId: 'ds-1',
+  taxonomyId: null,
+  displayNumber: 1,
+  name: 'Run 1',
+  status: 'completed',
+  error: null,
+  rediscoverFeatures: false,
+  progress: { itemsTotal: 2, itemsClassified: 2, itemsFailed: 0, batchesTotal: 1, batchesDone: 1, batchesFailed: 0 },
+  requestedById: null,
+  startedAt: '2026-11-19T10:00:00Z',
+  completedAt: '2026-11-19T10:01:00Z',
+  createdAt: '2026-11-19T10:00:00Z',
+  updatedAt: '2026-11-19T10:01:00Z',
+  results: {
+    totals: { items: 2, classified: 2, failed: 0, mapped: 2, unmapped: 0, positive: 1, negative: 1, neutral: 0 },
+    overall: { positive: 50, negative: 50, neutral: 0 },
+    features: [{
+      key: 'checkout',
+      name: 'Checkout',
+      description: 'Paying for an order',
+      commentCount: 2,
+      sentimentCounts: { positive: 1, negative: 1, neutral: 0 },
+      sentiment: { positive: 50, negative: 50, neutral: 0 },
+      keywords: ['pay'],
+      sampleComments: { positive: [{ feedbackItemId: 'f1', text: 'smooth' }], negative: [], neutral: [] },
+    }],
+    positiveKeywords: ['smooth'],
+    negativeKeywords: ['slow'],
+    insights: ['Checkout splits opinion'],
+    dimensions: { plan: { pro: 2 } },
+    domain: null,
+  },
+  ...over,
+})
+
+describe('run adapters', () => {
+  test('runToAnalysisData maps a v1 run to the dashboard shape (percentages kept)', () => {
+    const data = runToAnalysisData(run() as any)
+    expect(data.id).toBe('run-1')
+    expect(data.datasetId).toBe('ds-1')
+    expect(data.analysisData.overall).toEqual({ positive: 50, negative: 50, neutral: 0 })
+    expect(data.analysisData.counts).toEqual({ total: 2, positive: 1, negative: 1, neutral: 0 })
+    expect(data.analysisData.features[0]).toMatchObject({
+      featureId: 'checkout',
+      name: 'Checkout',
+      comment_count: 2,
+      keywords: ['pay'],
+      sample_comments: { positive: ['smooth'], negative: [], neutral: [] },
+    })
+    expect(data.analysisData.positive_keywords).toEqual(['smooth'])
+    expect(data.insights).toEqual(['Checkout splits opinion'])
+  })
+
+  test('runToAnalysisData tolerates a run without results', () => {
+    const data = runToAnalysisData(run({ status: 'running', results: null }) as any)
+    expect(data.analysisData.features).toEqual([])
+    expect(data.analysisData.counts.total).toBe(2)
+  })
+
+  test('runToHistoryEntry shows queued/running runs as analyzing and cancellable', () => {
+    const e = runToHistoryEntry(run({ status: 'running', results: null }) as any)
+    expect(e.status).toBe('analyzing')
+    expect(e.task_id).toBe('run-1')
+    const done = runToHistoryEntry(run() as any)
+    expect(done.status).toBe('completed')
+    expect(done.task_id).toBeUndefined()
+    expect(done.comments_count).toBe(2)
+  })
+})
+
+// The polling thunks poll the run with setInterval. We drive them with a real
+// store (so nested dispatches like fetchAnalysisHistory run) + fake timers,
+// and route apiRequest by method + URL.
 describe('analysisSlice polling thunks', () => {
   const makeStore = () => configureStore({ reducer: { analysis: analysisReducer } })
 
-  // Match apiRequest(method, url, ...) by URL substring → response.
+  // Match apiRequest(method, url, ...) by "METHOD url-substring" → response.
   const route = (handlers: Array<[string, any]>) => {
-    ;(apiRequest as any).mockImplementation((_method: string, url: string) => {
+    ;(apiRequest as any).mockImplementation((method: string, url: string) => {
       for (const [pattern, resp] of handlers) {
-        if (url.includes(pattern)) return Promise.resolve(resp)
+        const [m, path] = pattern.split(' ')
+        if (method === m && url.includes(path)) {
+          return resp instanceof Error ? Promise.reject(resp) : Promise.resolve(resp)
+        }
       }
-      return Promise.resolve({ data: { data: {} } })
+      return Promise.resolve({ data: { items: [], total: 0, limit: 0, offset: 0 } })
     })
   }
 
   beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
-  test('analyzeComments POSTs /analyze/, polls to SUCCESS, resolves with the insight', async () => {
+  test('analyzeComments stores a dataset, starts a run, polls to completion', async () => {
     route([
-      ['/insights/analyze/', { data: { data: { task_id: 'task-1' } } }],
-      ['/insights/task-status/', { data: { data: { status: 'SUCCESS', result: { insight_id: 'insight_1' } } } }],
-      ['/feedback/analysis/', { data: { data: { id: 'insight_1', analysisData: { x: 1 } } } }],
+      ['post /projects/p1/feedback-datasets', { data: { id: 'ds-1' } }],
+      ['post /projects/p1/analysis-runs', { data: run({ status: 'queued', results: null }) }],
+      ['get /projects/p1/analysis-runs/run-1', { data: run() }],
     ])
     const store = makeStore()
     const p = store.dispatch(analyzeComments({ comments: ['a'], projectId: 'p1' }) as any)
     await vi.advanceTimersByTimeAsync(2000)
     const res: any = await p
     expect(res.type).toContain('/fulfilled')
-    expect(res.payload.id).toBe('insight_1')
+    expect(res.payload.id).toBe('run-1')
     expect(res.payload.partial).toBe(false)
-    expect(apiRequest).toHaveBeenCalledWith('post', '/insights/analyze/', expect.objectContaining({ comments: ['a'], project_id: 'p1' }), true, false)
+    expect(res.payload.analysisData.analysisData.counts.total).toBe(2)
+    expect(apiRequest).toHaveBeenCalledWith(
+      'post', '/projects/p1/feedback-datasets',
+      expect.objectContaining({ items: [{ text: 'a' }] }),
+    )
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/analysis-runs', { datasetId: 'ds-1' })
   })
 
-  test('waitForAnalysisTask treats PARTIAL as terminal (no 30-min hang)', async () => {
+  test('a partial run is terminal (no 30-min hang)', async () => {
     route([
-      ['/insights/analyze/', { data: { data: { task_id: 'task-2' } } }],
-      ['/insights/task-status/', { data: { data: { status: 'PARTIAL', result: { insight_id: 'insight_2' } } } }],
-      ['/feedback/analysis/', { data: { data: { id: 'insight_2' } } }],
+      ['post /projects/p1/feedback-datasets', { data: { id: 'ds-1' } }],
+      ['post /projects/p1/analysis-runs', { data: run({ status: 'queued', results: null }) }],
+      ['get /projects/p1/analysis-runs/run-1', { data: run({ status: 'partial' }) }],
     ])
     const store = makeStore()
-    const p = store.dispatch(analyzeComments({ comments: ['a'] }) as any)
+    const p = store.dispatch(analyzeComments({ comments: ['a'], projectId: 'p1' }) as any)
     await vi.advanceTimersByTimeAsync(2000)
     const res: any = await p
     expect(res.type).toContain('/fulfilled')
     expect(res.payload.partial).toBe(true)
   })
 
-  test('analyzeComments rejects when the task FAILS', async () => {
+  test('analyzeComments rejects with the run error when the run fails', async () => {
     route([
-      ['/insights/analyze/', { data: { data: { task_id: 'task-3' } } }],
-      ['/insights/task-status/', { data: { data: { status: 'FAILED', error: 'kaboom' } } }],
+      ['post /projects/p1/feedback-datasets', { data: { id: 'ds-1' } }],
+      ['post /projects/p1/analysis-runs', { data: run({ status: 'queued', results: null }) }],
+      ['get /projects/p1/analysis-runs/run-1', { data: run({ status: 'failed', error: 'kaboom', results: null }) }],
     ])
     const store = makeStore()
-    const p = store.dispatch(analyzeComments({ comments: ['a'] }) as any)
+    const p = store.dispatch(analyzeComments({ comments: ['a'], projectId: 'p1' }) as any)
     await vi.advanceTimersByTimeAsync(2000)
     const res: any = await p
     expect(res.type).toContain('/rejected')
     expect(res.payload).toContain('kaboom')
   })
 
-  test('retriggerAnalysis POSTs retrigger, polls, refreshes history, selects the run', async () => {
+  test('starting a run surfaces the API error message (quota)', async () => {
+    const quota: any = new Error('Monthly analysis quota used up')
+    quota.response = { status: 429, data: { error: { code: 'quota_exceeded', message: 'Monthly analysis quota used up' } } }
     route([
-      ['/retrigger/', { data: { data: { task_id: 'task-r' } } }],
-      ['/insights/task-status/', { data: { data: { status: 'SUCCESS', result: { insight_id: 'insight_r' } } } }],
-      ['/feedback/analysis/', { data: { data: { id: 'insight_r' } } }],
-      ['/feedback/history/list/', { data: { data: { analyses: [{ id: 'insight_r', status: 'completed', created_at: '' }] } } }],
+      ['post /projects/p1/feedback-datasets', { data: { id: 'ds-1' } }],
+      ['post /projects/p1/analysis-runs', quota],
     ])
     const store = makeStore()
-    const p = store.dispatch(retriggerAnalysis({ analysisId: 'insight_r', projectId: 'p1' }) as any)
+    const res: any = await store.dispatch(analyzeComments({ comments: ['a'], projectId: 'p1' }) as any)
+    expect(res.type).toContain('/rejected')
+    expect(res.payload).toBe('Monthly analysis quota used up')
+  })
+
+  test('retriggerAnalysis POSTs retry, polls the same run, refreshes history, selects it', async () => {
+    route([
+      ['post /projects/p1/analysis-runs/run-1/retry', { data: run({ status: 'queued' }) }],
+      ['get /projects/p1/analysis-runs/run-1', { data: run() }],
+      ['get /projects/p1/analysis-runs', { data: { items: [run()], total: 1, limit: 100, offset: 0 } }],
+    ])
+    const store = makeStore()
+    const p = store.dispatch(retriggerAnalysis({ analysisId: 'run-1', projectId: 'p1' }) as any)
     await vi.advanceTimersByTimeAsync(2000)
     const res: any = await p
     expect(res.type).toContain('/fulfilled')
-    expect(apiRequest).toHaveBeenCalledWith('post', '/insights/analyses/insight_r/retrigger/', undefined, true)
-    expect(store.getState().analysis.selectedAnalysisId).toBe('insight_r')
-    expect(store.getState().analysis.analysisHistory.some(e => e.id === 'insight_r')).toBe(true)
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/analysis-runs/run-1/retry')
+    expect(store.getState().analysis.selectedAnalysisId).toBe('run-1')
+    expect(store.getState().analysis.analysisHistory.some(e => e.id === 'run-1')).toBe(true)
   })
 
-  test('ingestFile POSTs /ingest/ (multipart), polls, refreshes history', async () => {
+  test('ingestFile uploads (multipart), starts a run on the dataset, tags the placeholder, refreshes history', async () => {
     route([
-      ['/insights/ingest/', { data: { data: { task_id: 'task-i', comments: ['c1'] } } }],
-      ['/insights/task-status/', { data: { data: { status: 'SUCCESS', result: { insight_id: 'insight_i' } } } }],
-      ['/feedback/analysis/', { data: { data: { id: 'insight_i' } } }],
-      ['/feedback/history/list/', { data: { data: { analyses: [] } } }],
+      ['post /projects/p1/feedback-uploads', { data: { id: 'ds-1', itemCount: 2 } }],
+      ['post /projects/p1/analysis-runs', { data: run({ status: 'queued', results: null }) }],
+      ['get /projects/p1/analysis-runs/run-1', { data: run() }],
     ])
     const store = makeStore()
+    store.dispatch({ type: 'analysis/prependToHistoryAction', payload: entry({ id: 'analyzing_1' }) })
     const file = new File(['x'], 'f.csv', { type: 'text/csv' })
-    const p = store.dispatch(ingestFile({ file, projectId: 'p1' }) as any)
+    const p = store.dispatch(ingestFile({ file, projectId: 'p1', placeholderId: 'analyzing_1' }) as any)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.getState().analysis.analysisHistory.find(e => e.id === 'analyzing_1')?.task_id).toBe('run-1')
     await vi.advanceTimersByTimeAsync(2000)
     const res: any = await p
     expect(res.type).toContain('/fulfilled')
-    expect(res.payload.id).toBe('insight_i')
-    expect(apiRequest).toHaveBeenCalledWith('post', '/insights/ingest/', expect.any(FormData), true, true)
+    expect(res.payload.id).toBe('run-1')
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/feedback-uploads', expect.any(FormData), true, true)
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/analysis-runs', { datasetId: 'ds-1' })
   })
 
-  test('resumeInFlightTask polls an existing task to completion + refreshes history', async () => {
+  test('resumeInFlightTask polls an existing run to completion + selects it', async () => {
     route([
-      ['/insights/task-status/', { data: { data: { status: 'SUCCESS', result: { insight_id: 'insight_z' } } } }],
-      ['/feedback/analysis/', { data: { data: { id: 'insight_z' } } }],
-      ['/feedback/history/list/', { data: { data: { analyses: [] } } }],
+      ['get /projects/p1/analysis-runs/run-z', { data: run({ id: 'run-z' }) }],
     ])
     const store = makeStore()
-    const p = store.dispatch(resumeInFlightTask({ taskId: 'task-z', projectId: 'p1' }) as any)
+    const p = store.dispatch(resumeInFlightTask({ taskId: 'run-z', projectId: 'p1' }) as any)
     await vi.advanceTimersByTimeAsync(2000)
     const res: any = await p
     expect(res.type).toContain('/fulfilled')
-    expect(res.payload.id).toBe('insight_z')
-    expect(store.getState().analysis.selectedAnalysisId).toBe('insight_z')
+    expect(res.payload.id).toBe('run-z')
+    expect(store.getState().analysis.selectedAnalysisId).toBe('run-z')
   })
 })
 

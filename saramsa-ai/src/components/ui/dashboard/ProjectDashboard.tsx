@@ -46,14 +46,11 @@ interface ProjectDashboardProps {
 
 export function ProjectDashboard({ onNavigateToAnalysis, onGoToProject }: ProjectDashboardProps) {
   const dispatch = useDispatch<AppDispatch>();
-  const { user } = useAuth();
+  const { activeWorkspace } = useAuth();
   const { projects, currentProject, loading, error } = useSelector((state: RootState) => state.projects);
   const { accounts } = useSelector((state: RootState) => state.integrations);
   const [mounted, setMounted] = useState(false);
-  const activeWorkspaceName =
-    user?.active_organization?.name ||
-    user?.organizations?.find((o) => o.id === user?.active_organization_id)?.name ||
-    null;
+  const activeWorkspaceName = activeWorkspace?.name ?? null;
 
   const [showNewProjectDropdown, setShowNewProjectDropdown] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -92,9 +89,6 @@ export function ProjectDashboard({ onNavigateToAnalysis, onGoToProject }: Projec
           externalId: externalLink.projectId,
           externalKey: externalLink.projectKey,
           url: externalLink.projectUrl,
-          status: 'ok',
-          lastSyncedAt: null,
-          syncMetadata: {}
         }];
         
         result = await dispatch(createProject({ 
@@ -133,7 +127,7 @@ export function ProjectDashboard({ onNavigateToAnalysis, onGoToProject }: Projec
   };
 
   const handleImportProject = (provider: WorkProvider) => {
-    const hasIntegration = accounts.some(acc => acc.provider === provider && acc.status === 'active');
+    const hasIntegration = accounts.some(acc => acc.provider === provider);
 
     if (!hasIntegration) {
       // Show error and redirect to settings

@@ -37,6 +37,7 @@ import { Card, CardContent } from "./card";
 import { Checkbox } from "./checkbox";
 import { EditActionDrawer } from "./edit-action-drawer";
 import apiRequest from "@/lib/apiRequest";
+import { endpoints } from "@/lib/endpoints";
 import { getRelatedInsightsForWorkItem } from "@/lib/insightTraceability";
 import { getProviderLabel, getProviderProcessTemplate, type WorkProvider } from "@/lib/providers";
 import { DEFAULT_QUALITY_RULES, evaluateWorkItems, type QualityReport, type QualityRules } from "@/lib/workItemQuality";
@@ -99,8 +100,7 @@ export const UserStoryList = ({
     : isDraftFromContext || (!hasIntegrations && projectId) || (!hasPlatformIntegration && projectId);
   const canManageAdminActions =
     !!projectId && (
-      user?.role === 'admin' ||
-      (!!currentProject?.userId && !!user?.id && String(currentProject.userId) === String(user.id)) ||
+      user?.isPlatformAdmin === true ||
       currentProjectRole === 'owner' ||
       currentProjectRole === 'admin'
     );
@@ -161,8 +161,9 @@ export const UserStoryList = ({
       }
 
       try {
-        const response = await apiRequest('get', `/integrations/projects/${projectId}/roles/`, undefined, true);
-        const role = response?.data?.data?.current_user_role;
+        // The caller's own project role is `role` on the project.
+        const response = await apiRequest('get', endpoints.projects.detail(projectId));
+        const role = response?.data?.role;
         if (active) {
           setCurrentProjectRole(typeof role === 'string' ? role : null);
         }
@@ -390,9 +391,10 @@ export const UserStoryList = ({
       dispatch(updateActionItem(updatedAction));
 
       // Then make API call to persist changes to backend
+      // TODO(work_items v1)
       const response = await apiRequest(
         "put",
-        `/insights/work-items/${updatedAction.id}/update/`,
+        endpoints.legacyWorkItems.updateWorkItem(updatedAction.id),
         {
           title: updatedAction.title,
           description: updatedAction.description,
@@ -470,21 +472,13 @@ export const UserStoryList = ({
       return;
     }
 
-    if (!user.user_id && !user.id) {
+    if (!user.id) {
       alert("User ID not found. Please logout and login again.");
       return;
     }
 
-    // Use the id field (which contains the proper user_xxxxx format) instead of user_id
-    const userId = user.id || user.user_id || '';
-    
-    // Check if user_id is in the correct format
-    if (userId && !userId.startsWith('user_')) {
-      console.warn('⚠️ User ID is not in expected format. Forcing session refresh...');
-      alert("User session needs to be refreshed. Please logout and login again to get the correct user ID.");
-      return;
-    }
-    
+    const userId = user.id;
+
     if (!userId) {
       alert("User ID could not be determined. Please logout and login again.");
       return;
@@ -540,7 +534,7 @@ export const UserStoryList = ({
           if (projectId && user) {
             dispatch(fetchUserStoriesByProject({ 
               projectId: projectId.startsWith('project_') ? projectId.replace('project_', '') : projectId,
-              userId: user.id || user.user_id
+              userId: user.id
             }));
           }
         }
@@ -649,7 +643,8 @@ export const UserStoryList = ({
   const fetchQualityRules = async () => {
     if (!projectId) return DEFAULT_QUALITY_RULES;
     try {
-      const response = await apiRequest('get', `/work-items/quality-rules/?project_id=${projectId}`, undefined, true);
+      // TODO(work_items v1)
+      const response = await apiRequest('get', `${endpoints.legacyWorkItems.qualityRules()}?project_id=${projectId}`, undefined, true);
       const rules = response?.data?.data?.rules;
       if (rules) {
         setQualityRules(rules);

@@ -3,7 +3,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { loginUser, registerUser, setUser, logout as sliceLogout } from '@/store/features/auth/authSlice';
+import {
+  loadWorkspaces,
+  loginUser,
+  registerUser,
+  setUser,
+  switchWorkspace as switchWorkspaceThunk,
+  logout as sliceLogout,
+} from '@/store/features/auth/authSlice';
 import {
   ACCESS_TOKEN_KEY,
   getStoredUser,
@@ -12,20 +19,18 @@ import {
   isTokenExpiringSoon,
   setStoredUser,
   logout as clientLogout,
-  switchActiveOrganization,
   type User,
 } from '@/lib/auth';
+import type { Workspace } from '@/types/api';
 import { authService } from './authService';
 
 type LoginArgs = { email: string; password: string };
 type RegisterArgs = {
   email: string;
   password: string;
-  confirmPassword: string;
-  invite_token: string;
-  first_name?: string;
-  last_name?: string;
-  role?: 'admin' | 'user' | 'restricted user';
+  inviteToken: string;
+  firstName?: string;
+  lastName?: string;
 };
 
 type HookResult = {
@@ -39,7 +44,11 @@ type HookResult = {
   ) => Promise<{ success: true } | { success: false; error?: string }>;
   logout: () => void;
   refreshToken: () => Promise<boolean>;
-  switchOrganization: (organizationId: string) => Promise<{ success: true } | { success: false; error?: string }>;
+  workspaces: Workspace[];
+  activeWorkspace: Workspace | null;
+  workspacesError: string | null;
+  switchWorkspace: (workspaceId: string) => Promise<{ success: true } | { success: false; error?: string }>;
+  reloadWorkspaces: () => Promise<void>;
   refreshUser: () => Promise<void>;
 };
 
@@ -69,13 +78,17 @@ export function useAuth(): HookResult {
           return;
         }
 
+        if (!cancelled) {
+          dispatch(loadWorkspaces());
+        }
+
         if (storedUser) {
           if (!cancelled) {
             dispatch(setUser(storedUser));
           }
           // Refresh from /me in the background so server-side changes
-          // (role/staff promotion, org switches done elsewhere, name edits)
-          // propagate without requiring a logout/login round-trip.
+          // (platform-admin promotion, name edits) propagate without a
+          // logout/login round-trip.
           getCurrentUser(validToken)
             .then((fresh) => {
               if (!cancelled) {
@@ -169,8 +182,8 @@ export function useAuth(): HookResult {
   const login = useCallback<HookResult['login']>(async (args) => {
     try {
       await dispatch(loginUser(args)).unwrap();
-      // Reset refresh attempts after successful login
       authService.resetRefreshAttempts();
+      await dispatch(loadWorkspaces());
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e?.message || e || 'Login failed' };
@@ -180,8 +193,8 @@ export function useAuth(): HookResult {
   const register = useCallback<HookResult['register']>(async (args) => {
     try {
       await dispatch(registerUser(args)).unwrap();
-      // Reset refresh attempts after successful registration
       authService.resetRefreshAttempts();
+      await dispatch(loadWorkspaces());
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e?.message || e || 'Registration failed' };
@@ -203,21 +216,21 @@ export function useAuth(): HookResult {
     clientLogout();
   }, [dispatch]);
 
-  const switchOrganization = useCallback<HookResult['switchOrganization']>(async (organizationId) => {
+  const switchWorkspace = useCallback<HookResult['switchWorkspace']>(async (workspaceId) => {
     try {
-      const updatedUser = await switchActiveOrganization(organizationId);
-      dispatch(setUser(updatedUser));
+      await dispatch(switchWorkspaceThunk(workspaceId)).unwrap();
       return { success: true };
     } catch (e: any) {
-      return { success: false, error: e?.message || 'Failed to switch organization' };
+      return { success: false, error: (typeof e === 'string' ? e : e?.message) || 'Failed to switch workspace' };
     }
   }, [dispatch]);
 
-  // Re-fetch /me and push it into Redux + localStorage. Use after a mutation
-  // the server applies to the current user's profile/org (e.g. renaming the
-  // active workspace) so every consumer of user.active_organization.* (navbar
-  // chip, org switcher) updates without waiting for the next background poll
-  // or a full page reload.
+  const reloadWorkspaces = useCallback(async (): Promise<void> => {
+    await dispatch(loadWorkspaces());
+  }, [dispatch]);
+
+  // Re-fetch /me and push it into Redux + localStorage, e.g. after a profile
+  // edit, so every consumer updates without a full page reload.
   const refreshUser = useCallback(async (): Promise<void> => {
     try {
       let validToken = await authService.getValidToken();
@@ -245,6 +258,11 @@ export function useAuth(): HookResult {
     }
   }, []);
 
+  const activeWorkspace = useMemo(
+    () => auth.workspaces?.find((w) => w.id === auth.activeWorkspaceId) ?? null,
+    [auth.workspaces, auth.activeWorkspaceId],
+  );
+
   return useMemo(() => ({
     user: auth.user,
     isAuthenticated: auth.isAuthenticated,
@@ -254,9 +272,13 @@ export function useAuth(): HookResult {
     register,
     logout,
     refreshToken,
-    switchOrganization,
+    workspaces: auth.workspaces ?? [],
+    activeWorkspace,
+    workspacesError: auth.workspacesError ?? null,
+    switchWorkspace,
+    reloadWorkspaces,
     refreshUser,
-  }), [auth.user, auth.isAuthenticated, auth.loading, auth.error, hydrating, login, register, logout, refreshToken, switchOrganization, refreshUser]);
+  }), [auth.user, auth.isAuthenticated, auth.loading, auth.error, auth.workspaces, auth.workspacesError, activeWorkspace, hydrating, login, register, logout, refreshToken, switchWorkspace, reloadWorkspaces, refreshUser]);
 }
 
 

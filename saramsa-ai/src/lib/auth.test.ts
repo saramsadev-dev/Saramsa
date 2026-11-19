@@ -22,22 +22,21 @@ function jsonResponse(body: unknown, init: { status?: number; ok?: boolean } = {
   } as Response
 }
 
-// A fake JWT with exp far in the future (year 9999). login() ultimately calls
-// getCurrentUser(token), which reads the token but doesn't validate it — and
-// setTokens() decodes the token's payload, so we need something parseable.
+// A fake JWT with exp far in the future (year 9999). setTokens() and the
+// expiry helpers decode the payload, so we need something parseable.
 const FAKE_ACCESS = 'header.' + btoa(JSON.stringify({ exp: 9999999999 })) + '.sig'
 const FAKE_REFRESH = 'header.' + btoa(JSON.stringify({ exp: 9999999999 })) + '.sig'
 
 const fakeUser = {
-  user_id: 'u-1',
+  id: 'u-1',
   email: 'lathiesh@corvusapp.com',
-  role: 'admin',
-  first_name: 'Lathiesh',
-  last_name: 'M',
-  is_staff: false,
-  active_organization_id: 'org-1',
-  active_organization: { id: 'org-1', name: 'Corvus' },
-  organizations: [{ id: 'org-1', name: 'Corvus' }],
+  firstName: 'Lathiesh',
+  lastName: 'M',
+  companyName: '',
+  companyUrl: '',
+  avatarUrl: '',
+  isPlatformAdmin: false,
+  createdAt: '2026-01-01T00:00:00Z',
 }
 
 beforeEach(() => {
@@ -53,20 +52,16 @@ afterEach(() => {
 
 describe('login() — happy path', () => {
   test('returns user + tokens and persists tokens to localStorage', async () => {
-    // ARRANGE: fetch is called twice during login():
-    //   1) POST /login    → returns access + refresh tokens
-    //   2) GET  /me       → returns user profile
+    // ARRANGE: POST /api/v1/auth/login returns both tokens and the user
     const fetchMock = vi.mocked(fetch)
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          success: true,
-          data: { access: FAKE_ACCESS, refresh: FAKE_REFRESH },
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({ success: true, data: fakeUser })
-      )
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        accessToken: FAKE_ACCESS,
+        refreshToken: FAKE_REFRESH,
+        tokenType: 'bearer',
+        user: fakeUser,
+      })
+    )
 
     // ACT
     const result = await login({
@@ -84,9 +79,9 @@ describe('login() — happy path', () => {
     expect(localStorage.getItem('sa_refresh_token')).toBe(FAKE_REFRESH)
 
     // ASSERT — fetch was called with correct URL + body
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     const [loginUrl, loginInit] = fetchMock.mock.calls[0]
-    expect(loginUrl).toMatch(/\/api\/auth\/login\/$/)
+    expect(loginUrl).toMatch(/\/api\/v1\/auth\/login$/)
     expect(loginInit?.method).toBe('POST')
     expect(JSON.parse(loginInit?.body as string)).toEqual({
       email: 'lathiesh@corvusapp.com',
@@ -99,7 +94,7 @@ describe('login() — error paths', () => {
   test('throws with status 401 when credentials are wrong', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse(
-        { error: 'Invalid credentials' },
+        { error: { code: 'unauthorized', message: 'Invalid credentials', details: {} } },
         { status: 401, ok: false }
       )
     )
@@ -119,7 +114,7 @@ describe('login() — error paths', () => {
   test('throws with status 500 on server error', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse(
-        { detail: 'Internal Server Error' },
+        { error: { code: 'internal_error', message: 'Internal Server Error', details: {} } },
         { status: 500, ok: false }
       )
     )
@@ -274,47 +269,30 @@ describe('isTokenExpiringSoon', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────
-// refreshAccessToken — pins PR #35's fix (persist rotated refresh) AND
-// the rotated-refresh contract on the backend side.
+// refreshAccessToken — POST /api/v1/auth/refresh {refreshToken}. The
+// backend does not rotate refresh tokens: the stored one is kept.
 // ─────────────────────────────────────────────────────────────────────
 
 describe('refreshAccessToken', () => {
   const FAKE_REFRESH = 'h.' + btoa(JSON.stringify({ exp: 9999999999 })) + '.s'
   const NEW_ACCESS = 'h.' + btoa(JSON.stringify({ exp: 9999999998 })) + '.s'
-  const NEW_REFRESH = 'h.' + btoa(JSON.stringify({ exp: 9999999997 })) + '.s'
 
-  test('persists the ROTATED refresh token when the backend returns one (PR #35)', async () => {
+  test('stores the new access token and keeps the refresh token', async () => {
     localStorage.setItem(REFRESH_TOKEN_KEY, FAKE_REFRESH)
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ access: NEW_ACCESS, refresh: NEW_REFRESH }),
+      json: async () => ({ accessToken: NEW_ACCESS, tokenType: 'bearer', user: fakeUser }),
     } as Response)
 
     const result = await refreshAccessToken()
     expect(result).toBe(NEW_ACCESS)
-    // The CRITICAL assertion: the rotated refresh from the response body
-    // is what gets persisted, NOT the old refresh. Before PR #35, this
-    // step was a no-op and users got silently logged out every ~1 hour
-    // once the backend's BLACKLIST_AFTER_ROTATION killed the old refresh.
-    expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe(NEW_REFRESH)
     expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(NEW_ACCESS)
-  })
-
-  test('falls back to the existing refresh when backend does not rotate', async () => {
-    // Some backend deploys may not have ROTATE_REFRESH_TOKENS on — the
-    // response then omits `refresh`. We must keep the existing refresh
-    // working in that case rather than nuking it.
-    localStorage.setItem(REFRESH_TOKEN_KEY, FAKE_REFRESH)
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ access: NEW_ACCESS }), // no `refresh`
-    } as Response)
-
-    await refreshAccessToken()
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe(FAKE_REFRESH)
-    expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(NEW_ACCESS)
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toMatch(/\/api\/v1\/auth\/refresh$/)
+    expect(JSON.parse(init?.body as string)).toEqual({ refreshToken: FAKE_REFRESH })
   })
 
   test('throws and clears tokens when refresh is missing', async () => {
@@ -333,15 +311,16 @@ describe('refreshAccessToken', () => {
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull()
   })
 
-  test('throws when backend returns 401 (refresh blacklisted)', async () => {
+  test('throws and clears tokens when backend returns 401 (refresh revoked)', async () => {
     localStorage.setItem(REFRESH_TOKEN_KEY, FAKE_REFRESH)
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: false,
       status: 401,
-      json: async () => ({ detail: 'Token is blacklisted' }),
+      json: async () => ({ error: { code: 'unauthorized', message: 'Token revoked', details: {} } }),
     } as Response)
 
     await expect(refreshAccessToken()).rejects.toThrow()
+    expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull()
   })
 })
 
@@ -369,7 +348,7 @@ describe('logout', () => {
       },
       writable: true,
     })
-    // logout() fires a fire-and-forget POST to /api/auth/logout/ — the
+    // logout() fires a fire-and-forget POST to /api/v1/auth/logout — the
     // global fetch mock from the top-level beforeEach is a bare vi.fn()
     // returning undefined, which breaks the .catch() chain. Override to
     // return a resolved Promise so the chain completes.
@@ -386,6 +365,7 @@ describe('logout', () => {
     setTokens({ access: 'a', refresh: 'r' })
     localStorage.setItem(USER_STORAGE_KEY, '{"id":"u1"}')
     const keysThatShouldBeCleared = [
+      'sa_workspace_id',
       'project_id',
       'selected_platform',
       'selected_project_name',
@@ -416,6 +396,14 @@ describe('logout', () => {
     for (const key of keysThatShouldBeCleared) {
       expect(localStorage.getItem(key)).toBeNull()
     }
+  })
+
+  test('revokes the refresh token server-side', () => {
+    setTokens({ access: 'a', refresh: 'r' })
+    logout()
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toMatch(/\/api\/v1\/auth\/logout$/)
+    expect(JSON.parse(init?.body as string)).toEqual({ refreshToken: 'r' })
   })
 
   test('redirects to /login when not already there', () => {

@@ -4,71 +4,50 @@ import { useEffect, useState } from "react";
 import { Bot, Loader2, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/apiRequest";
+import { endpoints } from "@/lib/endpoints";
+import { useAuth } from "@/lib/useAuth";
+import type { Page, PromptEntry } from "@/types/api";
 
-type PromptOverride = {
-  id: string;
-  prompt_type: string;
-  scope: string;
-  organizationId?: string | null;
-  content: string;
-};
-
-type OrganizationOption = {
-  id: string;
-  name: string;
-};
-
-type PromptSettingsPayload = {
-  available_prompt_types: string[];
-  organizations: OrganizationOption[];
-  platform_prompts: Record<string, PromptOverride>;
-  organization_prompts: Record<string, PromptOverride>;
-  selected_organization_id?: string | null;
-  default_prompts?: Record<string, string>;
-  default_prompts_errors?: Record<string, string>;
-};
+type Scope = "platform" | "organization";
 
 export function PromptSettingsPage() {
+  // The backend has no platform-wide workspace list yet, so the tenant
+  // picker offers the admin's own workspaces.
+  const { workspaces } = useAuth();
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [data, setData] = useState<PromptSettingsPayload | null>(null);
+  const [prompts, setPrompts] = useState<PromptEntry[] | null>(null);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<string>("");
   const [platformDrafts, setPlatformDrafts] = useState<Record<string, string>>({});
   const [organizationDrafts, setOrganizationDrafts] = useState<Record<string, string>>({});
 
-  const loadData = async (organizationId?: string) => {
+  const loadData = async (workspaceId?: string) => {
     try {
       setLoading(true);
       setError(null);
-      const query = organizationId ? `?organization_id=${encodeURIComponent(organizationId)}` : "";
-      const res = await apiRequest("get", `/auth/admin/prompts/${query}`, undefined, true);
-      // A success response with a missing/empty body must not crash the page.
-      const payload: PromptSettingsPayload = res.data?.data ?? ({} as PromptSettingsPayload);
-      setData(payload);
-      setSelectedOrganizationId(payload.selected_organization_id || organizationId || "");
-      const defaults = payload.default_prompts || {};
+      const res = await apiRequest(
+        "get",
+        endpoints.prompts.list(),
+        workspaceId ? { workspaceId } : undefined,
+      );
+      const items = (res.data as Page<PromptEntry>)?.items ?? [];
+      setPrompts(items);
       setPlatformDrafts(
         Object.fromEntries(
-          (payload.available_prompt_types || []).map((type) => [
-            type,
-            payload.platform_prompts?.[type]?.content || defaults[type] || "",
-          ]),
+          items.map((p) => [p.key, p.platformOverride?.content || p.defaultContent || ""]),
         ),
       );
       setOrganizationDrafts(
         Object.fromEntries(
-          (payload.available_prompt_types || []).map((type) => [
-            type,
-            payload.organization_prompts?.[type]?.content
-              || payload.platform_prompts?.[type]?.content
-              || defaults[type]
-              || "",
+          items.map((p) => [
+            p.key,
+            p.workspaceOverride?.content || p.platformOverride?.content || p.defaultContent || "",
           ]),
         ),
       );
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to load prompt settings.");
+      setError(err?.message || "Failed to load prompt settings.");
     } finally {
       setLoading(false);
     }
@@ -78,59 +57,49 @@ export function PromptSettingsPage() {
     loadData();
   }, []);
 
-  const savePrompt = async (scope: "platform" | "organization", promptType: string) => {
+  const savePrompt = async (scope: Scope, promptType: string) => {
     const key = `${scope}:${promptType}`;
     const content = scope === "platform" ? platformDrafts[promptType] : organizationDrafts[promptType];
 
     try {
       setSavingKey(key);
       setError(null);
-      await apiRequest(
-        "post",
-        "/auth/admin/prompts/",
-        {
-          scope,
-          prompt_type: promptType,
-          content,
-          organization_id: scope === "organization" ? selectedOrganizationId : undefined,
-        },
-        true,
-      );
-      await loadData(scope === "organization" ? selectedOrganizationId : selectedOrganizationId || undefined);
+      await apiRequest("put", endpoints.prompts.detail(promptType), {
+        content,
+        workspaceId: scope === "organization" ? selectedOrganizationId : null,
+      });
+      await loadData(selectedOrganizationId || undefined);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to save prompt.");
+      setError(err?.message || "Failed to save prompt.");
     } finally {
       setSavingKey(null);
     }
   };
 
-  const resetPrompt = async (scope: "platform" | "organization", promptType: string) => {
+  const resetPrompt = async (scope: Scope, promptType: string) => {
     const key = `reset:${scope}:${promptType}`;
     try {
       setSavingKey(key);
       setError(null);
-      const suffix =
-        `?scope=${encodeURIComponent(scope)}` +
-        `&prompt_type=${encodeURIComponent(promptType)}` +
-        (scope === "organization" ? `&organization_id=${encodeURIComponent(selectedOrganizationId)}` : "");
-      await apiRequest("delete", `/auth/admin/prompts/${suffix}`, undefined, true);
-      await loadData(scope === "organization" ? selectedOrganizationId : selectedOrganizationId || undefined);
+      await apiRequest("delete", endpoints.prompts.detail(promptType), undefined, true, false, {
+        params: scope === "organization" ? { workspaceId: selectedOrganizationId } : undefined,
+      });
+      await loadData(selectedOrganizationId || undefined);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to reset prompt.");
+      setError(err?.message || "Failed to reset prompt.");
     } finally {
       setSavingKey(null);
     }
   };
 
-  const renderPromptEditor = (scope: "platform" | "organization", promptType: string) => {
+  const renderPromptEditor = (scope: Scope, promptType: string) => {
     const drafts = scope === "platform" ? platformDrafts : organizationDrafts;
     const setDrafts = scope === "platform" ? setPlatformDrafts : setOrganizationDrafts;
     const value = drafts[promptType] || "";
     const saveKey = `${scope}:${promptType}`;
     const resetKey = `reset:${scope}:${promptType}`;
-    const hasOverride = scope === "platform"
-      ? !!data?.platform_prompts?.[promptType]
-      : !!data?.organization_prompts?.[promptType];
+    const entry = prompts?.find((p) => p.key === promptType);
+    const hasOverride = scope === "platform" ? !!entry?.platformOverride : !!entry?.workspaceOverride;
 
     return (
       <section key={`${scope}-${promptType}`} className="rounded-lg border border-border bg-card">
@@ -168,11 +137,6 @@ export function PromptSettingsPage() {
           </div>
         </div>
         <div className="px-6 py-5">
-          {data?.default_prompts_errors?.[promptType] && (
-            <p className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-              System default unavailable — saving an empty override could disable this prompt. ({data.default_prompts_errors[promptType]})
-            </p>
-          )}
           <textarea
             value={value}
             onChange={(e) => setDrafts((current) => ({ ...current, [promptType]: e.target.value }))}
@@ -193,7 +157,7 @@ export function PromptSettingsPage() {
     );
   }
 
-  if (!data) {
+  if (!prompts) {
     return null;
   }
 
@@ -232,9 +196,9 @@ export function PromptSettingsPage() {
             className="h-10 min-w-[280px] rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
           >
             <option value="">Select tenant workspace</option>
-            {data.organizations.map((organization) => (
-              <option key={organization.id} value={organization.id}>
-                {organization.name}
+            {workspaces.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                {workspace.name}
               </option>
             ))}
           </select>
@@ -244,7 +208,7 @@ export function PromptSettingsPage() {
       <div className="space-y-4">
         <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground px-1">Platform-wide prompts</h3>
         <div className="space-y-4">
-          {data.available_prompt_types.map((promptType) => renderPromptEditor("platform", promptType))}
+          {prompts.map((p) => renderPromptEditor("platform", p.key))}
         </div>
       </div>
 
@@ -252,7 +216,7 @@ export function PromptSettingsPage() {
         <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground px-1">Tenant-specific prompts</h3>
         {selectedOrganizationId ? (
           <div className="space-y-4">
-            {data.available_prompt_types.map((promptType) => renderPromptEditor("organization", promptType))}
+            {prompts.map((p) => renderPromptEditor("organization", p.key))}
           </div>
         ) : (
           <div className="rounded-lg border border-dashed border-border bg-card px-6 py-10 text-sm text-muted-foreground">

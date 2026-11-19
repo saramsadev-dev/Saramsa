@@ -4,7 +4,6 @@ import { useEffect, useState, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
 import {
-  analyzeComments,
   ingestFile,
   generateUserStories,
   fetchAnalysisHistory,
@@ -23,18 +22,21 @@ import {
   deleteAnalysisRun,
   cancelAnalysisTask,
   retriggerAnalysis,
-  setTaskIdForEntry,
   resolveAnalyzingTask,
   resumeInFlightTask,
+  startAnalysisRun,
+  loadDatasetComments,
+  isRunActive,
+  runHistoryStatus,
+  runToHistoryEntry,
 } from '../../../store/features/analysis/analysisSlice';
+import type { AnalysisRunOutcome } from '../../../store/features/analysis/analysisSlice';
 import type { AnalysisHistoryEntry } from '../../../store/features/analysis/analysisSlice';
 import {
-  ANALYZING_PREFIX,
   HISTORY_STATUS,
   isAnalyzingPlaceholder,
   isFetchableAnalysisId,
   makeAnalyzingId,
-  extractTaskIdFromPlaceholder,
   AnalysisLifecycleState,
 } from '@/lib/analysisConstants';
 import {
@@ -54,7 +56,9 @@ import {
 
 
 import type { AnalysisData } from '@/types/analysis';
-import { apiRequest } from '@/lib/apiRequest';
+import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
+import type { AnalysisRunSummary, Page } from '@/types/api';
 import { Check, Loader2, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { UploadPanel } from './UploadPanel';
@@ -63,7 +67,6 @@ import { SlackChannelPanel } from './SlackChannelPanel';
 import { AnalysisRunList } from './AnalysisRunList';
 import { InsightsPanel } from './InsightsPanel';
 import { WorkItemsPanel } from './WorkItemsPanel';
-// import { DynamicFilterBar } from '../../dashboard/DynamicFilterBar'; // TODO: Re-enable when filters are fully implemented
 
 // Local interface for the component
 interface LocalFeatureSentiment {
@@ -92,12 +95,13 @@ const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 function validateSelectedFile(file: File): { isValid: boolean; error?: string } {
   const name = file.name.toLowerCase();
   const isSupported = name.endsWith('.csv')
+    || name.endsWith('.xlsx')
     || name.endsWith('.json')
     || name.endsWith('.pdf')
     || name.endsWith('.txt')
     || name.endsWith('.docx');
   if (!isSupported) {
-    return { isValid: false, error: 'Please upload a CSV, JSON, PDF, TXT, or DOCX file.' };
+    return { isValid: false, error: 'Please upload a CSV, XLSX, JSON, PDF, TXT, or DOCX file.' };
   }
   if (file.size <= 0) {
     return { isValid: false, error: 'Selected file is empty.' };
@@ -118,7 +122,7 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const [editedKeywords, setEditedKeywords] = useState<{ [key: string]: string[] }>({});
   const [currentProjectId, setCurrentProjectId] = useState<string>("");
-  const [personalProjectId, setPersonalProjectId] = useState<string>('');
+  const [personalProjectId] = useState<string>('');
   const [isSwitchingAnalysis, setIsSwitchingAnalysis] = useState<boolean>(false);
 
   const analysisState = useSelector((state: RootState) => state.analysis);
@@ -135,7 +139,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
 
   const fetchingAnalysisById = loading;
 
-  const projectContext = null;
   const latestAnalysis = null;
 
   // Items stay visible until delete API succeeds.
@@ -224,87 +227,50 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     if (!currentProjectId) return;
     hydrationSweptRef.current = true;
 
-    const placeholderTaskId = isAnalyzingPlaceholder(selectedAnalysisId)
-      ? extractTaskIdFromPlaceholder(selectedAnalysisId)
+    // The run id behind an in-flight placeholder row (attached once the run exists).
+    const placeholderRunId = isAnalyzingPlaceholder(selectedAnalysisId)
+      ? analysisHistory.find(e => e.id === selectedAnalysisId)?.task_id ?? null
       : null;
 
     (async () => {
       try {
-        const resp = await apiRequest('get', '/insights/tasks/', undefined, true);
-        const list: any[] = resp?.data?.data?.tasks ?? [];
+        const resp = await apiRequest('get', endpoints.analysisRuns.list(currentProjectId), { limit: 20 });
+        const runs: AnalysisRunSummary[] = (resp.data as Page<AnalysisRunSummary>)?.items ?? [];
 
         // Branch A: existing-placeholder reconciliation.
-        if (placeholderTaskId) {
-          const match = list.find(t => t?.task_id === placeholderTaskId);
-          if (!match || ['SUCCESS', 'PARTIAL', 'FAILED', 'CANCELLED'].includes(match?.status)) {
+        if (placeholderRunId) {
+          const match = runs.find(r => r.id === placeholderRunId);
+          if (!match || !isRunActive(match.status)) {
             dispatch(resolveAnalyzingTask({
-              taskId: placeholderTaskId,
+              taskId: placeholderRunId,
               placeholderId: selectedAnalysisId as string,
-              historyStatus: match?.status === 'CANCELLED'
-                ? HISTORY_STATUS.CANCELLED
-                : match?.analysis_id && match?.status !== 'FAILED'
-                ? HISTORY_STATUS.COMPLETED
-                : HISTORY_STATUS.FAILED,
-              insightId: match?.analysis_id ? `insight_${match.analysis_id}` : null,
+              historyStatus: match ? runHistoryStatus(match.status) : HISTORY_STATUS.FAILED,
+              insightId: match?.id ?? null,
             }));
           }
-          // If still RUNNING/PENDING, branch B below will re-attach (the
-          // placeholder is for the same task and we want the polling pipeline
-          // running again).
+          // If still queued/running, branch B below re-attaches.
         }
 
-        // Branch B: cold-mount resume. Pick the newest non-terminal task for
-        // the current project. Skip if branch A already has the same task
-        // wired up via the placeholder.
-        const NON_TERMINAL = ['RUNNING', 'PENDING', 'STARTED', 'PROCESSING'];
-        const liveTaskForProject = list
-          .filter(t => t?.project_id === currentProjectId && NON_TERMINAL.includes(String(t?.status || '').toUpperCase()))
-          .sort((a, b) => String(b?.started_at || '').localeCompare(String(a?.started_at || '')))[0];
+        // Branch B: cold-mount resume of the newest queued/running run.
+        const liveRun = runs
+          .filter(r => isRunActive(r.status))
+          .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
 
-        if (liveTaskForProject && liveTaskForProject.task_id !== placeholderTaskId) {
-          const tid = liveTaskForProject.task_id as string;
-          const tempId = makeAnalyzingId(tid);
-          dispatch(prependToHistory({
-            id: tempId,
-            analysis_date: liveTaskForProject.started_at || new Date().toISOString(),
-            comments_count: Number(liveTaskForProject.comment_count ?? 0),
-            positive_pct: 0,
-            status: HISTORY_STATUS.ANALYZING,
-            file_name: liveTaskForProject.file_name || undefined,
-            task_id: tid,
-          }));
+        if (liveRun && liveRun.id !== placeholderRunId) {
+          const tempId = makeAnalyzingId(liveRun.id);
+          dispatch(prependToHistory({ ...runToHistoryEntry(liveRun), id: tempId }));
           dispatch(setSelectedAnalysisId(tempId));
-          // Re-attach to the running task: resumeInFlightTask re-polls to
-          // completion then refreshes history (which replaces the placeholder
-          // row); the "analyzing" status row drives the spinner meanwhile.
-          dispatch(resumeInFlightTask({ taskId: tid, projectId: currentProjectId }));
+          // resumeInFlightTask polls to completion then refreshes history
+          // (which replaces the placeholder row).
+          dispatch(resumeInFlightTask({ taskId: liveRun.id, projectId: currentProjectId }));
         }
       } catch {
-        // If the task-list endpoint is unreachable, leave state alone — the
-        // user will see the loader briefly and the next normal poll will
-        // reconcile. Better than wrongly clearing on a transient network
-        // hiccup.
+        // If the runs list is unreachable, leave state alone; the next poll
+        // reconciles.
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentProjectId, selectedAnalysisId, dispatch]);
-  /*
-  useEffect(() => {
-    const contextProjectId = projectContext?.project_id;
-    if (!contextProjectId) return;
-
-    if (projectContext?.is_draft) {
-      setPersonalProjectId(contextProjectId);
-    }
-
-    if (!currentProjectId) {
-      setCurrentProjectId(contextProjectId);
-    }
-
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('project_id', contextProjectId);
-    }
-  }, [projectContext]);
-  */
 
   useEffect(() => {
     if (!initialSelectedAnalysisId) return;
@@ -315,8 +281,6 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   }, [dispatch, initialSelectedAnalysisId]);
   const [wordCloudView, setWordCloudView] = useState<'split' | 'advanced'>('split');
   const [resultsTab, setResultsTab] = useState<'insights' | 'workitems'>('insights');
-  // const [dimensionFilters, setDimensionFilters] = useState<any[]>([]); // TODO: Re-enable when filters are fully implemented
-  // const [filteredStats, setFilteredStats] = useState<any>(null);
 
   // Memoize the localStorage-derived projectId and the projects-array lookup
   // for selectedProjectName. Without memoization, both run on every render —
@@ -336,17 +300,11 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     [projects, currentProjectId, projectId]
   );
   const slackAccount = useMemo(() => {
-    return integrationAccounts.find((account: any) => account.provider === 'slack' && account.status === 'active');
+    return integrationAccounts.find((account) => account.provider === 'slack');
   }, [integrationAccounts]);
   const slackDisplayName = useMemo(() => {
     if (!slackAccount) return null;
-    return (
-      slackAccount.metadata?.workspace ||
-      slackAccount.metadata?.team ||
-      slackAccount.metadata?.domain ||
-      slackAccount.displayName ||
-      null
-    );
+    return slackAccount.config?.teamName || slackAccount.displayName || null;
   }, [slackAccount]);
   // Derived loading states - use state machine instead of scattered flags
   const isTaskListLoading = useMemo(
@@ -476,63 +434,51 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   }, [currentLifecycleState, hasGeneratedWorkItems, isViewingActiveAnalysis]);
 
 
-  // Handle regeneration of analysis
+  // Save the edited feature keywords as a new feature-taxonomy version, then
+  // start a new analysis run on the same dataset so the results reflect them.
   const handleRegenerateAnalysis = async () => {
-    if (!loadedComments || loadedComments.length === 0) {
-      console.error('No comments available for regeneration');
-      
-        // Try to load comments from backend
-        const regenerationProjectId = currentProjectId || personalProjectId || '';
-        if (regenerationProjectId || !currentProjectId) {
-          try {
-            const queryParam = regenerationProjectId ? `project_id=${regenerationProjectId}` : 'is_personal=true';
-            const response = await apiRequest('get', `/insights/comments/?${queryParam}`, undefined, true);
-          if (response.data.success && response.data.data.comments && response.data.data.comments.length > 0) {
-            dispatch(setLoadedComments(response.data.data.comments));
-            if (!regenerationProjectId && response.data.data.project_id) {
-              setPersonalProjectId(response.data.data.project_id);
-            }
-            // Continue with regeneration using the loaded comments
-          } else {
-            alert('No comments found for this analysis. Please upload a file with comments first.');
-            return;
-          }
-        } catch (error: any) {
-          console.error('❌ Error loading comments from backend:', error);
-          console.error('Error details:', {
-            status: error.response?.status,
-            statusText: error.response?.statusText,
-            data: error.response?.data,
-            url: error.config?.url
-          });
-          alert('Failed to load comments from backend. Please try again or upload a new file.');
-          return;
-        }
-      } else {
-        alert('No project ID available. Please select a project first.');
-        return;
-      }
+    const pid = currentProjectId || projectId || '';
+    const datasetId = activeAnalysisData?.datasetId;
+    const features = activeAnalysisData?.analysisData?.features ?? [];
+    if (!pid || !datasetId || features.length === 0) {
+      alert('Select a finished analysis first.');
+      return;
     }
 
     try {
-      // Call the new backend endpoint for keyword updates and regeneration
-      const response = await apiRequest('post', '/feedback/keywords/update/', {
-        project_id: currentProjectId || personalProjectId || undefined,
-        updated_keywords: editedKeywords,
-        comments: loadedComments
-      }, true);
-
-      if (response.data.success) {
-        // Update the analysis data with the new results
-        dispatch(setAnalysisData(response.data));
-        
-        // Clear edited keywords after successful regeneration
-        setEditedKeywords({});
-        
-      }
+      await apiRequest('put', endpoints.productFeatures.taxonomy(pid), {
+        features: features.map((feature) => ({
+          key: feature.featureId,
+          name: feature.name,
+          description: feature.description,
+          keywords: editedKeywords[feature.name] ?? feature.keywords,
+        })),
+      });
+      setEditedKeywords({});
     } catch (error) {
-      console.error('Failed to regenerate analysis:', error);
-      alert('Failed to regenerate analysis. Please try again.');
+      alert(getApiErrorMessage(error, 'Failed to save the feature keywords.'));
+      return;
+    }
+
+    const tempId = makeAnalyzingId(String(Date.now()));
+    dispatch(setAnalysisData(null));
+    dispatch(setDeepAnalysis(null));
+    dispatch(clearCurrentProjectUserStories());
+    dispatch(prependToHistory({
+      id: tempId,
+      analysis_date: new Date().toISOString(),
+      comments_count: activeAnalysisData?.analysisData?.counts?.total ?? 0,
+      positive_pct: 0,
+      status: 'analyzing',
+    }));
+    dispatch(setSelectedAnalysisId(tempId));
+    try {
+      const result = await dispatch(startAnalysisRun({ projectId: pid, datasetId, placeholderId: tempId })).unwrap();
+      await applyAnalysisResult(result, tempId);
+    } catch (e: any) {
+      dispatch(removeFromHistory(tempId));
+      dispatch(setSelectedAnalysisId(null));
+      setTopError(typeof e === 'string' ? e : getApiErrorMessage(e, 'Analysis failed. Please try again.'));
     }
   };
 
@@ -597,184 +543,7 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     dispatch(setCurrentProjectUserStories([userStoryFromDeepAnalysis]));
   }, [dispatch, userStoryFromDeepAnalysis, currentProjectUserStories]);
   
-  /*
-  useEffect(() => {
-    if (!latestAnalysis) {
-      return;
-    }
 
-    const analysisId = latestAnalysis.analysis?.id;
-
-    // CRITICAL: If user is viewing a historical analysis and a new analysis completes,
-    // show notification but don't overwrite their current view
-    if (selectedAnalysisId && !isAnalyzingPlaceholder(selectedAnalysisId)) {
-      // Check if this is a newly completed analysis we haven't notified about
-      // BUG FIX: Add project check to prevent showing toast when switching projects
-      if (analysisId &&
-          lastProcessedAnalysisIdRef.current !== analysisId &&
-          latestAnalysis.exists &&
-          latestAnalysis.analysis?.projectId === currentProjectId) {
-        // Update the sidebar with the new completed analysis
-        const a = latestAnalysis.analysis;
-        const counts = a.analysisData?.counts ?? a.result?.counts ?? a.counts ?? {};
-        const total = Number(counts.total ?? 0);
-        const positive = Number(counts.positive ?? 0);
-
-        dispatch(prependToHistory({
-          id: analysisId,
-          analysis_date: a.createdAt || a.analysis_date || new Date().toISOString(),
-          comments_count: total,
-          positive_pct: total > 0 ? Math.round((positive / total) * 100) : 0,
-          status: 'completed',
-          name: a.name,
-        }));
-
-        // Toast notification removed per user request — analysis completion is
-        // already visible in sidebar history, no need for additional notification
-
-        lastProcessedAnalysisIdRef.current = analysisId;
-      }
-      return; // Don't overwrite the current view
-    }
-
-    // Skip if we've already processed this analysis
-    if (analysisId && lastProcessedAnalysisIdRef.current === analysisId) {
-      return;
-    }
-    if (latestAnalysis.exists && latestAnalysis.analysis) {
-      const a = latestAnalysis.analysis; // Extract the nested analysis data
-      // BUG FIX: Verify this analysis belongs to the current project to prevent showing stale data on project switch
-      if (a.projectId && a.projectId !== currentProjectId && a.projectId !== `project_${currentProjectId}`) {
-        return;
-      }
-      // The backend now returns data in the new format (analysisData field)
-      // Check if data is already in the correct frontend format
-      if (a.analysisData) {
-        // Data is already in the new format, use it directly
-        dispatch(setAnalysisData(a));
-        dispatch(setDeepAnalysis(a.userStories ? parseDeepAnalysis(a.userStories) : null));
-        lastProcessedAnalysisIdRef.current = a.id;
-        // Select this run in the sidebar and ensure it exists in history
-        // Don't overwrite if hydration sweeper set an analyzing placeholder after refresh
-        if (a.id && !isAnalyzingPlaceholder(selectedAnalysisId)) {
-          dispatch(setSelectedAnalysisId(a.id));
-          const counts = a.analysisData.counts ?? {};
-          const total = Number(counts.total ?? 0);
-          const positive = Number(counts.positive ?? 0);
-          dispatch(prependToHistory({
-            id: a.id,
-            analysis_date: a.createdAt || a.analysis_date || new Date().toISOString(),
-            comments_count: total,
-            positive_pct: total > 0 ? Math.round((positive / total) * 100) : 0,
-            status: 'completed',
-            name: a.name,
-          }));
-        }
-      } else if (a.result?.overall && a.result?.counts && a.result?.features !== undefined) {
-        // Data is nested under result field - normalize it and merge metadata
-        const normalized = normalizeAnalysis(a.result);
-        // Merge metadata from the analysis object
-        if (normalized) {
-          normalized.id = a.id || normalized.id;
-          normalized.projectId = a.projectId || normalized.projectId;
-          normalized.userId = a.userId || normalized.userId;
-          normalized.createdAt = a.createdAt || a.analysis_date || normalized.createdAt;
-          normalized.analysisType = a.analysis_type || normalized.analysisType;
-        }
-        dispatch(setAnalysisData(normalized));
-        dispatch(setDeepAnalysis(a.userStories ? parseDeepAnalysis(a.userStories) : null));
-        lastProcessedAnalysisIdRef.current = normalized?.id || a.id;
-      } else if (a.sentimentsummary && a.counts && a.featureasba !== undefined) {
-        // Data is in the old format, normalize it
-        const normalized = normalizeAnalysis(a);
-        dispatch(setAnalysisData(normalized));
-        dispatch(setDeepAnalysis(a.userStories ? parseDeepAnalysis(a.userStories) : null));
-        lastProcessedAnalysisIdRef.current = normalized?.id || a.id;
-      } else if (a.overall && a.counts && a.features !== undefined) {
-        // Fallback: data is in the old format, normalize it
-        const normalized = normalizeAnalysis(a);
-        dispatch(setAnalysisData(normalized));
-        dispatch(setDeepAnalysis(a.userStories ? parseDeepAnalysis(a.userStories) : null));
-        lastProcessedAnalysisIdRef.current = normalized?.id || a.id;
-      } else if (a.commentAnalysis) {
-        // Fallback: use commentAnalysis if available
-        const ca = Array.isArray(a.commentAnalysis)
-          ? (typeof a.commentAnalysis[0] === 'string' ? JSON.parse(a.commentAnalysis[0]) : a.commentAnalysis[0])
-          : a.commentAnalysis;
-        const normalized = normalizeAnalysis(ca);
-        dispatch(setAnalysisData(normalized));
-        dispatch(setDeepAnalysis(a.userStories ? parseDeepAnalysis(a.userStories) : null));
-        lastProcessedAnalysisIdRef.current = normalized?.id || a.id;
-      } else {
-        dispatch(setAnalysisData(null));
-        dispatch(setDeepAnalysis(null));
-        lastProcessedAnalysisIdRef.current = null;
-      }
-    } else {
-      dispatch(setAnalysisData(null));
-      dispatch(setDeepAnalysis(null));
-      lastProcessedAnalysisIdRef.current = null;
-    }
-  }, [latestAnalysis, dispatch, selectedAnalysisId]);
-  */
-
-  /*
-  useEffect(() => {
-    // CRITICAL: Don't process latestAnalysis work items if user has selected a specific historical analysis
-    // This prevents overwriting the selected analysis's work items with the latest analysis
-    if (selectedAnalysisId && !isAnalyzingPlaceholder(selectedAnalysisId)) {
-      return;
-    }
-
-    // BUG FIX: Verify this analysis belongs to the current project to prevent showing stale data on project switch
-    if (latestAnalysis?.analysis?.projectId &&
-        latestAnalysis.analysis.projectId !== currentProjectId &&
-        latestAnalysis.analysis.projectId !== `project_${currentProjectId}`) {
-      return;
-    }
-
-    if (latestAnalysis?.analysis?.userStories?.work_items) {
-      const workItems = latestAnalysis.analysis.userStories.work_items;
-      
-      // Convert work items to user stories format for compatibility
-      const userStoriesData = [{
-        id: `consolidated_${currentProjectId}`,
-        type: 'user_story',
-        userId: user?.id || user?.user_id || '',
-        projectId: currentProjectId,
-        process_template: latestAnalysis.analysis.userStories.process_template || 'Agile',
-        platform: latestAnalysis.analysis.userStories.platform || selectedPlatform || 'azure',
-        generated_at: latestAnalysis.analysis.userStories.generated_at,
-        work_items: workItems,
-        summary: latestAnalysis.analysis.userStories.summary || {},
-        comments_count: latestAnalysis.analysis.userStories.comments_count || 0
-      }];
-      
-      dispatch(setCurrentProjectUserStories(userStoriesData));
-      
-      // Also set deepAnalysis state for compatibility with existing logic
-      const deepAnalysisData = {
-        id: `consolidated_${currentProjectId}`,
-        type: 'user_story',
-        userId: user?.id || user?.user_id || '',
-        projectId: currentProjectId,
-        process_template: latestAnalysis.analysis.userStories.process_template || 'Agile',
-        platform: latestAnalysis.analysis.userStories.platform || selectedPlatform || 'azure',
-        generated_at: latestAnalysis.analysis.userStories.generated_at,
-        work_items: workItems,
-        work_items_by_feature: latestAnalysis.analysis.userStories.work_items_by_feature || {},
-        summary: latestAnalysis.analysis.userStories.summary || {},
-        comments_count: latestAnalysis.analysis.userStories.comments_count || 0
-      };
-      
-      dispatch(setDeepAnalysis(deepAnalysisData));
-    } else if (latestAnalysis && (!latestAnalysis.exists || !latestAnalysis.analysis)) {
-      // Clear user stories when no analysis data exists for the project
-      dispatch(clearCurrentProjectUserStories());
-      dispatch(setDeepAnalysis(null));
-    }
-  }, [latestAnalysis, currentProjectId, user, dispatch, selectedAnalysisId]);
-  */
 
   // Fetch projects and integration accounts on mount (guard against double-invoke in dev)
   useEffect(() => {
@@ -857,12 +626,14 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
 
     (async () => {
       try {
-        const result = await dispatch(fetchAnalysisById({ analysisId: selectedAnalysisId })).unwrap();
+        const result = await dispatch(fetchAnalysisById({
+          analysisId: selectedAnalysisId,
+          projectId: currentProjectId || projectId || undefined,
+        })).unwrap();
         // If the user switched again before this resolved, drop the result.
         if (controller.signal.aborted) return;
-        // Normalize to extract work_items from pipeline_work_items.
         if (result) {
-          dispatch(setAnalysisData(normalizeAnalysis(result)));
+          dispatch(setAnalysisData(result));
         }
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -922,40 +693,22 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     }
   }, [analysisData, deepAnalysis, dispatch]);
 
-  // Avoids calling this endpoint for brand new projects without uploads
+  // Load the comment texts of the displayed run's dataset.
   useEffect(() => {
-    const loadCommentsFromBackend = async () => {
-      if (!loadedComments && analysisData) {
-        const effectiveProjectId =
-          currentProjectId ||
-          projectId ||
-          personalProjectId ||
-          '';
-        const queryParam = effectiveProjectId
-          ? `project_id=${effectiveProjectId}`
-          : 'is_personal=true';
-        try {
-          const response = await apiRequest('get', `/insights/comments/?${queryParam}`, undefined, true);
-          if (response.data.success && response.data.data.comments) {
-            dispatch(setLoadedComments(response.data.data.comments));
-            if (!effectiveProjectId && response.data.data.project_id) {
-              setPersonalProjectId(response.data.data.project_id);
-            }
-          } else {
-          }
-        } catch (error: any) {
-          console.error('❌ Error loading comments from backend:', error);
-          console.error('Error details:', {
-            status: error?.response?.status || 'Unknown',
-            statusText: error?.response?.statusText || 'Unknown',
-            data: error?.response?.data || 'No data',
-            url: error?.config?.url || 'No URL',
-            message: error?.message || 'No message'
-          });
-        }
-      }
+    const pid = currentProjectId || projectId || '';
+    const datasetId = analysisData?.datasetId;
+    if (loadedComments || !pid || !datasetId) return;
+    let cancelled = false;
+    loadDatasetComments(pid, datasetId)
+      .then((comments) => {
+        if (!cancelled) dispatch(setLoadedComments(comments));
+      })
+      .catch((error) => {
+        console.error('Error loading comments:', getApiErrorMessage(error));
+      });
+    return () => {
+      cancelled = true;
     };
-    loadCommentsFromBackend();
   }, [loadedComments, projectId, currentProjectId, personalProjectId, analysisData, dispatch]);
 
 
@@ -970,52 +723,7 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
   }, [projectId, currentProjectId, initialProjectId]);
 
 
-  function parseDeepAnalysis(value: any): any {
-    try {
-      if (Array.isArray(value)) {
-        const first = value[0];
-        return typeof first === 'string' ? JSON.parse(first) : first;
-      }
-      if (typeof value === 'string') {
-        return JSON.parse(value);
-      }
-      return value;
-    } catch {
-      return value;
-    }
-  }
 
-  // TODO: Re-enable when filters are fully implemented
-  // Fetch filtered analysis when dimension filters change
-  // useEffect(() => {
-  //   const fetchFilteredData = async () => {
-  //     if (!selectedAnalysisId || dimensionFilters.length === 0) {
-  //       setFilteredStats(null);
-  //       return;
-  //     }
-  //
-  //     try {
-  //       const response = await apiRequest(
-  //         'post',
-  //         '/api/feedback/analysis/filtered/',
-  //         {
-  //           analysis_id: selectedAnalysisId,
-  //           filters: dimensionFilters
-  //         },
-  //         true
-  //       );
-  //
-  //       if (response.data?.data) {
-  //         setFilteredStats(response.data.data);
-  //       }
-  //     } catch (error) {
-  //       console.error('Failed to fetch filtered analysis:', error);
-  //       setFilteredStats(null);
-  //     }
-  //   };
-  //
-  //   fetchFilteredData();
-  // }, [dimensionFilters, selectedAnalysisId]);
 
   const handleCloudConnect = () => {
     if (typeof window !== 'undefined') {
@@ -1046,268 +754,68 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
     const tempId = makeAnalyzingId(String(Date.now()));
     const fileToSubmit = topFile;
     const fileName = fileToSubmit.name;
-    const lowerName = fileName.toLowerCase();
-    const effectiveProjectId = currentProjectId || personalProjectId || undefined;
-
-    // PDF/DOCX/CSV/JSON/XLSX: server-side extraction with dimension support
-    if (lowerName.endsWith('.pdf') || lowerName.endsWith('.docx') ||
-        lowerName.endsWith('.csv') || lowerName.endsWith('.xlsx') ||
-        lowerName.endsWith('.xls') || lowerName.endsWith('.json')) {
-      try {
-        setTopError(null);
-        dispatch(clearError());
-        setTopFile(null);
-        dispatch(prependToHistory({
-          id: tempId,
-          analysis_date: new Date().toISOString(),
-          comments_count: 0,
-          positive_pct: 0,
-          status: 'analyzing',
-          file_name: fileName,
-        }));
-        dispatch(setSelectedAnalysisId(tempId));
-
-        const result = await dispatch(ingestFile({
-          file: fileToSubmit,
-          projectId: effectiveProjectId,
-        })).unwrap();
-
-        await applyAnalysisResult(result, tempId);
-      } catch (e: any) {
-        dispatch(removeFromHistory(tempId));
-        // Reset selection: tempId is now an orphaned placeholder. Without this the
-        // upload box stays hidden (gated on !selectedAnalysisId) and the user is
-        // stranded with only the error banner.
-        dispatch(setSelectedAnalysisId(null));
-        const data = e?.response?.data;
-        const message =
-          (typeof data?.message === 'string' && data.message) ||
-          (typeof data?.error === 'string' && data.error) ||
-          (typeof data?.detail === 'string' && data.detail) ||
-          (Array.isArray(data?.errors) && data.errors[0]) ||
-          e?.message ||
-          'File ingestion failed. Please try again.';
-        setTopError(message);
-      }
+    const effectiveProjectId = currentProjectId || projectId || undefined;
+    if (!effectiveProjectId) {
+      setTopError('Select a project first.');
       return;
     }
 
     try {
       setTopError(null);
       dispatch(clearError());
-
-      // Load file data first
-      const text = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Failed to read file'));
-        reader.readAsText(fileToSubmit);
-      });
-
-      let comments: string[] = [];
-      if (lowerName.endsWith('.json')) {
-        try {
-          const parsed = JSON.parse(text);
-          if (Array.isArray(parsed)) {
-            comments = parsed.map(String).filter(Boolean);
-          } else if (Array.isArray(parsed.comments)) {
-            comments = parsed.comments.map(String).filter(Boolean);
-          }
-        } catch {
-          // ignore, will error below if empty
-        }
-      } else if (lowerName.endsWith('.txt')) {
-        // Strip UTF-8 BOM if present.
-        const stripped = text.startsWith('﻿') ? text.slice(1) : text;
-        comments = stripped
-          .split(/\r\n|\r|\n/)
-          .map(line => line.trim())
-          .filter(Boolean);
-      } else if (lowerName.endsWith('.csv')) {
-        // Parse CSV properly handling quoted fields (commas inside quotes)
-        const parseCSVLine = (line: string): string[] => {
-          const fields: string[] = [];
-          let current = '';
-          let inQuotes = false;
-          for (let i = 0; i < line.length; i++) {
-            const ch = line[i];
-            if (inQuotes) {
-              if (ch === '"' && line[i + 1] === '"') {
-                current += '"';
-                i++; // skip escaped quote
-              } else if (ch === '"') {
-                inQuotes = false;
-              } else {
-                current += ch;
-              }
-            } else {
-              if (ch === '"') {
-                inQuotes = true;
-              } else if (ch === ',') {
-                fields.push(current);
-                current = '';
-              } else {
-                current += ch;
-              }
-            }
-          }
-          fields.push(current);
-          return fields;
-        };
-
-        const lines = text.split(/\r?\n/).filter(Boolean);
-        if (lines.length > 0) {
-          const header = parseCSVLine(lines[0]).map(h => h.trim().toLowerCase());
-
-          // Try multiple column name patterns for feedback text
-          const possibleColumns = [
-            'feedback_text', 'feedback', 'comment', 'text',
-            'review', 'message', 'description', 'content'
-          ];
-
-          let commentIdx = -1;
-          for (const colName of possibleColumns) {
-            commentIdx = header.indexOf(colName);
-            if (commentIdx >= 0) break;
-          }
-
-          // If no match, find the column with longest average text (likely the feedback column)
-          if (commentIdx < 0 && lines.length > 2) {
-            const sampleRows = lines.slice(1, Math.min(6, lines.length));
-            const avgLengths = header.map((_, idx) => {
-              const sum = sampleRows.reduce((acc, line) => {
-                const cells = parseCSVLine(line);
-                return acc + (cells[idx]?.length || 0);
-              }, 0);
-              return sum / sampleRows.length;
-            });
-            commentIdx = avgLengths.indexOf(Math.max(...avgLengths));
-          }
-
-          if (commentIdx >= 0) {
-            comments = lines.slice(1)
-              .map(line => (parseCSVLine(line)[commentIdx] || '').trim())
-              .filter(Boolean);
-          }
-        }
-      }
-      
-      if (!comments.length) {
-        setTopError('No comments detected. Ensure JSON has a comments array, CSV has a comment column, or TXT has one comment per line.');
-        return;
-      }
-
-      dispatch(setLoadedComments(comments));
       setTopFile(null);
       dispatch(prependToHistory({
         id: tempId,
         analysis_date: new Date().toISOString(),
-        comments_count: comments.length,
+        comments_count: 0,
         positive_pct: 0,
         status: 'analyzing',
         file_name: fileName,
       }));
       dispatch(setSelectedAnalysisId(tempId));
 
-      const result = await dispatch(analyzeComments({
-        comments,
+      const result = await dispatch(ingestFile({
+        file: fileToSubmit,
         projectId: effectiveProjectId,
-        fileName,
+        placeholderId: tempId,
       })).unwrap();
 
       await applyAnalysisResult(result, tempId);
     } catch (e: any) {
       dispatch(removeFromHistory(tempId));
-      // Reset selection so the orphaned placeholder doesn't keep the upload box
-      // hidden (gated on !selectedAnalysisId) and strand the user on the error.
+      // Reset selection: tempId is now an orphaned placeholder. Without this the
+      // upload box stays hidden (gated on !selectedAnalysisId) and the user is
+      // stranded with only the error banner.
       dispatch(setSelectedAnalysisId(null));
-      const data = e?.response?.data;
-      const message =
-        (typeof data?.message === 'string' && data.message) ||
-        (typeof data?.error === 'string' && data.error) ||
-        (typeof data?.detail === 'string' && data.detail) ||
-        (Array.isArray(data?.errors) && data.errors[0]) ||
-        e?.message ||
-        'Analysis failed. Please try again.';
-      setTopError(message);
+      setTopError(typeof e === 'string' ? e : getApiErrorMessage(e, 'File ingestion failed. Please try again.'));
     }
   }
 
   // Replaces the optimistic "analyzing..." history entry (`tempId`) with
   // the resolved analysis state.
-  async function applyAnalysisResult(result: any, tempId: string) {
-    const payload = (result && (result.analysisData || result.sentimentsummary || result.featureasba))
-      ? result
-      : (result?.data || null);
+  async function applyAnalysisResult(result: AnalysisRunOutcome, tempId: string) {
+    const { run, analysisData: payload } = result;
 
-    if (!payload) {
-      dispatch(removeFromHistory(tempId));
-      return;
-    }
-
-    const resolvedProjectId = payload?.context?.project_id || payload?.projectId;
-    const isDraft = payload?.context?.is_draft;
-    if (resolvedProjectId) {
-      if (isDraft) {
-        setPersonalProjectId(resolvedProjectId);
-      }
-      if (!currentProjectId) {
-        setCurrentProjectId(resolvedProjectId);
-      }
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('project_id', resolvedProjectId);
-      }
-    }
-
-    dispatch(setAnalysisData(payload));
-
-    if ((result as any)?.taskId) {
-      dispatch(setTaskIdForEntry({ tempId, taskId: (result as any).taskId }));
-    }
+    dispatch(replaceInHistory({ oldId: tempId, entry: runToHistoryEntry(run) }));
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('usage-updated'));
     }
 
-    if (payload.id) {
-      // Use metadata from result if available, to keep the sidebar in sync.
-      const metadata = (result as any)?.metadata;
-      const counts = payload.analysisData?.counts ?? {};
-      const total = metadata?.comments_count ?? Number(counts.total ?? 0);
-      const positive = Number(counts.positive ?? 0);
-      const positivePct = metadata?.positive_pct ?? (total > 0 ? Math.round((positive / total) * 100) : 0);
-
-      dispatch(replaceInHistory({
-        oldId: tempId,
-        entry: {
-          id: payload.id,
-          analysis_date: metadata?.analysis_date ?? payload.createdAt ?? new Date().toISOString(),
-          comments_count: total,
-          positive_pct: positivePct,
-          status: 'completed',
-          name: metadata?.name ?? payload.name,
-        },
-      }));
-
-      // Swap selectedAnalysisId immediately to clear the "Analyzing feedback..."
-      // banner synchronously when analysis completes; work item generation
-      // continues in the background tracked by isGeneratingUserStories.
-      if (isAnalyzingPlaceholder(selectedAnalysisId) || selectedAnalysisId === tempId) {
-        dispatch(setSelectedAnalysisId(payload.id));
-      }
-
-      // Generate work items unconditionally for every completed analysis, so it
-      // still happens when the user has navigated away from this analysis.
-      generateWorkItemsFromAnalysis(payload).catch(e => {
-        console.error('Background work item generation failed:', e);
-      });
-    } else {
-      dispatch(removeFromHistory(tempId));
+    // Swap the selection from the placeholder to the run so the
+    // "Analyzing feedback..." banner clears as soon as the run finishes.
+    if (isAnalyzingPlaceholder(selectedAnalysisId) || selectedAnalysisId === tempId || selectedAnalysisId === run.id) {
+      dispatch(setSelectedAnalysisId(run.id));
+      dispatch(setAnalysisData(payload));
     }
 
-    if (payload.deepAnalysis) {
-      dispatch(setDeepAnalysis(payload.deepAnalysis));
-    }
+    if (result.cancelled) return;
+
+    // Generate work items for every finished analysis, so it still happens
+    // when the user has navigated away from this analysis.
+    generateWorkItemsFromAnalysis(payload).catch(e => {
+      console.error('Background work item generation failed:', e);
+    });
   }
 
   // Generate work items from analysis data
@@ -1318,22 +826,13 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
       
       // Ensure we have comments available
       let commentsToUse = loadedComments;
-      const effectiveProjectId = currentProjectId || personalProjectId || '';
-      if (!commentsToUse || commentsToUse.length === 0) {
+      const effectiveProjectId = currentProjectId || projectId || '';
+      if ((!commentsToUse || commentsToUse.length === 0) && effectiveProjectId && analysisData?.datasetId) {
         try {
-          const queryParam = effectiveProjectId
-            ? `project_id=${effectiveProjectId}`
-            : 'is_personal=true';
-          const response = await apiRequest('get', `/insights/comments/?${queryParam}`, undefined, true);
-          if (response.data.success && response.data.data.comments) {
-            commentsToUse = response.data.data.comments;
-            dispatch(setLoadedComments(commentsToUse));
-            if (!effectiveProjectId && response.data.data.project_id) {
-              setPersonalProjectId(response.data.data.project_id);
-            }
-          }
+          commentsToUse = await loadDatasetComments(effectiveProjectId, analysisData.datasetId);
+          dispatch(setLoadedComments(commentsToUse));
         } catch (error) {
-          console.error('❌ Error loading comments:', error);
+          console.error('Error loading comments:', getApiErrorMessage(error));
         }
       }
       
@@ -1380,7 +879,7 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
             scheduleTimeout(() => {
               dispatch(fetchUserStoriesByProject({
                 projectId: formattedProjectId,
-                userId: user.id || user.user_id
+                userId: user.id
               }));
             }, 1000);
           }
@@ -1466,7 +965,7 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
               scheduleTimeout(() => {
                 dispatch(fetchUserStoriesByProject({
                   projectId: formattedProjectId,
-                  userId: user.id || user.user_id
+                  userId: user.id
                 }));
               }, 1000);
             }
@@ -1508,7 +1007,7 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
               scheduleTimeout(() => {
                 dispatch(fetchUserStoriesByProject({
                   projectId: formattedProjectId,
-                  userId: user.id || user.user_id
+                  userId: user.id
                 }));
               }, 1000);
             }
@@ -1535,211 +1034,11 @@ export function DashboardComponent({ data, onProjectSelect, initialProjectId, in
         scheduleTimeout(() => {
           dispatch(fetchUserStoriesByProject({
             projectId: formattedProjectId,
-            userId: user.id || user.user_id
+            userId: user.id
           }));
         }, 1000);
       }
     }
-  }
-
-  // The analysis payload carries the SAME work items in up to three shapes:
-  //   narration.work_items / pipeline_work_items -> the LLM phrasing output,
-  //     only { title, description, candidate_id, business_value,
-  //     acceptance_criteria }
-  //   userStories.work_items -> the persisted candidate row, which also has
-  //     id, type, priority, status, push_status, feature_area, evidence...
-  // Always prefer the persisted shape. Taking the phrasing-only one left
-  // `priority`/`type` undefined (the badges rendered as empty 14x2px slivers),
-  // made the priority sort a no-op, stopped pushed items from greying out, and
-  // — worst — forced the `id` fallback below onto the `candidate_id` column,
-  // which is NOT what the review/approve/push endpoints look up (they filter
-  // on the row's own `id`).
-  function pickWorkItems(input: any): any[] {
-    const stories = input?.userStories ?? input?.user_stories;
-    const shapes = [stories?.work_items, input?.work_items, input?.pipeline_work_items];
-    const nonEmpty = shapes.filter((l: any) => Array.isArray(l) && l.length > 0);
-    // "Rich" = carries the fields the phrasing-only shape lacks.
-    return nonEmpty.find((l: any) => l[0]?.priority && l[0]?.id) ?? nonEmpty[0] ?? [];
-  }
-
-  // Normalize backend keys to frontend shape
-  function normalizeAnalysis(input: any): AnalysisData {
-    if (!input) return input as AnalysisData;
-    
-    
-    // If data is already in the new format (has analysisData field)
-    if (input.analysisData) {
-      const toNum = (v: any) => (typeof v === 'number' ? v : Number(v ?? 0));
-      
-      const normalized = {
-        id: input.id || `analysis_${Date.now()}`,
-        projectId: input.projectId || 'unknown',
-        userId: input.userId || 'anonymous',
-        createdAt: input.createdAt || new Date().toISOString(),
-        analysisType: input.analysisType || 'commentSentiment',
-        rawLlm: input.rawLlm || {},
-        analysisData: {
-          overall: {
-            positive: toNum(input.analysisData.overall?.positive),
-            negative: toNum(input.analysisData.overall?.negative),
-            neutral: toNum(input.analysisData.overall?.neutral),
-          },
-          counts: {
-            total: toNum(input.analysisData.counts?.total),
-            positive: toNum(input.analysisData.counts?.positive),
-            negative: toNum(input.analysisData.counts?.negative),
-            neutral: toNum(input.analysisData.counts?.neutral),
-          },
-          features: (input.analysisData.features || []).map((f: any) => ({
-            featureId: f.featureId || f.id || f.name,
-            name: f.name || f.feature,
-            description: f.description || '',
-            sentiment: {
-              positive: toNum(f.sentiment?.positive),
-              negative: toNum(f.sentiment?.negative),
-              neutral: toNum(f.sentiment?.neutral),
-            },
-            keywords: f.keywords || [],
-            comment_count: toNum(f.comment_count),
-            sample_comments: f.sample_comments,
-          })),
-          positive_keywords: input.analysisData.positive_keywords || [],
-          negative_keywords: input.analysisData.negative_keywords || [],
-        },
-        deepAnalysis: input.deepAnalysis,
-        // Cache-priming fields for the user-story-creation endpoint. Without
-        // these, devops_service re-runs the GPT narration even though celery
-        // already produced it. Tolerate either nesting (top-level vs inner).
-        narration: input.narration ?? input.analysisData.narration ?? null,
-        work_item_candidates:
-          input.work_item_candidates ?? input.analysisData.work_item_candidates ?? null,
-        // CRITICAL: Extract final work items (not just candidates!) and add id field
-        work_items: pickWorkItems(input).map((item: any) => ({
-          ...item,
-          id: item.id || item.candidate_id,  // Ensure each item has an id for React keys
-        })),
-        userStories: input.userStories ?? input.user_stories ?? null,
-      } as AnalysisData;
-
-      return normalized;
-    }
-
-    // If data is in the old format (has overall, counts, features at top level)
-    if (input.overall && input.counts && input.features !== undefined) {
-      const toNum = (v: any) => (typeof v === 'number' ? v : Number(v ?? 0));
-      
-      const normalized = {
-        id: `analysis_${Date.now()}`,
-        projectId: 'unknown',
-        userId: 'anonymous',
-        createdAt: new Date().toISOString(),
-        analysisType: 'commentSentiment',
-        rawLlm: input.raw_llm || {},
-        analysisData: {
-          overall: {
-            positive: toNum(input.overall.positive),
-            negative: toNum(input.overall.negative),
-            neutral: toNum(input.overall.neutral),
-          },
-          counts: {
-            total: toNum(input.counts.total),
-            positive: toNum(input.counts.positive),
-            negative: toNum(input.counts.negative),
-            neutral: toNum(input.counts.neutral || 0),
-          },
-          features: (input.features || []).map((f: any) => ({
-            featureId: f.featureId || f.id || f.name,
-            name: f.name || f.feature,
-            description: f.description || '',
-            sentiment: {
-              positive: toNum(f.sentiment?.positive),
-              negative: toNum(f.sentiment?.negative),
-              neutral: toNum(f.sentiment?.neutral),
-            },
-            keywords: f.keywords || [],
-            comment_count: toNum(f.comment_count),
-            sample_comments: f.sample_comments,
-          })),
-          positive_keywords: input.positive_keywords || [],
-          negative_keywords: input.negative_keywords || [],
-        },
-        deepAnalysis: input.deepAnalysis,
-        // Cache-priming fields for the user-story-creation endpoint (see other branch).
-        narration: input.narration ?? null,
-        work_item_candidates: input.work_item_candidates ?? null,
-        // CRITICAL: Extract final work items (not just candidates!) and add id field
-        work_items: pickWorkItems(input).map((item: any) => ({
-          ...item,
-          id: item.id || item.candidate_id,  // Ensure each item has an id for React keys
-        })),
-        userStories: input.userStories ?? input.user_stories ?? null,
-      } as AnalysisData;
-
-      return normalized;
-    }
-    
-    // Handle old format or commentAnalysis format
-    const toNum = (v: any) => (typeof v === 'number' ? v : Number(v ?? 0));
-    const sentiments = input.sentimentsummary || input.sentiment_summary || input.overall || {};
-    const features = input.featureasba || input.feature_asba || input.features || [];
-    const negatives = input.negativesummary || input.negative_summary || [];
-    const emojis = input.emojianalysis || input.emoji_analysis || undefined;
-    const posKeys = input.positivekeywords || input.positive_keywords || [];
-    const negKeys = input.negativekeywords || input.negative_keywords || [];
-    const counts = input.counts || input.count || { total: 0, positive: 0, negative: 0 };
-    
-    // Extract deepAnalysis from raw_llm.deep_chunks if available
-    let deepAnalysis = null;
-    if (input.raw_llm?.deep_chunks && input.raw_llm.deep_chunks.length > 0) {
-      try {
-        const deepChunk = input.raw_llm.deep_chunks[0];
-        if (typeof deepChunk === 'string') {
-          deepAnalysis = JSON.parse(deepChunk);
-        } else {
-          deepAnalysis = deepChunk;
-        }
-      } catch (e) {
-        console.error('Error parsing deep analysis:', e);
-      }
-    }
-    
-    return {
-      id: `analysis_${Date.now()}`,
-      projectId: 'unknown',
-      userId: 'anonymous',
-      createdAt: new Date().toISOString(),
-      analysisType: 'commentSentiment',
-      rawLlm: input.raw_llm || {},
-      analysisData: {
-        overall: {
-          positive: toNum(sentiments.positive),
-          negative: toNum(sentiments.negative),
-          neutral: toNum(sentiments.neutral),
-        },
-        counts: {
-          total: toNum(counts.total),
-          positive: toNum(counts.positive),
-          negative: toNum(counts.negative),
-          neutral: toNum(counts.neutral || 0),
-        },
-        features: (features || []).map((f: any) => ({
-          featureId: f.featureId || f.id || f.name,
-          name: f.feature || f.name,
-          description: f.description || '',
-          sentiment: {
-            positive: toNum(f.sentiment?.positive ?? f.sentiment_positive),
-            negative: toNum(f.sentiment?.negative ?? f.sentiment_negative),
-            neutral: toNum(f.sentiment?.neutral ?? f.sentiment_neutral),
-          },
-          keywords: f.keywords || [],
-          comment_count: toNum(f.comment_count),
-          sample_comments: f.sample_comments,
-        })),
-        positive_keywords: posKeys,
-        negative_keywords: negKeys,
-      },
-      deepAnalysis: deepAnalysis,
-    } as AnalysisData;
   }
 
   // Prepare chart data

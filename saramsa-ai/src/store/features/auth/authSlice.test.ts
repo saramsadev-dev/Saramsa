@@ -20,9 +20,13 @@ import authReducer, {
 const fakeUser = {
   id: 'u-1',
   email: 'lathiesh@corvusapp.com',
-  first_name: 'Lathiesh',
-  last_name: 'M',
-  role: 'admin',
+  firstName: 'Lathiesh',
+  lastName: 'M',
+  companyName: '',
+  companyUrl: '',
+  avatarUrl: '',
+  isPlatformAdmin: false,
+  createdAt: '2026-01-01T00:00:00Z',
 }
 
 // The expected initial state — pulled from authSlice.ts
@@ -31,6 +35,10 @@ const initialState = {
   isAuthenticated: false,
   loading: false,
   error: null,
+  workspaces: [],
+  activeWorkspaceId: null,
+  workspacesLoading: false,
+  workspacesError: null,
 }
 
 beforeEach(() => {
@@ -51,10 +59,9 @@ describe('authSlice — synchronous reducers', () => {
   test('logout clears user and isAuthenticated', () => {
     // ARRANGE: simulate a logged-in state
     const loggedInState = {
+      ...initialState,
       user: fakeUser,
       isAuthenticated: true,
-      loading: false,
-      error: null,
     }
 
     // ACT: dispatch logout

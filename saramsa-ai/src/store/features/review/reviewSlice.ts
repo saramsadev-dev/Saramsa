@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiRequest } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
 
 export interface ReviewCandidate {
   id: string;
@@ -78,14 +79,16 @@ export const fetchCandidates = createAsyncThunk<
   if (filters?.date_from) params.set('date_from', filters.date_from);
   if (filters?.date_to) params.set('date_to', filters.date_to);
 
-  const res = await apiRequest("get", `/work-items/review/?${params.toString()}`, undefined, true);
+  // TODO(work_items v1)
+  const res = await apiRequest("get", `${endpoints.legacyWorkItems.review()}?${params.toString()}`, undefined, true);
   return res.data?.data?.candidates || [];
 });
 
 export const fetchReviewStats = createAsyncThunk<ReviewStats, string>(
   'review/fetchStats',
   async (projectId) => {
-    const res = await apiRequest("get", `/work-items/review/stats/?project_id=${projectId}`, undefined, true);
+    // TODO(work_items v1)
+    const res = await apiRequest("get", `${endpoints.legacyWorkItems.reviewStats()}?project_id=${projectId}`, undefined, true);
     return res.data?.data;
   }
 );
@@ -94,7 +97,8 @@ export const approveCandidate = createAsyncThunk<
   any,
   { candidateId: string; projectId: string; edits?: Record<string, any> }
 >('review/approve', async ({ candidateId, projectId, edits }) => {
-  const res = await apiRequest('post', '/work-items/review/approve/', { candidate_id: candidateId, project_id: projectId, edits }, true);
+  // TODO(work_items v1)
+  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewApprove(), { candidate_id: candidateId, project_id: projectId, edits }, true);
   return { candidateId, data: res.data };
 });
 
@@ -102,7 +106,8 @@ export const dismissCandidate = createAsyncThunk<
   any,
   { candidateId: string; projectId: string; reason: string }
 >('review/dismiss', async ({ candidateId, projectId, reason }) => {
-  const res = await apiRequest('post', '/work-items/review/dismiss/', { candidate_id: candidateId, project_id: projectId, reason }, true);
+  // TODO(work_items v1)
+  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewDismiss(), { candidate_id: candidateId, project_id: projectId, reason }, true);
   return { candidateId, data: res.data };
 });
 
@@ -110,7 +115,8 @@ export const snoozeCandidate = createAsyncThunk<
   any,
   { candidateId: string; projectId: string; snoozeDays: number }
 >('review/snooze', async ({ candidateId, projectId, snoozeDays }) => {
-  const res = await apiRequest('post', '/work-items/review/snooze/', { candidate_id: candidateId, project_id: projectId, snooze_days: snoozeDays }, true);
+  // TODO(work_items v1)
+  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewSnooze(), { candidate_id: candidateId, project_id: projectId, snooze_days: snoozeDays }, true);
   return { candidateId, data: res.data };
 });
 
@@ -118,7 +124,8 @@ export const batchApprove = createAsyncThunk<
   any,
   { candidateIds: string[]; projectId: string }
 >('review/batchApprove', async ({ candidateIds, projectId }) => {
-  const res = await apiRequest('post', '/work-items/review/batch-approve/', { candidate_ids: candidateIds, project_id: projectId }, true);
+  // TODO(work_items v1)
+  const res = await apiRequest('post', endpoints.legacyWorkItems.reviewBatchApprove(), { candidate_ids: candidateIds, project_id: projectId }, true);
   return { candidateIds, data: res.data };
 });
 
@@ -132,9 +139,10 @@ export const mergeCandidates = createAsyncThunk<
   any,
   { sourceId: string; targetId: string; projectId: string }
 >('review/merge', async ({ sourceId, targetId, projectId }) => {
+  // TODO(work_items v1)
   const res = await apiRequest(
     'post',
-    '/work-items/review/merge/',
+    endpoints.legacyWorkItems.reviewMerge(),
     { source_candidate_id: sourceId, target_candidate_id: targetId, project_id: projectId },
     true,
   );

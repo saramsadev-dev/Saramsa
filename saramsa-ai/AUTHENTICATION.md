@@ -173,8 +173,13 @@ await manualRefresh();
 
 ### Environment Variables
 ```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 ```
+
+### Backend contract (`/api/v1`)
+- Login `POST /auth/login` returns `{accessToken, refreshToken, user}`; refresh `POST /auth/refresh {refreshToken}` returns a new `accessToken` (refresh tokens are not rotated); logout `POST /auth/logout {refreshToken}` revokes it.
+- Workspaces come from `GET /workspaces` (`isDefault` marks the user's default). The selected workspace id is stored as `sa_workspace_id` and sent as `X-Workspace-Id` on every request (`src/lib/apiRequest.ts`); switching calls `PUT /workspaces/{id}/default`.
+- Errors are `{error: {code, message, details}}`; the axios interceptor copies `error.message` onto the thrown error.
 
 ### Token Expiration Times
 - Access Token: 1 day (configurable in `tokenManager.ts`)

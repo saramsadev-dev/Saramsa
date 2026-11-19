@@ -5,7 +5,6 @@ import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import {
   Calendar, 
-  BarChart3, 
   ExternalLink, 
   MoreVertical, 
   Trash2,
@@ -206,13 +205,6 @@ export function ProjectCard({ project, onClick, onDelete, onEdit, onGoToProject,
             </div>
           )}
         </div>
-        
-        {project.metadata?.lastAnalysisAt && (
-          <div className="flex items-center gap-1 mb-2 text-xs text-muted-foreground">
-            <BarChart3 className="w-3 h-3" />
-            Last analyzed {formatDate(project.metadata.lastAnalysisAt)}
-          </div>
-        )}
         
         {/* Go to Project Button */}
         {onGoToProject && (

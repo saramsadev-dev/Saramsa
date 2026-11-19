@@ -3,17 +3,17 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from "@/store/store";
-import { fetchProjects, createProject } from "@/store/features/projects/projectsSlice";
+import { fetchProjects, createProject, updateProject } from "@/store/features/projects/projectsSlice";
+import {
+  createIntegrationAccount,
+  listExternalProjects,
+  type IntegrationAccount,
+} from "@/store/features/integrations/integrationsSlice";
 import { DevOpsFormPanel } from './DevOpsFormPanel';
-import { apiRequest } from '@/lib/apiRequest';
+import { getApiErrorMessage } from '@/lib/apiRequest';
+import type { ExternalProject } from '@/types/api';
 
-type AzureDevOpsProject = {
-  id: string;
-  name: string;
-  description?: string;
-  url?: string;
-  templateName?: string;
-};
+type AzureDevOpsProject = ExternalProject;
 
 interface AzureDevOpsIntegrationFormProps {
   onContinue: (projectId: string) => void;
@@ -59,34 +59,19 @@ export function AzureDevOpsIntegrationForm({ onContinue, onBack, targetProjectId
     const azureAccount = accounts.find(acc => acc.provider === 'azure');
     if (azureAccount) {
       setIsExistingIntegration(true);
-      setOrgName(azureAccount.metadata.organization || '');
+      setOrgName(azureAccount.config?.organization || '');
       fetchProjectsForExistingIntegration(azureAccount);
     }
   }, [accounts]);
 
-  const fetchProjectsForExistingIntegration = async (azureAccount: any) => {
+  const fetchProjectsForExistingIntegration = async (azureAccount: IntegrationAccount) => {
     setIsLoading(true);
     setError("");
 
     try {
-      const url = `/integrations/external/projects/?provider=azure&accountId=${azureAccount.id}`;
-      const projectsResponse = await apiRequest('get', url, undefined, true);
-
-      if (projectsResponse.data.success) {
-        setProjects(projectsResponse.data.data.projects || []);
-        setError('');
-      } else {
-        const errorMsg = projectsResponse.data.error || projectsResponse.data.detail || 'Failed to fetch projects';
-        setError(errorMsg);
-      }
-    } catch (error: any) {
-      if (error.response?.data?.error) {
-        setError(error.response.data.error);
-      } else if (error.response?.data?.detail) {
-        setError(error.response.data.detail);
-      } else {
-        setError('Failed to connect to Azure DevOps. Please check your credentials.');
-      }
+      setProjects(await listExternalProjects(azureAccount.id));
+    } catch (error) {
+      setError(getApiErrorMessage(error, 'Failed to load Azure DevOps projects.'));
     } finally {
       setIsLoading(false);
     }
@@ -118,6 +103,8 @@ export function AzureDevOpsIntegrationForm({ onContinue, onBack, targetProjectId
     }
   };
 
+  // Connect first (the backend checks the credentials and stores them); the
+  // accounts effect above then lists the projects through the new account.
   const handleFetchProjects = async () => {
     if (!orgName.trim() || !pat.trim()) {
       setError("Please provide both organization name and personal access token");
@@ -128,25 +115,14 @@ export function AzureDevOpsIntegrationForm({ onContinue, onBack, targetProjectId
     setError("");
 
     try {
-      const projectsResponse = await apiRequest('post', '/integrations/external/projects/', {
+      await dispatch(createIntegrationAccount({
         provider: 'azure',
-        organization: orgName,
-        pat_token: pat,
-      }, true);
-
-      if (projectsResponse.data.success) {
-        setProjects(projectsResponse.data.data.projects || []);
-        setError('');
-      } else {
-        setError(projectsResponse.data.error || 'Failed to fetch projects');
-      }
-    } catch (error: any) {
-      if (error.response?.data?.error) {
-        setError(error.response.data.error);
-      } else {
-        setError('Failed to connect to Azure DevOps. Please check your credentials.');
-      }
-    } finally {
+        organization: orgName.trim(),
+        token: pat.trim(),
+      })).unwrap();
+      setPat("");
+    } catch (error) {
+      setError(typeof error === 'string' ? error : getApiErrorMessage(error, 'Failed to connect to Azure DevOps. Please check your credentials.'));
       setIsLoading(false);
     }
   };
@@ -155,34 +131,15 @@ export function AzureDevOpsIntegrationForm({ onContinue, onBack, targetProjectId
     if (!selectedProject) return;
     const selectedProjectData = projects.find(p => p.id === selectedProject);
     try {
-      let integrationAccountId;
-
-      if (isExistingIntegration) {
-        const azureAccount = accounts.find(acc => acc.provider === 'azure');
-        if (!azureAccount) throw new Error('Azure integration not found');
-        integrationAccountId = azureAccount.id;
-      } else {
-        const integrationResponse = await apiRequest('post', '/integrations/azure/', {
-          organization: orgName,
-          pat_token: pat,
-          create_integration: true
-        }, true);
-
-        if (!integrationResponse.data.success) {
-          throw new Error(integrationResponse.data.error || 'Failed to create Azure integration');
-        }
-        integrationAccountId = integrationResponse.data.data.account.id;
-      }
+      const azureAccount = accounts.find(acc => acc.provider === 'azure');
+      if (!azureAccount) throw new Error('Azure integration not found');
 
       const azureExternalLink = {
-          provider: 'azure' as const,
-          integrationAccountId: integrationAccountId,
-          externalId: selectedProject,
-          url: `https://dev.azure.com/${orgName}/${selectedProjectData?.name}`,
-          status: 'ok',
-          lastSyncedAt: null,
-          syncMetadata: {}
-        };
+        provider: 'azure' as const,
+        integrationAccountId: azureAccount.id,
+        externalId: selectedProject,
+        url: selectedProjectData?.url || `https://dev.azure.com/${orgName}/${selectedProjectData?.name}`,
+      };
 
       if (currentSaramsaProject && normalizedTargetProjectId) {
         const nextExternalLinks = [
@@ -190,9 +147,10 @@ export function AzureDevOpsIntegrationForm({ onContinue, onBack, targetProjectId
           azureExternalLink,
         ];
 
-        await apiRequest('patch', `/integrations/projects/${normalizedTargetProjectId}/`, {
+        await dispatch(updateProject({
+          id: normalizedTargetProjectId,
           externalLinks: nextExternalLinks,
-        }, true);
+        })).unwrap();
         await dispatch(fetchProjects());
 
         onContinue(normalizedTargetProjectId);
@@ -208,7 +166,7 @@ export function AzureDevOpsIntegrationForm({ onContinue, onBack, targetProjectId
       const result = await dispatch(createProject(projectData)).unwrap();
       onContinue(result.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to create project');
+      setError(typeof e === 'string' ? e : e instanceof Error ? e.message : 'Failed to create project');
       throw e;
     }
   };

@@ -12,7 +12,7 @@ import {
   fetchExternalProjects,
   clearExternalProjects,
 } from "@/store/features/integrations/integrationsSlice";
-import { apiRequest } from "@/lib/apiRequest";
+import { createProject, fetchProjects } from "@/store/features/projects/projectsSlice";
 import { encryptProjectId } from "@/lib/encryption";
 import { motion } from "framer-motion";
 import {
@@ -37,8 +37,28 @@ import {
 import { SlackIntegrationForm } from "@/components/ui/settings/SlackIntegrationForm";
 import { DashboardIntegrationModal } from "@/components/ui/dashboard/DashboardIntegrationModal";
 import { BaseModal } from "@/components/ui/modals/BaseModal";
-import { getProviderPlatformKey, isWorkProvider } from "@/lib/providers";
-import type { IntegrationAccount } from "@/store/features/integrations/integrationsSlice";
+import { isWorkProvider } from "@/lib/providers";
+import type { ExternalProject, IntegrationAccount } from "@/store/features/integrations/integrationsSlice";
+
+// `slack_error` codes of the Slack OAuth callback redirect.
+const SLACK_ERROR_MESSAGES: Record<string, string> = {
+  invalid_state: "The Slack sign-in link expired or was already used. Please try connecting again.",
+  access_denied: "Slack access was cancelled.",
+  forbidden: "Only workspace owners and admins can connect Slack.",
+  oauth_failed: "Slack could not complete the connection. Please try again.",
+  not_configured: "Slack is not configured on this server.",
+};
+
+/** Browser URL of the connected account, when the config names one. */
+function accountUrl(account: IntegrationAccount): string | null {
+  if (account.provider === "azure" && account.config?.organization) {
+    return `https://dev.azure.com/${account.config.organization}`;
+  }
+  if (account.provider === "jira" && account.config?.domain) {
+    return `https://${account.config.domain}`;
+  }
+  return null;
+}
 import { Button } from "@/components/ui/button";
 
 export function IntegrationsPage() {
@@ -49,6 +69,7 @@ export function IntegrationsPage() {
     loading,
     error,
     testingConnection,
+    testResults,
     externalProjects,
     fetchingProjects,
   } = useSelector((state: RootState) => state.integrations);
@@ -85,7 +106,8 @@ export function IntegrationsPage() {
         setSlackMessage("Slack workspace connected successfully!");
         window.history.replaceState({}, "", window.location.pathname);
       } else if (params.get("slack_error")) {
-        setSlackMessage(`Slack connection failed: ${params.get("slack_error")}`);
+        const code = params.get("slack_error") || "";
+        setSlackMessage(`Slack connection failed: ${SLACK_ERROR_MESSAGES[code] ?? code}`);
         window.history.replaceState({}, "", window.location.pathname);
       }
     }
@@ -137,12 +159,19 @@ export function IntegrationsPage() {
     }
   };
 
-  const handleCreateOrNavigateToProject = async (project: any) => {
+  const handleCreateOrNavigateToProject = async (project: ExternalProject) => {
     setCreatingProject(project.id);
 
+    const openProject = (projectId: string) => {
+      localStorage.setItem("project_id", projectId);
+      localStorage.setItem("selected_project_name", project.name);
+      router.push(`/projects/${encryptProjectId(projectId)}/dashboard/`);
+    };
+
     try {
-      const account = accounts.find((acc) => acc.provider === project.provider);
-      if (!account) {
+      const provider = project.provider;
+      const account = accounts.find((acc) => acc.provider === provider);
+      if (!account || !provider || !isWorkProvider(provider)) {
         throw new Error("Integration account not found");
       }
 
@@ -153,71 +182,49 @@ export function IntegrationsPage() {
         linear: "Linear",
       };
 
-      // Create the project using the same endpoint as config pages
-      const res = await apiRequest(
-        "post",
-        "/integrations/projects/create/",
-        {
-          project_name: project.name,
-          description: `Imported from ${providerDisplayName[project.provider] || project.provider}`,
-          platform: isWorkProvider(project.provider)
-            ? getProviderPlatformKey(project.provider)
-            : project.provider,
-          external_project_id: project.id,
-          external_url: project.url || "",
-          integration_account_id: account.id,
-          ...(project.provider === "jira" &&
-            project.key && { jira_project_key: project.key }),
-          ...(project.provider === "linear" &&
-            project.key && { linear_team_key: project.key }),
-          ...(project.provider === "azure" &&
-            project.templateName && {
-              azure_process_template: project.templateName,
-            }),
-          ...(project.provider === "asana" && {
-            asana_workspace_gid: account.metadata?.workspaceGid,
-            asana_workspace_name: account.metadata?.workspaceName,
-          }),
-        },
-        true
-      );
-
-      if (!res.data.success) {
-        throw new Error(res.data.detail || res.data.error || "Failed to create project");
+      try {
+        const created = await dispatch(
+          createProject({
+            name: project.name,
+            description: `Imported from ${providerDisplayName[provider] || provider}`,
+            externalLinks: [
+              {
+                provider,
+                externalId: project.id,
+                externalKey: project.key,
+                url: project.url,
+                integrationAccountId: account.id,
+              },
+            ],
+          })
+        ).unwrap();
+        openProject(created.id);
+      } catch (createError) {
+        // 409: already linked to a project in this workspace; open that one.
+        const projects = await dispatch(fetchProjects()).unwrap();
+        const existing = projects.find((p) =>
+          p.externalLinks.some((l) => l.provider === provider && l.externalId === project.id)
+        );
+        if (!existing) throw createError;
+        openProject(existing.id);
       }
-
-      const payload = res.data?.data ?? {};
-      const createdProject = payload.project ?? payload;
-
-      if (!createdProject?.id) {
-        throw new Error("Project created but response did not include a project id");
-      }
-
-      // Store project info in localStorage for compatibility
-      localStorage.setItem("project_id", createdProject.id);
-      localStorage.setItem("selected_project_name", project.name);
-
-      // Handle both new project creation and existing project navigation
-      if (payload.already_exists || res.data.already_exists) {
-        console.log("Project already exists, navigating to existing project");
-      } else {
-        console.log("Project created successfully, navigating to dashboard");
-      }
-
-      // Navigate to project dashboard
-      const encryptedProjectId = encryptProjectId(createdProject.id);
-      router.push(`/projects/${encryptedProjectId}/dashboard/`);
     } catch (error: any) {
       console.error("Failed to create/navigate to project:", error);
       alert(
         `Failed to create/navigate to project: ${
-          error.message || "Unknown error"
+          (typeof error === "string" ? error : error?.message) || "Unknown error"
         }`
       );
       router.push("/projects/");
     } finally {
       setCreatingProject(null);
     }
+  };
+
+  const accountStatus = (accountId: string): string => {
+    const result = testResults[accountId];
+    if (!result) return "active";
+    return result.ok ? "active" : "error";
   };
 
   const getStatusIcon = (status: string) => {
@@ -438,25 +445,31 @@ export function IntegrationsPage() {
                         <h3 className="font-semibold text-foreground dark:text-foreground">
                           {account.displayName}
                         </h3>
-                        {getStatusIcon(account.status)}
+                        {getStatusIcon(accountStatus(account.id))}
                       </div>
                       <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground dark:text-muted-foreground">
                         <span>{getProviderLabel(account.provider)}</span>
                         <span>|</span>
                         <span>
                           Connected{" "}
-                          {new Date(account.savedAt).toLocaleDateString()}
+                          {new Date(account.createdAt).toLocaleDateString()}
                         </span>
-                        {account.metadata?.organization && (
+                        {account.config?.organization && (
                           <>
                             <span>|</span>
-                            <span>{account.metadata.organization}</span>
+                            <span>{account.config.organization}</span>
                           </>
                         )}
-                        {account.metadata?.domain && (
+                        {account.config?.domain && (
                           <>
                             <span>|</span>
-                            <span>{account.metadata.domain}</span>
+                            <span>{account.config.domain}</span>
+                          </>
+                        )}
+                        {(account.config?.workspaceName || account.config?.teamName) && (
+                          <>
+                            <span>|</span>
+                            <span>{account.config.workspaceName || account.config.teamName}</span>
                           </>
                         )}
                       </div>
@@ -494,9 +507,9 @@ export function IntegrationsPage() {
                       Test
                     </Button>
 
-                    {account.metadata?.baseUrl && (
+                    {accountUrl(account) && (
                       <a
-                        href={account.metadata?.baseUrl}
+                        href={accountUrl(account) ?? undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-2 px-3 py-2 text-sm border-2 border-saramsa-brand/20 hover:border-saramsa-brand/40 hover:bg-saramsa-brand/10 transition-all duration-300 rounded-xl"
@@ -517,22 +530,17 @@ export function IntegrationsPage() {
                   </div>
                 </div>
 
-                {/* Scopes */}
-                <div className="mt-4 pt-4 border-t border-border/60 dark:border-border/60">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground dark:text-muted-foreground">
-                    <span className="font-medium">Permissions:</span>
-                    <div className="flex gap-2 flex-wrap">
-                      {(account.scopes || []).map((scope) => (
-                        <span
-                          key={scope}
-                          className="px-2 py-1 bg-saramsa-brand/10 text-saramsa-brand rounded text-xs font-medium"
-                        >
-                          {scope}
-                        </span>
-                      ))}
-                    </div>
+                {testResults[account.id] && (
+                  <div className="mt-4 pt-4 border-t border-border/60 dark:border-border/60">
+                    <p
+                      className={`text-sm ${
+                        testResults[account.id].ok ? "text-green-600" : "text-destructive"
+                      }`}
+                    >
+                      {testResults[account.id].message}
+                    </p>
                   </div>
-                </div>
+                )}
               </motion.div>
             ))}
           </div>
@@ -619,18 +627,10 @@ export function IntegrationsPage() {
                               </span>
                             </div>
                           )}
-                          {project.templateName && (
-                            <div className="flex items-center gap-1">
-                              <Users className="w-3 h-3" />
-                              <span className="px-2 py-1 bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 rounded">
-                                {project.templateName}
-                              </span>
-                            </div>
-                          )}
                           <div className="flex items-center gap-1">
                             <Cloud className="w-3 h-3" />
                             <span className="capitalize">
-                              {(project as any).provider === "asana" ? "Asana" : (project as any).provider}
+                              {project.provider === "asana" ? "Asana" : project.provider}
                             </span>
                           </div>
                         </div>

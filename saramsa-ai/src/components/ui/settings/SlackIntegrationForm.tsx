@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Loader2, MessageSquare } from "lucide-react";
-import { apiRequest } from "@/lib/apiRequest";
+import { apiRequest, getApiErrorMessage } from "@/lib/apiRequest";
+import { endpoints } from "@/lib/endpoints";
 import { BaseModal } from "@/components/ui/modals/BaseModal";
 import { Button } from "@/components/ui/button";
 
@@ -19,15 +20,15 @@ export function SlackIntegrationForm({ onClose, onSuccess }: SlackIntegrationFor
     setConnecting(true);
     setError(null);
     try {
-      const res = await apiRequest("get", "/integrations/slack/oauth/start/", undefined, true);
-      const oauthUrl = res.data?.data?.oauth_url;
+      const res = await apiRequest("get", endpoints.integrations.slackOauthStart());
+      const oauthUrl = res.data?.authorizeUrl;
       if (!oauthUrl) {
         throw new Error("Failed to get OAuth URL from server");
       }
       // Redirect to Slack OAuth page
       window.location.href = oauthUrl;
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || "Failed to start Slack connection");
+      setError(getApiErrorMessage(err, "Failed to start Slack connection"));
       setConnecting(false);
     }
   };

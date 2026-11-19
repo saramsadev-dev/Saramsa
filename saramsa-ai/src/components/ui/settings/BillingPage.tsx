@@ -7,11 +7,11 @@ import {
   createStripeBillingPortalSession,
   createStripeCheckoutSession,
   getStripeSubscriptionStatus,
-  type SubscriptionStatus,
+  type Subscription,
 } from "@/lib/billingService";
 
 export function BillingPage() {
-  const [status, setStatus] = useState<SubscriptionStatus | null>(null);
+  const [status, setStatus] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<"checkout" | "portal" | null>(null);
@@ -35,8 +35,8 @@ export function BillingPage() {
     try {
       setActionLoading("checkout");
       const data = await createStripeCheckoutSession();
-      if (data?.checkout_url) {
-        window.location.href = data.checkout_url;
+      if (data?.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
       }
     } catch (e: any) {
       setError(e?.message || "Failed to start checkout.");
@@ -49,8 +49,8 @@ export function BillingPage() {
     try {
       setActionLoading("portal");
       const data = await createStripeBillingPortalSession();
-      if (data?.portal_url) {
-        window.location.href = data.portal_url;
+      if (data?.portalUrl) {
+        window.location.href = data.portalUrl;
       }
     } catch (e: any) {
       setError(e?.message || "Failed to open billing portal.");
@@ -59,12 +59,12 @@ export function BillingPage() {
     }
   };
 
-  const isSubscribed = !!status?.is_subscribed;
+  const isSubscribed = !!status?.isActive;
   const statusLabel = loading
     ? "Loading…"
     : isSubscribed
-      ? `Active · ${status?.subscription_status ?? "subscribed"}`
-      : `Not active · ${status?.subscription_status || "inactive"}`;
+      ? `Active · ${status?.status || "subscribed"}`
+      : `Not active · ${status?.status || "inactive"}`;
 
   return (
     <div className="space-y-8">

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Zap } from "lucide-react";
-import { getUsage, type UsageData } from "@/lib/billingService";
+import { getUsage, type UsageSummary } from "@/lib/billingService";
 
 function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -11,7 +11,7 @@ function formatTokens(n: number): string {
 }
 
 export function UsageBadge() {
-  const [usage, setUsage] = useState<UsageData | null>(null);
+  const [usage, setUsage] = useState<UsageSummary | null>(null);
 
   const fetchUsage = useCallback(() => {
     getUsage()
@@ -42,8 +42,7 @@ export function UsageBadge() {
 
   if (!usage) return null;
 
-  const { llm_tokens_used } = usage.usage;
-  const { llm_token_limit } = usage.limits;
+  const { used: llm_tokens_used, limit: llm_token_limit } = usage.llmTokens;
   const pct = llm_token_limit > 0 ? (llm_tokens_used / llm_token_limit) * 100 : 0;
   const barColor =
     pct >= 90 ? "bg-destructive" : pct >= 70 ? "bg-yellow-500" : "bg-saramsa-brand";

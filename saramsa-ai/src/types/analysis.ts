@@ -1,11 +1,16 @@
+/**
+ * UI shape of an analysis run, built from the `/api/v1` run by
+ * `runToAnalysisData` (store/features/analysis/analysisSlice.ts).
+ * Sentiment values are percentages (0-100).
+ */
+
 export type SentimentBreakdown = {
   positive: number;
   negative: number;
   neutral: number;
 };
 
-// An example comment with the LLM's short rationale for its classification.
-// Older analyses stored plain strings, so consumers must handle both shapes.
+// An example comment, optionally with the model's short rationale.
 export type EvidenceComment = {
   text: string;
   rationale?: string;
@@ -20,6 +25,7 @@ export type SampleComments = {
 };
 
 export type FeatureSentiment = {
+  /** The feature's taxonomy key. */
   featureId: string;
   name: string;
   description: string;
@@ -29,38 +35,26 @@ export type FeatureSentiment = {
   sample_comments?: SampleComments;
 };
 
-export type EmojiAnalysis = {
-  overallsentiment: 'Positive' | 'Negative' | 'Neutral';
-  topemojis?: string[];
-};
-
-export type ActionItems = {
-  featurerequests?: Array<{ feature: string; request: string }>;
-  bugs?: Array<{ feature: string; issue: string }>;
-  changerequests?: Array<{ feature: string; request: string }>;
-};
-
 export type AnalysisData = {
+  /** The analysis run id. */
   id: string;
   projectId: string;
-  userId: string;
+  /** The feedback dataset the run analysed. */
+  datasetId: string | null;
+  name?: string;
+  status?: string;
   createdAt: string;
-  analysisType: string;
-  rawLlm: any;
+  completedAt?: string | null;
+  /** Narrated findings of the run. */
   insights?: string[];
-  dimensions?: Array<Record<string, any>>;
+  /** `{attribute: {value: count}}` over the run's classified comments. */
+  dimensions?: Record<string, Record<string, number>>;
   analysisData: {
     overall: SentimentBreakdown;
     counts: { total: number; positive: number; negative: number; neutral: number };
     features: FeatureSentiment[];
-    positive_keywords: Array<{ keyword: string; sentiment: number }>;
-    negative_keywords: Array<{ keyword: string; sentiment: number }>;
-    pipeline_metadata?: {
-      processing_time?: number;
-      model_info?: any;
-      unmapped_percentage?: number;
-      confidence_distribution?: Record<string, number>;
-    } | null;
+    positive_keywords: string[];
+    negative_keywords: string[];
   };
   deepAnalysis?: {
     work_items?: any[];
@@ -70,12 +64,6 @@ export type AnalysisData = {
     generated_at?: string;
     comments_count?: number;
   };
-  analysis_date?: string;
-  total_comments_analyzed?: number;
-  // Cache-priming fields for the user-story-creation endpoint. Populated by the
-  // celery pipeline so the work-item endpoint can reuse this narration instead
-  // of re-running GPT. Stay typed `any` because the shape mirrors the backend
-  // narration_service response which evolves independently.
-  narration?: any;
-  work_item_candidates?: any[];
+  /** Work items attached to this analysis (filled by the work-items flow, not by the run). */
+  work_items?: any[];
 };

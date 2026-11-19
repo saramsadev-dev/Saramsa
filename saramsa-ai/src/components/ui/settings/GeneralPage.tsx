@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { apiRequest } from "@/lib/apiRequest";
+import { endpoints } from "@/lib/endpoints";
+import type { ApiUser } from "@/types/api";
 
 type Profile = {
   email?: string;
-  first_name?: string;
-  last_name?: string;
+  firstName?: string;
+  lastName?: string;
 };
 
 export function GeneralPage() {
@@ -17,12 +19,12 @@ export function GeneralPage() {
   useEffect(() => {
     (async () => {
       try {
-        const me = await apiRequest("get", "/auth/me/", undefined, true);
-        const payload = me.data?.data || me.data || {};
+        const me = await apiRequest("get", endpoints.me());
+        const payload = me.data as ApiUser;
         setProfile({
           email: payload.email || "",
-          first_name: payload.first_name || "",
-          last_name: payload.last_name || "",
+          firstName: payload.firstName || "",
+          lastName: payload.lastName || "",
         });
       } catch {
         setProfile({});
@@ -32,7 +34,7 @@ export function GeneralPage() {
     })();
   }, []);
 
-  const fullName = `${profile.first_name || ""} ${profile.last_name || ""}`.trim();
+  const fullName = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
 
   return (
     <div className="space-y-8">

@@ -1,33 +1,11 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { apiRequest } from '@/lib/apiRequest';
-import { getProviderPlatformKey, type WorkProvider } from '@/lib/providers';
+import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
+import type { WorkProvider } from '@/lib/providers';
+import type { ApiProject, Page, ProjectExternalLink } from '@/types/api';
 
-export interface ProjectExternalLink {
-  provider: WorkProvider;
-  integrationAccountId: string;
-  externalId: string;
-  url: string;
-  status: 'ok' | 'degraded' | 'error';
-  lastSyncedAt?: string;
-}
-
-export interface Project {
-  id: string;
-  name: string;
-  description?: string;
-  userId: string;
-  createdAt: string;
-  updatedAt: string;
-  lastViewedAt?: string | null;
-  externalLinks: ProjectExternalLink[];
-  status?: string;
-  type?: string;
-  metadata?: {
-    totalComments?: number;
-    lastAnalysisAt?: string;
-    analysisStatus?: 'pending' | 'completed' | 'error';
-  };
-}
+export type { ProjectExternalLink };
+export type Project = ApiProject;
 
 export interface ProjectsState {
   projects: Project[];
@@ -47,85 +25,74 @@ const initialState: ProjectsState = {
   importError: null,
 };
 
-// Async thunks
-export const fetchProjects = createAsyncThunk(
-  'projects/fetchProjects',
-  async () => {
-    const response = await apiRequest('get', '/integrations/projects/', undefined, true);
-    if (response.data.success) {
-      return response.data.data.projects;
-    } else {
-      throw new Error(response.data.error || 'Failed to fetch projects');
-    }
+/** Link body sent to `POST/PATCH /projects`. */
+export type ExternalLinkInput = {
+  provider: WorkProvider;
+  externalId: string;
+  externalKey?: string | null;
+  url?: string;
+  integrationAccountId?: string | null;
+};
+
+function toLinkBody(link: ExternalLinkInput): ProjectExternalLink {
+  return {
+    provider: link.provider,
+    externalId: link.externalId,
+    externalKey: link.externalKey ?? null,
+    url: link.url ?? '',
+    integrationAccountId: link.integrationAccountId ?? null,
+  };
+}
+
+/** Message for a failed create/link: 409 `conflict` means the external project is linked elsewhere. */
+function linkErrorMessage(error: any, externalName: string | undefined, fallback: string): string {
+  if (error?.apiCode === 'conflict' || error?.response?.status === 409) {
+    return `Project "${externalName ?? 'this external project'}" is already linked to another project in this workspace`;
   }
+  return getApiErrorMessage(error, fallback);
+}
+
+export const fetchProjects = createAsyncThunk<Project[], void, { rejectValue: string }>(
+  'projects/fetchProjects',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await apiRequest('get', endpoints.projects.list());
+      return (response.data as Page<Project>).items;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch projects'));
+    }
+  },
 );
 
 // Fire-and-forget: record that the user opened a project so the projects list
-// can order by most-recently-viewed. Intentionally NOT awaited — navigation
-// must not wait on (or fail because of) this request.
+// can order by most-recently-viewed. Not awaited: navigation must not wait on
+// (or fail because of) this request.
 export const markProjectViewed = (projectId: string): void => {
-  apiRequest('post', `/integrations/projects/${projectId}/viewed/`, {}, true).catch((error) => {
+  apiRequest('put', endpoints.projects.lastViewed(projectId)).catch((error) => {
     console.warn('Failed to record project view:', error);
   });
 };
 
-export const createProject = createAsyncThunk(
-  'projects/createProject',
-  async (data: { 
-    name: string; 
-    description?: string;
-    externalLinks?: Array<{
-      provider: WorkProvider;
-      integrationAccountId: string;
-      externalId: string;
-      externalKey?: string;
-      url?: string;
-      status: string;
-      lastSyncedAt: string | null;
-      syncMetadata: any;
-    }>;
-  }, { rejectWithValue }) => {
-    try {
-      const payload: any = {
-        project_name: data.name,
-        description: data.description,
-      };
-
-      // If external links provided, use the first one to set platform and integration details
-      if (data.externalLinks && data.externalLinks.length > 0) {
-        const link = data.externalLinks[0];
-        payload.platform = getProviderPlatformKey(link.provider);
-        payload.external_project_id = link.externalId;
-        payload.integration_account_id = link.integrationAccountId;
-        payload.external_url = link.url;
-        if (link.externalKey) {
-          if (link.provider === 'linear') {
-            payload.linear_team_key = link.externalKey;
-          } else {
-            payload.jira_project_key = link.externalKey;
-          }
-        }
-      } else {
-        payload.platform = 'standalone';
-      }
-
-      const response = await apiRequest('post', '/integrations/projects/create/', payload, true);
-      
-      if (!response.data.success) {
-        return rejectWithValue(response.data.error || 'Failed to create project');
-      }
-      
-      return response.data.data;
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || 'Failed to create project';
-      return rejectWithValue(errorMessage);
-    }
+export const createProject = createAsyncThunk<
+  Project,
+  { name: string; description?: string; externalLinks?: ExternalLinkInput[] },
+  { rejectValue: string }
+>('projects/createProject', async (data, { rejectWithValue }) => {
+  try {
+    const response = await apiRequest('post', endpoints.projects.create(), {
+      name: data.name,
+      description: data.description ?? '',
+      externalLinks: (data.externalLinks ?? []).map(toLinkBody),
+    });
+    return response.data as Project;
+  } catch (error) {
+    return rejectWithValue(linkErrorMessage(error, data.name, 'Failed to create project'));
   }
-);
+});
 
-export const importProjectFromExternal = createAsyncThunk(
-  'projects/importFromExternal',
-  async (data: {
+export const importProjectFromExternal = createAsyncThunk<
+  Project,
+  {
     provider: WorkProvider;
     integrationAccountId: string;
     externalProject: {
@@ -133,64 +100,66 @@ export const importProjectFromExternal = createAsyncThunk(
       name: string;
       description?: string;
       url?: string;
-      key?: string; // For Jira
-      templateName?: string; // For Azure DevOps
+      key?: string | null;
     };
-  }) => {
-    // First check if project already exists with this external link
-    const checkResponse = await apiRequest('get', `/integrations/external/projects/check/?provider=${data.provider}&externalId=${data.externalProject.id}`, undefined, true);
-    
-    if (checkResponse.data.data.exists) {
-      throw new Error(`Project "${data.externalProject.name}" is already imported`);
-    }
-    
-    // Create new project with external link
-    const createData: any = {
-      project_name: data.externalProject.name,
-      description: data.externalProject.description,
-      platform: getProviderPlatformKey(data.provider),
-      external_project_id: data.externalProject.id,
-      integration_account_id: data.integrationAccountId,
-    };
-
-    // Add provider-specific fields from the explicit selection payload instead of browser storage.
-    if (data.provider === 'azure') {
-      createData.azure_project_name = data.externalProject.name;
-      createData.azure_process_template = data.externalProject.templateName;
-    } else if (data.provider === 'jira') {
-      createData.jira_project_key = data.externalProject.key;
-    } else if (data.provider === 'linear') {
-      createData.linear_team_key = data.externalProject.key;
-    }
-    
-    const response = await apiRequest('post', '/integrations/projects/create/', createData, true);
-    return response.data.data;
+  },
+  { rejectValue: string }
+>('projects/importFromExternal', async (data, { rejectWithValue }) => {
+  try {
+    const response = await apiRequest('post', endpoints.projects.create(), {
+      name: data.externalProject.name,
+      description: data.externalProject.description ?? '',
+      externalLinks: [
+        toLinkBody({
+          provider: data.provider,
+          externalId: data.externalProject.id,
+          externalKey: data.externalProject.key,
+          url: data.externalProject.url,
+          integrationAccountId: data.integrationAccountId,
+        }),
+      ],
+    });
+    return response.data as Project;
+  } catch (error) {
+    return rejectWithValue(linkErrorMessage(error, data.externalProject.name, 'Failed to import project'));
   }
-);
+});
 
-export const updateProject = createAsyncThunk(
-  'projects/updateProject',
-  async (data: { id: string; name: string; description?: string }) => {
-    const response = await apiRequest('patch', `/integrations/projects/${data.id}/`, {
-      project_name: data.name,
-      description: data.description,
-    }, true);
-    
-    if (response.data.success) {
-      return response.data.data;
-    } else {
-      throw new Error(response.data.error || 'Failed to update project');
-    }
+export const updateProject = createAsyncThunk<
+  Project,
+  { id: string; name?: string; description?: string; status?: 'active' | 'archived'; externalLinks?: ExternalLinkInput[] },
+  { rejectValue: string }
+>('projects/updateProject', async (data, { rejectWithValue }) => {
+  try {
+    const body: Record<string, unknown> = {};
+    if (data.name !== undefined) body.name = data.name;
+    if (data.description !== undefined) body.description = data.description;
+    if (data.status !== undefined) body.status = data.status;
+    if (data.externalLinks !== undefined) body.externalLinks = data.externalLinks.map(toLinkBody);
+    const response = await apiRequest('patch', endpoints.projects.detail(data.id), body);
+    return response.data as Project;
+  } catch (error) {
+    return rejectWithValue(linkErrorMessage(error, undefined, 'Failed to update project'));
   }
-);
+});
 
-export const deleteProject = createAsyncThunk(
+export const deleteProject = createAsyncThunk<string, string, { rejectValue: string }>(
   'projects/deleteProject',
-  async (projectId: string) => {
-    await apiRequest('delete', `/integrations/projects/${projectId}/`, undefined, true);
-    return projectId;
-  }
+  async (projectId, { rejectWithValue }) => {
+    try {
+      await apiRequest('delete', endpoints.projects.detail(projectId));
+      return projectId;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to delete project'));
+    }
+  },
 );
+
+function upsert(projects: Project[], project: Project): void {
+  const index = projects.findIndex((p) => p.id === project.id);
+  if (index === -1) projects.push(project);
+  else projects[index] = project;
+}
 
 const projectsSlice = createSlice({
   name: 'projects',
@@ -203,19 +172,9 @@ const projectsSlice = createSlice({
       state.error = null;
       state.importError = null;
     },
-    updateProjectMetadata: (state, action: PayloadAction<{ projectId: string; metadata: any }>) => {
-      const project = state.projects.find(p => p.id === action.payload.projectId);
-      if (project) {
-        project.metadata = { ...project.metadata, ...action.payload.metadata };
-      }
-      if (state.currentProject?.id === action.payload.projectId) {
-        state.currentProject.metadata = { ...state.currentProject.metadata, ...action.payload.metadata };
-      }
-    },
   },
   extraReducers: (builder) => {
     builder
-      // Fetch projects
       .addCase(fetchProjects.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -226,92 +185,52 @@ const projectsSlice = createSlice({
       })
       .addCase(fetchProjects.rejected, (state, action) => {
         state.loading = false;
-        state.error = (action.payload as string) || action.error?.message || 'Failed to fetch projects';
+        state.error = action.payload || action.error?.message || 'Failed to fetch projects';
       })
-      
-      // Create project
+
       .addCase(createProject.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(createProject.fulfilled, (state, action) => {
         state.loading = false;
-        // Safety check: ensure payload exists and has an id
-        if (action.payload && action.payload.id) {
-          // Check if project already exists before adding
-          const existingIndex = state.projects.findIndex(p => p.id === action.payload.id);
-          if (existingIndex === -1) {
-            state.projects.push(action.payload);
-          } else {
-            // Update existing project
-            state.projects[existingIndex] = action.payload;
-          }
-        } else {
-          console.error('createProject fulfilled but payload is invalid:', action.payload);
-          state.error = 'Project created but data is invalid';
-        }
+        upsert(state.projects, action.payload);
       })
       .addCase(createProject.rejected, (state, action) => {
         state.loading = false;
-        state.error = (action.payload as string) || action.error?.message || 'Failed to create project';
+        state.error = action.payload || action.error?.message || 'Failed to create project';
       })
-      
-      // Import project from external
+
       .addCase(importProjectFromExternal.pending, (state) => {
         state.importing = true;
         state.importError = null;
       })
       .addCase(importProjectFromExternal.fulfilled, (state, action) => {
         state.importing = false;
-        // Safety check: ensure payload exists and has an id
-        if (action.payload && action.payload.id) {
-          // Check if project already exists before adding
-          const existingIndex = state.projects.findIndex(p => p.id === action.payload.id);
-          if (existingIndex === -1) {
-            state.projects.push(action.payload);
-          } else {
-            // Update existing project
-            state.projects[existingIndex] = action.payload;
-          }
-        } else {
-          console.error('importProjectFromExternal fulfilled but payload is invalid:', action.payload);
-          state.importError = 'Project imported but data is invalid';
-        }
+        upsert(state.projects, action.payload);
       })
       .addCase(importProjectFromExternal.rejected, (state, action) => {
         state.importing = false;
-        state.importError = action.error.message || 'Failed to import project';
+        state.importError = action.payload || action.error.message || 'Failed to import project';
       })
-      
-      // Update project
+
       .addCase(updateProject.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(updateProject.fulfilled, (state, action) => {
         state.loading = false;
-        // Safety check: ensure payload exists and has an id
-        if (action.payload && action.payload.id) {
-          const index = state.projects.findIndex(p => p.id === action.payload.id);
-          if (index !== -1) {
-            state.projects[index] = action.payload;
-          }
-          if (state.currentProject?.id === action.payload.id) {
-            state.currentProject = action.payload;
-          }
-        } else {
-          console.error('updateProject fulfilled but payload is invalid:', action.payload);
-          state.error = 'Project updated but data is invalid';
-        }
+        const index = state.projects.findIndex((p) => p.id === action.payload.id);
+        if (index !== -1) state.projects[index] = action.payload;
+        if (state.currentProject?.id === action.payload.id) state.currentProject = action.payload;
       })
       .addCase(updateProject.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.error.message || 'Failed to update project';
+        state.error = action.payload || action.error.message || 'Failed to update project';
       })
-      
-      // Delete project
+
       .addCase(deleteProject.fulfilled, (state, action) => {
-        state.projects = state.projects.filter(p => p.id !== action.payload);
+        state.projects = state.projects.filter((p) => p.id !== action.payload);
         if (state.currentProject?.id === action.payload) {
           state.currentProject = null;
         }
@@ -319,5 +238,5 @@ const projectsSlice = createSlice({
   },
 });
 
-export const { setCurrentProject, clearError, updateProjectMetadata } = projectsSlice.actions;
+export const { setCurrentProject, clearError } = projectsSlice.actions;
 export default projectsSlice.reducer;

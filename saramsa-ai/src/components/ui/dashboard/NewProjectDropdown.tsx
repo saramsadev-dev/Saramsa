@@ -27,10 +27,10 @@ export function NewProjectDropdown({
 }: NewProjectDropdownProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const azureIntegrations = integrations.filter(acc => acc.provider === 'azure' && acc.status === 'active');
-  const jiraIntegrations = integrations.filter(acc => acc.provider === 'jira' && acc.status === 'active');
-  const asanaIntegrations = integrations.filter(acc => acc.provider === 'asana' && acc.status === 'active');
-  const linearIntegrations = integrations.filter(acc => acc.provider === 'linear' && acc.status === 'active');
+  const azureIntegrations = integrations.filter(acc => acc.provider === 'azure');
+  const jiraIntegrations = integrations.filter(acc => acc.provider === 'jira');
+  const asanaIntegrations = integrations.filter(acc => acc.provider === 'asana');
+  const linearIntegrations = integrations.filter(acc => acc.provider === 'linear');
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

@@ -1,60 +1,27 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { apiRequest } from '@/lib/apiRequest';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
+import { endpoints } from '@/lib/endpoints';
 import type { WorkProvider } from '@/lib/providers';
+import type {
+  ConnectionTestResult,
+  ExternalProject as ApiExternalProject,
+  FeedbackSource,
+  IntegrationAccount,
+  Page,
+  SlackChannel,
+} from '@/types/api';
 
-export interface IntegrationAccount {
-  id: string;
-  provider: WorkProvider | 'slack';
-  displayName: string;
-  status: 'active' | 'revoked' | 'expired' | 'error';
-  metadata: {
-    organization?: string;
-    domain?: string;
-    email?: string;
-    baseUrl?: string;
-    teamId?: string;
-    teamName?: string;
-    workspace?: string;
-    workspaceGid?: string;
-    workspaceName?: string;
-    team?: string;
-  };
-  scopes: string[];
-  savedAt: string;
-  expiresAt?: string;
-}
+export type { ConnectionTestResult, FeedbackSource, IntegrationAccount, SlackChannel };
 
-export interface ExternalProject {
-  id: string;
-  name: string;
-  description?: string;
-  url?: string;
-  key?: string;
-  templateName?: string;
-}
+/** An external project as listed by `GET /integrations/{accountId}/projects`, tagged with its provider. */
+export type ExternalProject = ApiExternalProject & { provider?: WorkProvider };
 
-export interface SlackChannel {
-  id: string;
-  name: string;
-  is_private: boolean;
-  num_members: number;
-}
-
-export interface FeedbackSource {
-  id: string;
-  projectId: string;
-  provider: string;
-  accountId: string;
-  config: {
-    channels: { id: string; name: string }[];
-    sync_frequency: string;
-    last_synced_at: string | null;
-    last_analysis_status: string | null;
-  };
-  status: string;
-  createdAt: string;
-  updatedAt: string;
-}
+/** Body of `POST /integrations` per provider. */
+export type ConnectIntegrationBody =
+  | { provider: 'azure'; organization: string; token: string }
+  | { provider: 'jira'; domain: string; email: string; token: string }
+  | { provider: 'asana'; token: string; workspaceGid: string }
+  | { provider: 'linear'; token: string };
 
 export interface IntegrationsState {
   accounts: IntegrationAccount[];
@@ -64,6 +31,8 @@ export interface IntegrationsState {
   loading: boolean;
   error: string | null;
   testingConnection: { [accountId: string]: boolean };
+  /** Result of the last connection test per account (`POST /integrations/{id}/test`). */
+  testResults: { [accountId: string]: ConnectionTestResult };
   fetchingProjects: { [provider: string]: boolean };
   fetchingChannels: boolean;
   fetchingSources: boolean;
@@ -79,6 +48,7 @@ const initialState: IntegrationsState = {
   loading: false,
   error: null,
   testingConnection: {},
+  testResults: {},
   fetchingProjects: {},
   fetchingChannels: false,
   fetchingSources: false,
@@ -86,191 +56,156 @@ const initialState: IntegrationsState = {
   syncingSource: {},
 };
 
-// Async thunks
-export const fetchIntegrationAccounts = createAsyncThunk(
+export async function listIntegrationAccounts(): Promise<IntegrationAccount[]> {
+  const response = await apiRequest('get', endpoints.integrations.list());
+  return (response.data as Page<IntegrationAccount>).items;
+}
+
+/** Connect (or replace the credentials of) the workspace's account for a provider. */
+export async function connectIntegration(body: ConnectIntegrationBody): Promise<IntegrationAccount> {
+  const response = await apiRequest('post', endpoints.integrations.create(), body);
+  return response.data as IntegrationAccount;
+}
+
+export async function listExternalProjects(accountId: string): Promise<ApiExternalProject[]> {
+  const response = await apiRequest('get', endpoints.integrations.projects(accountId));
+  return (response.data as Page<ApiExternalProject>).items;
+}
+
+export async function listAsanaWorkspaces(token: string): Promise<Array<{ id: string; name: string }>> {
+  const response = await apiRequest('post', endpoints.integrations.asanaWorkspaces(), { token });
+  return (response.data as Page<{ id: string; name: string }>).items;
+}
+
+export const fetchIntegrationAccounts = createAsyncThunk<IntegrationAccount[], void, { rejectValue: string }>(
   'integrations/fetchAccounts',
-  async () => {
-    const response = await apiRequest('get', '/integrations/', undefined, true);
-    return response.data.data.accounts; // StandardResponse format
-  }
+  async (_, { rejectWithValue }) => {
+    try {
+      return await listIntegrationAccounts();
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch integration accounts'));
+    }
+  },
 );
 
-export const createIntegrationAccount = createAsyncThunk(
+export const createIntegrationAccount = createAsyncThunk<IntegrationAccount, ConnectIntegrationBody, { rejectValue: string }>(
   'integrations/createAccount',
-  async (data: {
-    provider: WorkProvider;
-    credentials: any;
-    metadata: any;
-  }) => {
-    const response = await apiRequest('post', `/integrations/${data.provider}/`, {
-      credentials: data.credentials,
-      metadata: data.metadata,
-    }, true);
-    return response.data.data.account; // StandardResponse format
-  }
+  async (body, { rejectWithValue }) => {
+    try {
+      return await connectIntegration(body);
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to connect integration'));
+    }
+  },
 );
 
-export const deleteIntegrationAccount = createAsyncThunk(
+export const deleteIntegrationAccount = createAsyncThunk<string, string, { rejectValue: string }>(
   'integrations/deleteAccount',
-  async (accountId: string) => {
-    await apiRequest('delete', `/integrations/${accountId}/`, undefined, true);
-    return accountId;
-  }
-);
-
-export const testIntegrationConnection = createAsyncThunk(
-  'integrations/testConnection',
-  async (accountId: string) => {
-    const response = await apiRequest('get', `/integrations/${accountId}/test/`, undefined, true);
-    return { accountId, result: response.data.data }; // StandardResponse format
-  }
-);
-
-export const fetchExternalProjects = createAsyncThunk(
-  'integrations/fetchExternalProjects',
-  async (data: { provider: WorkProvider; accountId: string }) => {
-    const response = await apiRequest('get', `/integrations/external/projects/?provider=${data.provider}&accountId=${data.accountId}`, undefined, true);
-    // StandardResponse format: response.data.data
-    // Add provider information to each project for the UI
-    const projectsWithProvider = response.data.data.projects.map((project: any) => ({
-      ...project,
-      provider: data.provider
-    }));
-    return projectsWithProvider;
-  }
-);
-
-// Fallback thunks for existing API endpoints (temporary compatibility)
-export const createAzureIntegration = createAsyncThunk(
-  'integrations/createAzureIntegration',
-  async (data: { organization: string; pat_token: string }) => {
-    // Use new integrations API
-    const response = await apiRequest('post', '/integrations/azure/', {
-      organization: data.organization,
-      pat_token: data.pat_token,
-      create_integration: true
-    }, true);
-    
-    // StandardResponse format: response.data.data
-    if (response.data.success) {
-      return {
-        id: response.data.data.account.id,
-        provider: 'azure' as const,
-        displayName: `${data.organization} (Azure DevOps)`,
-        status: 'active' as const,
-        metadata: {
-          organization: data.organization,
-          baseUrl: `https://dev.azure.com/${data.organization}`,
-        },
-        scopes: ['vso.project', 'vso.code'],
-        savedAt: new Date().toISOString(),
-      };
-    } else {
-      throw new Error(response.data.detail || response.data.title || 'Failed to connect to Azure DevOps');
+  async (accountId, { rejectWithValue }) => {
+    try {
+      await apiRequest('delete', endpoints.integrations.detail(accountId));
+      return accountId;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to remove integration'));
     }
-  }
+  },
 );
 
-export const createJiraIntegration = createAsyncThunk(
-  'integrations/createJiraIntegration',
-  async (data: { domain: string; email: string; api_token: string }) => {
-    // Use new integrations API
-    const response = await apiRequest('post', '/integrations/jira/', {
-      domain: data.domain,
-      email: data.email,
-      api_token: data.api_token
-    }, true);
-    
-    // StandardResponse format: response.data.data
-    if (response.data.success) {
-      return {
-        id: response.data.data.account.id,
-        provider: 'jira' as const,
-        displayName: `${data.domain} (Jira)`,
-        status: 'active' as const,
-        metadata: {
-          domain: data.domain,
-          email: data.email,
-          baseUrl: `https://${data.domain}.atlassian.net`,
-        },
-        scopes: ['read:project', 'write:issue'],
-        savedAt: new Date().toISOString(),
-      };
-    } else {
-      throw new Error(response.data.detail || response.data.title || 'Failed to connect to Jira');
-    }
+export const testIntegrationConnection = createAsyncThunk<
+  { accountId: string; result: ConnectionTestResult },
+  string,
+  { rejectValue: string }
+>('integrations/testConnection', async (accountId, { rejectWithValue }) => {
+  try {
+    const response = await apiRequest('post', endpoints.integrations.test(accountId));
+    return { accountId, result: response.data as ConnectionTestResult };
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Connection test failed'));
   }
-);
+});
 
-export const fetchAzureProjects = createAsyncThunk(
-  'integrations/fetchAzureProjects',
-  async (credentials: { organization: string; pat_token: string }) => {
-    const response = await apiRequest('post', '/integrations/azure/projects/', credentials, true);
-    
-    // StandardResponse format: response.data.data
-    if (response.data.success) {
-      return response.data.data.projects;
-    } else {
-      throw new Error(response.data.detail || response.data.title || 'Failed to fetch Azure projects');
-    }
+export const fetchExternalProjects = createAsyncThunk<
+  ExternalProject[],
+  { provider: WorkProvider; accountId: string },
+  { rejectValue: string }
+>('integrations/fetchExternalProjects', async (data, { rejectWithValue }) => {
+  try {
+    const projects = await listExternalProjects(data.accountId);
+    return projects.map((project) => ({ ...project, provider: data.provider }));
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch external projects'));
   }
-);
+});
 
-// Slack channel & feedback source thunks
-export const fetchSlackChannels = createAsyncThunk(
+export const fetchSlackChannels = createAsyncThunk<SlackChannel[], { accountId: string }, { rejectValue: string }>(
   'integrations/fetchSlackChannels',
-  async (data: { accountId: string }) => {
-    const response = await apiRequest('get', `/integrations/slack/channels/?account_id=${data.accountId}`, undefined, true);
-    return response.data.data.channels as SlackChannel[];
-  }
-);
-
-export const fetchFeedbackSources = createAsyncThunk(
-  'integrations/fetchFeedbackSources',
-  async (data: { projectId: string }) => {
-    const response = await apiRequest('get', `/integrations/sources/?project_id=${data.projectId}`, undefined, true);
-    return response.data.data.sources as FeedbackSource[];
-  }
-);
-
-export const createFeedbackSource = createAsyncThunk(
-  'integrations/createFeedbackSource',
-  async (data: { projectId: string; accountId: string; channels: { id: string; name: string }[]; syncFrequency?: string }) => {
-    const response = await apiRequest('post', '/integrations/sources/create/', {
-      project_id: data.projectId,
-      provider: 'slack',
-      account_id: data.accountId,
-      channels: data.channels,
-      sync_frequency: data.syncFrequency || 'hourly',
-    }, true);
-    return response.data.data.source as FeedbackSource;
-  }
-);
-
-export const syncFeedbackSource = createAsyncThunk(
-  'integrations/syncFeedbackSource',
-  async (data: { sourceId: string }) => {
-    const response = await apiRequest('post', `/integrations/sources/${data.sourceId}/sync/`, undefined, true);
-    return {
-      sourceId: data.sourceId,
-      taskId: response.data?.data?.task_id as string | undefined,
-    };
-  }
-);
-
-export const fetchJiraProjects = createAsyncThunk(
-  'integrations/fetchJiraProjects',
-  async (credentials: { domain: string; email: string; api_token: string }) => {
-    const response = await apiRequest('post', '/integrations/jira/projects/', credentials, true);
-    
-    // StandardResponse format: response.data.data
-    if (response.data.success) {
-      return response.data.data.projects;
-    } else {
-      throw new Error(response.data.detail || response.data.title || 'Failed to fetch Jira projects');
+  async (data, { rejectWithValue }) => {
+    try {
+      const response = await apiRequest('get', endpoints.integrations.slackChannels(data.accountId));
+      return (response.data as Page<SlackChannel>).items;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch Slack channels'));
     }
-  }
+  },
 );
+
+export const fetchFeedbackSources = createAsyncThunk<FeedbackSource[], { projectId: string }, { rejectValue: string }>(
+  'integrations/fetchFeedbackSources',
+  async (data, { rejectWithValue }) => {
+    try {
+      const response = await apiRequest('get', endpoints.feedback.sources(data.projectId));
+      return (response.data as Page<FeedbackSource>).items;
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Failed to fetch feedback sources'));
+    }
+  },
+);
+
+/** One source per Slack channel; its messages sync into dataset `datasetId`. */
+export const createFeedbackSource = createAsyncThunk<
+  FeedbackSource,
+  { projectId: string; integrationAccountId: string; channelId: string; channelName: string },
+  { rejectValue: string }
+>('integrations/createFeedbackSource', async (data, { rejectWithValue }) => {
+  try {
+    const response = await apiRequest('post', endpoints.feedback.sources(data.projectId), {
+      provider: 'slack',
+      integrationAccountId: data.integrationAccountId,
+      channelId: data.channelId,
+      channelName: data.channelName,
+    });
+    return response.data as FeedbackSource;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Failed to create feedback source'));
+  }
+});
+
+export const deleteFeedbackSource = createAsyncThunk<
+  string,
+  { projectId: string; sourceId: string },
+  { rejectValue: string }
+>('integrations/deleteFeedbackSource', async (data, { rejectWithValue }) => {
+  try {
+    await apiRequest('delete', endpoints.feedback.source(data.projectId, data.sourceId));
+    return data.sourceId;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Failed to remove feedback source'));
+  }
+});
+
+/** Queue a sync (202 `{sourceIds}`); poll the source for `lastSyncedAt` / `lastSyncError`. */
+export const syncFeedbackSource = createAsyncThunk<
+  { sourceId: string; sourceIds: string[] },
+  { projectId: string; sourceId: string },
+  { rejectValue: string }
+>('integrations/syncFeedbackSource', async (data, { rejectWithValue }) => {
+  try {
+    const response = await apiRequest('post', endpoints.feedback.syncSource(data.projectId, data.sourceId));
+    return { sourceId: data.sourceId, sourceIds: (response.data?.sourceIds as string[]) ?? [data.sourceId] };
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Failed to sync feedback source'));
+  }
+});
 
 const integrationsSlice = createSlice({
   name: 'integrations',
@@ -278,9 +213,6 @@ const integrationsSlice = createSlice({
   reducers: {
     clearError: (state) => {
       state.error = null;
-    },
-    setTestingConnection: (state, action: PayloadAction<{ accountId: string; testing: boolean }>) => {
-      state.testingConnection[action.payload.accountId] = action.payload.testing;
     },
     clearExternalProjects: (state) => {
       state.externalProjects = [];
@@ -294,7 +226,6 @@ const integrationsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch accounts
       .addCase(fetchIntegrationAccounts.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -305,125 +236,57 @@ const integrationsSlice = createSlice({
       })
       .addCase(fetchIntegrationAccounts.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.error.message || 'Failed to fetch integration accounts';
+        state.error = action.payload || action.error.message || 'Failed to fetch integration accounts';
       })
-      
-      // Create account
+
       .addCase(createIntegrationAccount.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(createIntegrationAccount.fulfilled, (state, action) => {
         state.loading = false;
+        // Connecting a provider the workspace already has replaces that account.
+        state.accounts = state.accounts.filter(
+          (acc) => acc.id !== action.payload.id && acc.provider !== action.payload.provider,
+        );
         state.accounts.push(action.payload);
       })
       .addCase(createIntegrationAccount.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.error.message || 'Failed to create integration account';
+        state.error = action.payload || action.error.message || 'Failed to connect integration';
       })
-      // Delete account
+
       .addCase(deleteIntegrationAccount.fulfilled, (state, action) => {
-        state.accounts = state.accounts.filter(acc => acc.id !== action.payload);
+        state.accounts = state.accounts.filter((acc) => acc.id !== action.payload);
+        delete state.testResults[action.payload];
       })
-      
-      // Test connection
+
       .addCase(testIntegrationConnection.pending, (state, action) => {
         state.testingConnection[action.meta.arg] = true;
       })
       .addCase(testIntegrationConnection.fulfilled, (state, action) => {
         state.testingConnection[action.payload.accountId] = false;
-        const account = state.accounts.find(acc => acc.id === action.payload.accountId);
-        if (account) {
-          account.status = action.payload.result.success ? 'active' : 'error';
-        }
+        state.testResults[action.payload.accountId] = action.payload.result;
       })
       .addCase(testIntegrationConnection.rejected, (state, action) => {
         const accountId = action.meta.arg;
         state.testingConnection[accountId] = false;
-        const account = state.accounts.find(acc => acc.id === accountId);
-        if (account) {
-          account.status = 'error';
-        }
+        state.testResults[accountId] = { ok: false, message: action.payload || 'Connection test failed' };
       })
-      
-      // Fetch external projects
+
       .addCase(fetchExternalProjects.pending, (state, action) => {
-        const provider = action.meta.arg.provider;
-        state.fetchingProjects[provider] = true;
+        state.fetchingProjects[action.meta.arg.provider] = true;
         state.error = null;
       })
       .addCase(fetchExternalProjects.fulfilled, (state, action) => {
-        const provider = action.meta.arg.provider;
-        state.fetchingProjects[provider] = false;
+        state.fetchingProjects[action.meta.arg.provider] = false;
         state.externalProjects = action.payload;
       })
       .addCase(fetchExternalProjects.rejected, (state, action) => {
-        const provider = action.meta.arg.provider;
-        state.fetchingProjects[provider] = false;
-        state.error = action.error.message || 'Failed to fetch external projects';
-      })
-      
-      // Azure integration (fallback)
-      .addCase(createAzureIntegration.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(createAzureIntegration.fulfilled, (state, action) => {
-        state.loading = false;
-        // Remove existing Azure account if any
-        state.accounts = state.accounts.filter(acc => acc.provider !== 'azure');
-        state.accounts.push(action.payload);
-      })
-      .addCase(createAzureIntegration.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.error.message || 'Failed to create Azure integration';
-      })
-      
-      // Jira integration (fallback)
-      .addCase(createJiraIntegration.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(createJiraIntegration.fulfilled, (state, action) => {
-        state.loading = false;
-        // Remove existing Jira account if any
-        state.accounts = state.accounts.filter(acc => acc.provider !== 'jira');
-        state.accounts.push(action.payload);
-      })
-      .addCase(createJiraIntegration.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.error.message || 'Failed to create Jira integration';
-      })
-      
-      // Fetch Azure projects
-      .addCase(fetchAzureProjects.pending, (state) => {
-        state.fetchingProjects['azure'] = true;
-        state.error = null;
-      })
-      .addCase(fetchAzureProjects.fulfilled, (state, action) => {
-        state.fetchingProjects['azure'] = false;
-        state.externalProjects = action.payload;
-      })
-      .addCase(fetchAzureProjects.rejected, (state, action) => {
-        state.fetchingProjects['azure'] = false;
-        state.error = action.error.message || 'Failed to fetch Azure projects';
-      })
-      
-      // Fetch Jira projects
-      .addCase(fetchJiraProjects.pending, (state) => {
-        state.fetchingProjects['jira'] = true;
-        state.error = null;
-      })
-      .addCase(fetchJiraProjects.fulfilled, (state, action) => {
-        state.fetchingProjects['jira'] = false;
-        state.externalProjects = action.payload;
-      })
-      .addCase(fetchJiraProjects.rejected, (state, action) => {
-        state.fetchingProjects['jira'] = false;
-        state.error = action.error.message || 'Failed to fetch Jira projects';
+        state.fetchingProjects[action.meta.arg.provider] = false;
+        state.error = action.payload || action.error.message || 'Failed to fetch external projects';
       })
 
-      // Slack channels
       .addCase(fetchSlackChannels.pending, (state) => {
         state.fetchingChannels = true;
         state.error = null;
@@ -434,10 +297,9 @@ const integrationsSlice = createSlice({
       })
       .addCase(fetchSlackChannels.rejected, (state, action) => {
         state.fetchingChannels = false;
-        state.error = action.error.message || 'Failed to fetch Slack channels';
+        state.error = action.payload || action.error.message || 'Failed to fetch Slack channels';
       })
 
-      // Feedback sources
       .addCase(fetchFeedbackSources.pending, (state) => {
         state.fetchingSources = true;
         state.error = null;
@@ -448,10 +310,9 @@ const integrationsSlice = createSlice({
       })
       .addCase(fetchFeedbackSources.rejected, (state, action) => {
         state.fetchingSources = false;
-        state.error = action.error.message || 'Failed to fetch feedback sources';
+        state.error = action.payload || action.error.message || 'Failed to fetch feedback sources';
       })
 
-      // Create feedback source
       .addCase(createFeedbackSource.pending, (state) => {
         state.creatingSource = true;
         state.error = null;
@@ -462,10 +323,13 @@ const integrationsSlice = createSlice({
       })
       .addCase(createFeedbackSource.rejected, (state, action) => {
         state.creatingSource = false;
-        state.error = action.error.message || 'Failed to create feedback source';
+        state.error = action.payload || action.error.message || 'Failed to create feedback source';
       })
 
-      // Sync feedback source
+      .addCase(deleteFeedbackSource.fulfilled, (state, action) => {
+        state.feedbackSources = state.feedbackSources.filter((s) => s.id !== action.payload);
+      })
+
       .addCase(syncFeedbackSource.pending, (state, action) => {
         state.syncingSource[action.meta.arg.sourceId] = true;
         state.error = null;
@@ -475,10 +339,10 @@ const integrationsSlice = createSlice({
       })
       .addCase(syncFeedbackSource.rejected, (state, action) => {
         state.syncingSource[action.meta.arg.sourceId] = false;
-        state.error = action.error.message || 'Failed to sync feedback source';
+        state.error = action.payload || action.error.message || 'Failed to sync feedback source';
       });
   },
 });
 
-export const { clearError, setTestingConnection, clearExternalProjects, clearSlackChannels, clearFeedbackSources } = integrationsSlice.actions;
+export const { clearError, clearExternalProjects, clearSlackChannels, clearFeedbackSources } = integrationsSlice.actions;
 export default integrationsSlice.reducer;
