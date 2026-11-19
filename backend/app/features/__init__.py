@@ -10,9 +10,13 @@ and the worker so ``enqueue`` and the worker know every job).
 ROUTER_MODULES: list[str] = [
     "app.features.identity.router",
     "app.features.workspaces.router",
+    "app.features.projects.router",
+    "app.features.prompts.router",
 ]
 MODEL_MODULES: list[str] = [
     "app.features.identity.models",
     "app.features.workspaces.models",
+    "app.features.projects.models",
+    "app.features.prompts.models",
 ]
 JOB_MODULES: list[str] = []

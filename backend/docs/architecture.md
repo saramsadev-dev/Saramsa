@@ -68,6 +68,8 @@ backend/app/
   dependency. Services call `session.commit()`; anything uncommitted is rolled
   back when the request ends. Workers and scripts use `session_scope()`, which
   commits on success.
+- Tables that belong to a project reference `projects.id` with `ondelete="CASCADE"`
+  (and workspace-owned tables `workspaces.id`), so deleting a project or workspace is one DELETE.
 - Alembic owns the schema in deployed environments. Tests build the schema
   from the models with `create_all`.
 
@@ -121,6 +123,10 @@ without imports:
   workspace with `owner` as its owner.
 - `add_member(workspace_id, user, role="member")` puts a user straight into a
   workspace (`owner`/`admin`/`member`/`viewer`).
+- `make_project(workspace_id, creator, name="Mobile app", description="") -> ProjectOut`
+  creates a project; `creator` (a workspace owner/admin/member) becomes its owner.
+- `add_project_member(project_id, user, role="viewer")` gives a workspace member a project
+  role (`admin`/`editor`/`viewer`).
 
 Plain functions for request headers (import them):
 
@@ -150,3 +156,19 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   UUID, 403 if the user is not a member). For role checks use
   `Annotated[WorkspaceContext, Depends(require_workspace_role("owner", "admin"))]`
   or `ctx.has_role("admin")` (owner > admin > member > viewer).
+
+## Project access
+
+- `from app.features.projects import ProjectAccess, ProjectContext, require_project_role`
+  — for routes with a `{project_id}` path parameter. `ProjectAccess` resolves it to a
+  `ProjectContext(id, workspace_id, name, role, user)` (404 if the project doesn't exist,
+  403 if the user has no role in it); no `X-Workspace-Id` header is needed. For a minimum
+  role use `Annotated[ProjectContext, Depends(require_project_role("editor"))]` or
+  `ctx.has_role("editor")`.
+- Project roles: owner > admin > editor > viewer. The creator is the owner. Workspace
+  owners and admins are project admins on every project in their workspace; other
+  workspace members need a `project_members` row. People outside the workspace never
+  have access. viewer reads, editor changes project data, admin edits/deletes the
+  project and manages its members.
+- Outside a request: `get_project(session, id)`, `get_project_role(session, id, user_id)`,
+  `user_can_view(...)`, `user_can_edit(...)`.

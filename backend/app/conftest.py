@@ -109,3 +109,4 @@ def db():
 # Shared test helpers (make_user, make_workspace, add_member, ...): see docs/architecture.md.
 from app.features.identity.tests.fixtures import *  # noqa: E402,F401,F403
 from app.features.workspaces.tests.fixtures import *  # noqa: E402,F401,F403
+from app.features.projects.tests.fixtures import *  # noqa: E402,F401,F403
