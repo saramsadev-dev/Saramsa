@@ -575,7 +575,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
       </div>
 
       {tab === 'settings' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:overflow-hidden">
+        <div className="min-h-0 flex-1">
           <ProjectSettings projectId={projectId} />
         </div>
       ) : (
