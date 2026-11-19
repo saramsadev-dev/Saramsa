@@ -33,10 +33,7 @@ export function DashboardPlatformSelection({
   }, [dispatch]);
 
   const activeProviders = accounts.map((account) => account.provider);
-  const platforms = getProviderSelectionCards(
-    "dashboardSelection",
-    activeProviders
-  );
+  const platforms = getProviderSelectionCards(activeProviders);
 
   return (
     <div className={`p-6 ${className}`}>

@@ -45,7 +45,6 @@ interface ProviderDefinition {
     supportsWebhookBootstrap: boolean;
   };
   workItems: ProviderWorkItemBehavior;
-  configSelection: ProviderSelectionContent;
   dashboardSelection: ProviderSelectionContent;
 }
 
@@ -71,19 +70,6 @@ export const providerDefinitions: Record<WorkProvider, ProviderDefinition> = {
         "No comments available. Please upload feedback data to use Azure DevOps integration.",
       missingWorkItemsMessage:
         "No deep analysis data available. Please upload feedback data to generate work items.",
-    },
-    configSelection: {
-      availableDescription:
-        "Connect your Azure DevOps organization for seamless work item creation",
-      configuredDescription: "Azure DevOps integration is already configured",
-      features: [
-        "AI-Powered Analysis",
-        "Auto Work Item Creation",
-        "Real-time Sync",
-        "Team Assignment",
-      ],
-      configuredCtaLabel: "Review setup",
-      availableCtaLabel: "Connect Azure",
     },
     dashboardSelection: {
       availableDescription:
@@ -120,19 +106,6 @@ export const providerDefinitions: Record<WorkProvider, ProviderDefinition> = {
       missingWorkItemsMessage:
         "No deep analysis data available. Please upload feedback data to generate work items.",
     },
-    configSelection: {
-      availableDescription:
-        "Integrate with Jira for comprehensive project management",
-      configuredDescription: "Jira integration is already configured",
-      features: [
-        "Dynamic Project Detection",
-        "AI-Powered Issue Classification",
-        "Automatic Priority Assignment",
-        "Rich Issue Details",
-      ],
-      configuredCtaLabel: "Review setup",
-      availableCtaLabel: "Connect Jira",
-    },
     dashboardSelection: {
       availableDescription:
         "Integrate your project with Jira for comprehensive project management",
@@ -168,19 +141,6 @@ export const providerDefinitions: Record<WorkProvider, ProviderDefinition> = {
       missingWorkItemsMessage:
         "No deep analysis data available. Please upload feedback data to generate tasks.",
     },
-    configSelection: {
-      availableDescription:
-        "Connect Asana to mirror customer insights into task planning",
-      configuredDescription: "Asana integration is already configured",
-      features: [
-        "Workspace Import",
-        "Project-level Mapping",
-        "Task Sync Readiness",
-        "Webhook-backed Updates",
-      ],
-      configuredCtaLabel: "Review setup",
-      availableCtaLabel: "Connect Asana",
-    },
     dashboardSelection: {
       availableDescription:
         "Integrate your project with Asana for mapped task creation and sync readiness",
@@ -215,19 +175,6 @@ export const providerDefinitions: Record<WorkProvider, ProviderDefinition> = {
         "No comments available. Please upload feedback data to use Linear integration.",
       missingWorkItemsMessage:
         "No deep analysis data available. Please upload feedback data to generate issues.",
-    },
-    configSelection: {
-      availableDescription:
-        "Connect Linear so triaged feedback turns into team-ready issues",
-      configuredDescription: "Linear integration is already configured",
-      features: [
-        "Personal API Key Auth",
-        "Team-level Mapping",
-        "Auto Issue Creation",
-        "Markdown Descriptions",
-      ],
-      configuredCtaLabel: "Review setup",
-      availableCtaLabel: "Connect Linear",
     },
     dashboardSelection: {
       availableDescription:
@@ -282,10 +229,7 @@ export function getProviderStatus(
   return new Set(activeProviders).has(provider) ? "configured" : "available";
 }
 
-export function getProviderSelectionCards(
-  variant: "configSelection" | "dashboardSelection",
-  activeProviders: Iterable<string>
-) {
+export function getProviderSelectionCards(activeProviders: Iterable<string>) {
   const activeProviderSet = new Set(activeProviders);
 
   return providerOrder.map((provider) => {
@@ -293,7 +237,7 @@ export function getProviderSelectionCards(
     const status: ProviderStatus = activeProviderSet.has(provider)
       ? "configured"
       : "available";
-    const content = definition[variant];
+    const content = definition.dashboardSelection;
 
     return {
       id: provider,
