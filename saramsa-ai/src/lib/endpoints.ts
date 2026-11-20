@@ -145,6 +145,8 @@ export const endpoints = {
       `${project(projectId)}/work-items/${enc(workItemId)}/dismiss`,
     snooze: (projectId: string, workItemId: string) =>
       `${project(projectId)}/work-items/${enc(workItemId)}/snooze`,
+    reopen: (projectId: string, workItemId: string) =>
+      `${project(projectId)}/work-items/${enc(workItemId)}/reopen`,
     push: (projectId: string, workItemId: string) => `${project(projectId)}/work-items/${enc(workItemId)}/push`,
     rewrite: (projectId: string, workItemId: string) =>
       `${project(projectId)}/work-items/${enc(workItemId)}/rewrite`,

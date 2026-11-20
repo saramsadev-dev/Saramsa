@@ -42,6 +42,32 @@ def test_approve_dismiss_and_snooze_change_the_status_and_stats(wi):
     assert wi.item(d).json()["status"] == "pending"
 
 
+def test_reopen_puts_a_removed_item_back_to_pending(wi, db):
+    wi.generated()
+    a, b, c, d = _ids(wi.items())
+    wi.post(f"work-items/{a}/dismiss", json={"reason": "duplicate"})
+    wi.post(f"work-items/{b}/snooze", json={"days": 3})
+    wi.post(f"work-items/{c}/approve")
+
+    reopened = wi.post(f"work-items/{a}/reopen")
+    assert reopened.status_code == 200, reopened.text
+    body = reopened.json()
+    assert body["status"] == "pending" and body["dismissReason"] is None
+    assert body["statusChangedById"] == str(wi.setup.owner.id) and body["statusChangedAt"] is not None
+    snoozed = wi.post(f"work-items/{b}/reopen").json()
+    assert snoozed["status"] == "pending" and snoozed["snoozedUntil"] is None
+    assert wi.post(f"work-items/{c}/reopen").json()["status"] == "pending"
+    assert wi.items(status="pending")["total"] == 4
+
+    db.execute(text("UPDATE work_items SET status = 'approved', push_status = 'pushed' WHERE id = :id"), {"id": c})
+    db.commit()
+    assert wi.post(f"work-items/{c}/reopen").status_code == 409
+    assert wi.item(c).json()["status"] == "approved"
+
+    wi.post("work-items/merge", json={"sourceId": d, "targetId": a})
+    assert wi.post(f"work-items/{d}/reopen").status_code == 409
+
+
 def test_an_elapsed_snooze_reads_as_pending_without_any_sweep(wi, db):
     wi.generated()
     item_id = _ids(wi.items())[0]
@@ -219,6 +245,7 @@ def test_viewers_read_but_cannot_change_anything(wi, make_user, add_member, add_
         ("post", f"work-items/{item_id}/approve", None),
         ("post", f"work-items/{item_id}/dismiss", {"reason": "duplicate"}),
         ("post", f"work-items/{item_id}/snooze", {"days": 1}),
+        ("post", f"work-items/{item_id}/reopen", None),
         ("post", "work-items/bulk-approve", {"ids": [item_id]}),
         ("post", "work-items/bulk-delete", {"ids": [item_id]}),
         ("post", "work-items/merge", {"sourceId": item_id, "targetId": item_id}),
@@ -244,6 +271,7 @@ def test_work_items_of_another_project_are_not_found(wi, make_project):
     assert wi.client.get(f"{base}/work-items/{item_id}", headers=headers).status_code == 404
     assert wi.client.patch(f"{base}/work-items/{item_id}", headers=headers, json={"title": "x"}).status_code == 404
     assert wi.client.post(f"{base}/work-items/{item_id}/approve", headers=headers).status_code == 404
+    assert wi.client.post(f"{base}/work-items/{item_id}/reopen", headers=headers).status_code == 404
     assert wi.client.post(f"{base}/work-items/{item_id}/push", headers=headers, json={}).status_code == 404
     assert wi.client.get(f"{base}/user-stories/{story['id']}", headers=headers).status_code == 404
     assert wi.client.get(f"{base}/work-items", headers=headers).json()["total"] == 0

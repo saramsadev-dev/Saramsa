@@ -168,6 +168,11 @@ def snooze(work_item_id: uuid.UUID, body: SnoozeIn, ctx: ProjectEditor, session:
     return service.snooze(session, ctx, work_item_id, body)
 
 
+@router.post("/work-items/{work_item_id}/reopen", response_model=WorkItemOut)
+def reopen(work_item_id: uuid.UUID, ctx: ProjectEditor, session: SessionDep):
+    return service.reopen(session, ctx, work_item_id)
+
+
 @router.post("/work-items/{work_item_id}/push", response_model=WorkItemOut)
 def push_item(work_item_id: uuid.UUID, ctx: ProjectEditor, session: SessionDep, body: PushIn | None = None):
     return service.push_item(session, ctx, work_item_id, body or PushIn())

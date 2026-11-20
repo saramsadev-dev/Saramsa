@@ -10,6 +10,7 @@ generation fails.
 
 Review: ``pending`` → ``approved`` / ``dismissed`` / ``snoozed`` (until a date; it reads as
 ``pending`` again once that passes, decided when reading) / ``merged`` (absorbed by another item).
+Reopen puts a dismissed, snoozed or approved item back to ``pending``; merged and pushed items stay.
 
 Push: the project's tracker external link (``projects.external_links``) names the tracker project;
 the workspace's account for that provider (or the link's ``integrationAccountId``) pushes it through
@@ -409,6 +410,15 @@ def snooze(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body: Snoo
     item = _item_or_404(session, ctx, item_id)
     _set_status(item, ctx, "snoozed")
     item.snoozed_until = utcnow() + timedelta(days=body.days)
+    session.commit()
+    return _item_out(item)
+
+
+def reopen(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> WorkItemOut:
+    item = _item_or_404(session, ctx, item_id)
+    if item.push_status == "pushed":
+        raise Conflict("A pushed work item cannot be reopened")
+    _set_status(item, ctx, "pending")
     session.commit()
     return _item_out(item)
 

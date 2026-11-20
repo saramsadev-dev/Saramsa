@@ -170,11 +170,11 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
     [projectId, merge, showToast],
   );
 
-  /** Back to "To send": approving is the only status change that leaves "dismissed". */
+  /** Back to "To send" as pending, exactly as before it was removed. */
   const putBack = useCallback(
     async (id: string) => {
       try {
-        merge([await workItemsApi.approveWorkItem(projectId, id)]);
+        merge([await workItemsApi.reopenWorkItem(projectId, id)]);
         return true;
       } catch (err) {
         showToast(getApiErrorMessage(err, 'Could not put it back.'));

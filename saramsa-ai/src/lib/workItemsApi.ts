@@ -143,6 +143,12 @@ export async function dismissWorkItem(projectId: string, workItemId: string, rea
   return res.data as WorkItem;
 }
 
+/** Back to pending from dismissed, snoozed or approved (not merged or pushed). */
+export async function reopenWorkItem(projectId: string, workItemId: string): Promise<WorkItem> {
+  const res = await apiRequest('post', endpoints.workItems.reopen(projectId, workItemId));
+  return res.data as WorkItem;
+}
+
 export async function snoozeWorkItem(projectId: string, workItemId: string, days: number): Promise<WorkItem> {
   const res = await apiRequest('post', endpoints.workItems.snooze(projectId, workItemId), { days });
   return res.data as WorkItem;
