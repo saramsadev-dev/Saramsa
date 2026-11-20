@@ -29,7 +29,7 @@ def test_a_run_classifies_every_item_aggregates_and_narrates(setup, azure):
     assert run["datasetId"] == dataset_id
     assert run["taxonomyId"] == taxonomy["id"]
     assert run["displayNumber"] == 1
-    assert run["name"].startswith("Run ")
+    assert run["name"] == "Analysis #1"
     assert run["error"] is None
     assert run["completedAt"] is not None
     assert run["progress"] == {
@@ -428,3 +428,4 @@ def test_public_readers_for_other_slices(setup, azure, db, make_project):
     assert sorted(e.text for e in extractions) == sorted(FEEDBACK)
     late = next(e for e in extractions if e.text == FEEDBACK[0])
     assert [(f.key, f.sentiment, f.confidence) for f in late.features] == [("delivery_time", "negative", "high")]
+

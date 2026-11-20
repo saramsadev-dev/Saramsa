@@ -175,6 +175,47 @@ def latest_run_summaries(session: Session, project_ids: Sequence[uuid.UUID]) -> 
     return summaries
 
 
+ENDED_STATUSES = ("completed", "partial", "failed", "cancelled")
+
+
+@dataclass(frozen=True)
+class RunActivity:
+    """A run as the analyses menu shows it: ``comment_count`` is the dataset's item count and
+    ``ended_at`` when it finished (``completed_at``, else its last update); None while active."""
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    display_number: int
+    name: str
+    status: str
+    comment_count: int
+    started_at: datetime
+    ended_at: datetime | None
+
+
+def run_activity(
+    session: Session, project_ids: Sequence[uuid.UUID], *, recent_limit: int = 3
+) -> tuple[list[RunActivity], list[RunActivity]]:
+    """``(active, recent)`` across the projects in two queries: every ``queued`` / ``running`` run
+    (oldest first) and the ``recent_limit`` runs that ended last (``completed`` / ``partial`` /
+    ``failed`` / ``cancelled``, newest first). No access check: callers filter the project ids."""
+    ids = list(project_ids)
+
+    def to_activity(row, ended: bool) -> RunActivity:
+        return RunActivity(
+            id=row.id, project_id=row.project_id, display_number=row.display_number, name=row.name, status=row.status, comment_count=row.items_total,
+            started_at=row.started_at or row.created_at,
+            ended_at=(row.completed_at or row.updated_at) if ended else None,
+        )
+
+    active = [to_activity(r, False) for r in repo.active_runs_for_projects(session, ids)]
+    recent = [
+        to_activity(r, True)
+        for r in repo.recently_ended_runs_for_projects(session, ids, ENDED_STATUSES, limit=recent_limit)
+    ]
+    return active, recent
+
+
 def list_finished_runs(session: Session, project_id: uuid.UUID, *, limit: int = 20) -> list[RunInfo]:
     """The project's ``completed`` / ``partial`` runs, newest first (at most ``limit``)."""
     return [_info(r) for r in repo.list_finished(session, project_id, limit=limit)]
@@ -245,11 +286,12 @@ def start_run(session: Session, ctx: ProjectContext, body: RunIn) -> RunOut:
     if dataset.item_count == 0:
         raise ValidationFailed("This dataset has no feedback yet")
     check_quota(session, ctx.workspace_id, QuotaKind.ANALYSIS)
+    display_number = repo.next_display_number(session, ctx.id)
     run = AnalysisRun(
         project_id=ctx.id,
         dataset_id=dataset.id,
-        display_number=repo.next_display_number(session, ctx.id),
-        name=body.name or f"Run {utcnow():%Y-%m-%d %H:%M} UTC",
+        display_number=display_number,
+        name=body.name or f"Analysis #{display_number}",
         status="queued",
         rediscover_features=body.rediscover_features,
         items_total=dataset.item_count,

@@ -8,7 +8,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from app.features.analysis.models import FINISHED_STATUSES, AnalysisRun, CommentExtraction
+from app.features.analysis.models import ACTIVE_STATUSES, FINISHED_STATUSES, AnalysisRun, CommentExtraction
 
 
 def add(session: Session, obj) -> None:
@@ -86,6 +86,41 @@ def list_finished(session: Session, project_id: uuid.UUID, *, limit: int) -> lis
     return list(session.scalars(
         query.order_by(AnalysisRun.created_at.desc(), AnalysisRun.display_number.desc()).limit(limit)
     ))
+
+
+_ACTIVITY_COLUMNS = (
+    AnalysisRun.id, AnalysisRun.project_id, AnalysisRun.display_number, AnalysisRun.name, AnalysisRun.status,
+    AnalysisRun.items_total,
+    AnalysisRun.started_at, AnalysisRun.created_at, AnalysisRun.completed_at, AnalysisRun.updated_at,
+)
+
+
+def active_runs_for_projects(session: Session, project_ids: Sequence[uuid.UUID]) -> list[Any]:
+    """Every ``queued`` / ``running`` run of the projects, oldest first (``_ACTIVITY_COLUMNS`` rows)."""
+    if not project_ids:
+        return []
+    query = (
+        select(*_ACTIVITY_COLUMNS)
+        .where(AnalysisRun.project_id.in_(project_ids), AnalysisRun.status.in_(ACTIVE_STATUSES))
+        .order_by(AnalysisRun.created_at, AnalysisRun.id)
+    )
+    return list(session.execute(query))
+
+
+def recently_ended_runs_for_projects(
+    session: Session, project_ids: Sequence[uuid.UUID], statuses: Sequence[str], *, limit: int
+) -> list[Any]:
+    """The newest runs of the projects that ended in one of ``statuses``, by when they ended."""
+    if not project_ids:
+        return []
+    ended = func.coalesce(AnalysisRun.completed_at, AnalysisRun.updated_at)
+    query = (
+        select(*_ACTIVITY_COLUMNS)
+        .where(AnalysisRun.project_id.in_(project_ids), AnalysisRun.status.in_(statuses))
+        .order_by(ended.desc(), AnalysisRun.id)
+        .limit(limit)
+    )
+    return list(session.execute(query))
 
 
 def delete_run(session: Session, run: AnalysisRun) -> None:

@@ -150,6 +150,12 @@ def viewable_project_ids(session: Session, project_ids: list[uuid.UUID], user_id
     }
 
 
+def viewable_project_names(session: Session, ctx: WorkspaceContext) -> dict[uuid.UUID, str]:
+    """Name per project of the workspace the user may view (the projects list's rule)."""
+    rows, _ = repo.list_projects_for_user(session, ctx.id, ctx.user.id, all_projects=ctx.has_role("admin"))
+    return {p.id: p.name for p, _, _ in rows}
+
+
 def resolve_project(session: Session, user: User, project_id: uuid.UUID, minimum: str = "viewer") -> ProjectContext:
     """The user's view of a project: 404 if it doesn't exist, 403 without at least ``minimum``."""
     project = repo.get_project(session, project_id)

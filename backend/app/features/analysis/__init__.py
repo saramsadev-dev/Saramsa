@@ -17,6 +17,11 @@ Public interface for other slices (insights, work_items read analysis only throu
   for many projects; per project with a finished run, its newest one's ``run_id``, ``status``,
   ``finished_at``, ``comment_count`` (classified comments) and ``positive`` / ``neutral`` /
   ``negative`` counts. No access check: callers filter the project ids first.
+- ``run_activity(session, project_ids, *, recent_limit=3) -> (active, recent)``: two queries for
+  many projects; ``RunActivity`` (``id``, ``project_id``, ``display_number``, ``name``, ``status``, ``comment_count``,
+  ``started_at``, ``ended_at``) of every ``queued`` / ``running`` run, oldest first, and of the
+  ``recent_limit`` runs that ended last (``completed`` / ``partial`` / ``failed`` / ``cancelled``).
+  No access check: callers filter the project ids first.
 - ``RunInfo.results``: the aggregated results (snake_case JSON, shape of ``RunResults``):
   ``totals``, ``overall`` (sentiment shares), ``features`` (per feature: ``key``, ``name``,
   ``description``, ``comment_count``, ``sentiment_counts``, ``sentiment`` shares, ``keywords``,
@@ -33,18 +38,21 @@ from app.features.analysis.service import (
     ExtractionInfo,
     FeatureSentiment,
     LatestRunSummary,
+    RunActivity,
     RunInfo,
     get_run,
     iter_extractions,
     latest_completed_run,
     latest_run_summaries,
     list_finished_runs,
+    run_activity,
 )
 
 __all__ = [
     "ExtractionInfo",
     "FeatureSentiment",
     "LatestRunSummary",
+    "RunActivity",
     "RunInfo",
     "RunResults",
     "get_run",
@@ -52,4 +60,5 @@ __all__ = [
     "latest_completed_run",
     "latest_run_summaries",
     "list_finished_runs",
+    "run_activity",
 ]

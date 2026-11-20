@@ -13,6 +13,8 @@ Public interface for other slices:
   ``user_can_view(...)`` (viewer+) and ``user_can_edit(...)`` (editor+) for non-HTTP callers.
 - ``viewable_project_ids(session, project_ids, user_id) -> set``: the given projects the user may
   view, checked in a few queries (for batch reads across projects).
+- ``viewable_project_names(session, ctx: WorkspaceContext) -> dict``: name per project of the
+  workspace the user may view (the projects list's rule).
 """
 
 from app.features.projects.dependencies import ProjectAccess, require_project_role
@@ -25,6 +27,7 @@ from app.features.projects.service import (
     user_can_edit,
     user_can_view,
     viewable_project_ids,
+    viewable_project_names,
 )
 
 __all__ = [
@@ -38,4 +41,5 @@ __all__ = [
     "user_can_edit",
     "user_can_view",
     "viewable_project_ids",
+    "viewable_project_names",
 ]

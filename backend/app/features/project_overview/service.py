@@ -10,11 +10,17 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.features.analysis import latest_run_summaries
+from app.features.analysis import RunActivity, latest_run_summaries, run_activity
 from app.features.identity import User
-from app.features.project_overview.schemas import ProjectSummaryOut, SentimentCounts
-from app.features.projects import viewable_project_ids
+from app.features.project_overview.schemas import (
+    AnalysisActivityOut,
+    ProjectSummaryOut,
+    RunActivityOut,
+    SentimentCounts,
+)
+from app.features.projects import viewable_project_ids, viewable_project_names
 from app.features.work_items import count_open_work_items
+from app.features.workspaces import WorkspaceContext
 
 
 def project_summaries(session: Session, user: User, project_ids: list[uuid.UUID]) -> list[ProjectSummaryOut]:
@@ -38,3 +44,20 @@ def project_summaries(session: Session, user: User, project_ids: list[uuid.UUID]
             )
         )
     return out
+
+
+def analysis_activity(session: Session, ctx: WorkspaceContext) -> AnalysisActivityOut:
+    """Every queued/running run and the last 3 that ended, across the workspace's projects the
+    user may view."""
+    names = viewable_project_names(session, ctx)
+    running, recent = run_activity(session, list(names), recent_limit=3)
+
+    def out(run: RunActivity) -> RunActivityOut:
+        return RunActivityOut(
+            run_id=run.id, project_id=run.project_id, project_name=names[run.project_id],
+            display_number=run.display_number, name=run.name,
+            status=run.status, comment_count=run.comment_count, started_at=run.started_at,
+            completed_at=run.ended_at,
+        )
+
+    return AnalysisActivityOut(running=[out(r) for r in running], recent=[out(r) for r in recent])

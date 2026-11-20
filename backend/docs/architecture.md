@@ -294,6 +294,9 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   calls `analysis.latest_run_summaries` and `work_items.count_open_work_items` (batch exports that do
   no access check). It lives in its own slice because it is the only consumer that depends on
   projects, analysis and work items together.
+- `GET /api/v1/analysis-runs/recent` (workspace from `X-Workspace-Id`) feeds the navbar's analyses
+  menu: every queued/running run and the last 3 that ended, across the workspace's projects the user
+  may view (`projects.viewable_project_names`, then `analysis.run_activity`: two run queries).
 
 ## Work items
 
