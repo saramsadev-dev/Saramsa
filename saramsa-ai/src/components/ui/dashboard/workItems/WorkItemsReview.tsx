@@ -7,9 +7,7 @@ import * as workItemsApi from '@/lib/workItemsApi';
 import type { QualityCheckResult, WorkItem, WorkItemUpdate } from '@/types/api';
 import {
   REMOVE_REASONS,
-  loadOpened,
   reasonLabel,
-  saveOpened,
   splitBuckets,
   type Bucket,
 } from './workItemBuckets';
@@ -88,7 +86,6 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
   const [filter, setFilter] = useState<Bucket>('todo');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(() => new Set());
-  const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const [edited, setEdited] = useState<Set<string>>(() => new Set());
   const [removing, setRemoving] = useState(false);
   const [rewriteFor, setRewriteFor] = useState<string | null>(null);
@@ -102,7 +99,6 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
   const canEdit = isPlatformAdmin || EDIT_ROLES.includes(role ?? '');
 
   useEffect(() => {
-    setOpened(loadOpened(projectId));
     let active = true;
     apiRequest('get', endpoints.projects.detail(projectId))
       .then((res) => active && setRole(typeof res?.data?.role === 'string' ? res.data.role : null))
@@ -126,14 +122,6 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
   useEffect(() => {
     if (!visible.some((i) => i.id === selectedId)) setSelectedId(visible[0]?.id ?? null);
   }, [visible, selectedId]);
-
-  // An item shown in "To send" counts as opened.
-  useEffect(() => {
-    if (filter !== 'todo' || !selectedId || opened.has(selectedId)) return;
-    const next = new Set(opened).add(selectedId);
-    setOpened(next);
-    saveOpened(projectId, next);
-  }, [filter, selectedId, opened, projectId]);
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-wi="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -430,11 +418,6 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
                           <span className="ml-auto shrink-0 text-red-600 dark:text-red-400" title={item.pushError ?? undefined}>
                             Send failed
                           </span>
-                        ) : filter === 'todo' && !opened.has(item.id) ? (
-                          <span className="ml-auto flex shrink-0 items-center gap-1 text-zinc-500">
-                            <span className="h-1.5 w-1.5 rounded-full bg-sky-500 dark:bg-sky-400" />
-                            Not opened
-                          </span>
                         ) : null}
                         {filter === 'sent' && <span className={`ml-auto shrink-0 font-mono ${keyColor}`}>{externalKey(item)}</span>}
                         {filter === 'removed' && <span className="ml-auto shrink-0 text-zinc-500">{reasonLabel(item.dismissReason)}</span>}
@@ -630,7 +613,6 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
         <SendDialog
           confirm={confirm}
           items={confirm.ids.map((id) => items.find((i) => i.id === id)).filter((i): i is WorkItem => !!i)}
-          opened={opened}
           tool={tool}
           onCancel={() => !confirm.sending && setConfirm(null)}
           onSend={() => void send()}
@@ -643,19 +625,16 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
 function SendDialog({
   confirm,
   items,
-  opened,
   tool,
   onCancel,
   onSend,
 }: {
   confirm: Confirm;
   items: WorkItem[];
-  opened: Set<string>;
   tool: NonNullable<WorkItemsReviewProps['tool']>;
   onCancel: () => void;
   onSend: () => void;
 }) {
-  const notOpened = items.filter((i) => !opened.has(i.id)).length;
   const quality = confirm.quality;
   const report = typeof quality === 'object' && 'issues' in quality ? quality : null;
   const issuesById = new Map((report?.issues ?? []).map((i) => [i.id, i.issues]));
@@ -675,7 +654,6 @@ function SendDialog({
         </div>
         <div className="mt-1 text-sm text-zinc-500">
           {tool.key ? <>They&apos;ll be created in the {tool.key} project.</> : <>They&apos;ll be created in {tool.name}.</>}
-          {notOpened > 0 && <span className="text-sky-600 dark:text-sky-300"> {notOpened} you haven&apos;t opened.</span>}
         </div>
         <div className="mt-4 max-h-56 space-y-1 overflow-y-auto">
           {items.map((i) => (
@@ -683,7 +661,6 @@ function SendDialog({
               <div className="flex items-center gap-2 text-sm">
                 <span className={`w-14 shrink-0 text-xs ${PRIORITY_TEXT[i.priority]}`}>{cap(i.priority)}</span>
                 <span className="truncate text-zinc-800 dark:text-zinc-200">{i.title}</span>
-                {!opened.has(i.id) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500 dark:bg-sky-400" />}
               </div>
               {issuesById.get(i.id)?.map((issue) => (
                 <div key={issue.code} className="pl-16 text-xs text-amber-700 dark:text-amber-400">

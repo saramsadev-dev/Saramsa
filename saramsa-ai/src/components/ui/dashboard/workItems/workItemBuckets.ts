@@ -42,24 +42,3 @@ export const joinCriteria = (lines: string[]) =>
     .map((l) => l.trim())
     .filter(Boolean)
     .join('\n');
-
-const openedKey = (projectId: string) => `saramsa:wi-opened:${projectId}`;
-
-/** Ids of the project's work items this browser has opened. */
-export function loadOpened(projectId: string): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(openedKey(projectId));
-    const ids = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
-
-export function saveOpened(projectId: string, ids: Set<string>) {
-  try {
-    window.localStorage.setItem(openedKey(projectId), JSON.stringify(Array.from(ids)));
-  } catch {
-    // Storage blocked: "Not opened" just resets next visit.
-  }
-}
