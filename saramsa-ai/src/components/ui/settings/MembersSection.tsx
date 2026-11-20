@@ -172,7 +172,7 @@ export function MembersSection() {
               onRemove={() => removeMember(m)}
             />
           ))}
-          {!loading && visible.length === 0 && <div className={cn(subText, 'border-t border-zinc-200 py-4 dark:border-zinc-800/80')}>No members match.</div>}
+          {!loading && visible.length === 0 && <div className={cn(subText, 'border-t border-zinc-300 py-4 dark:border-zinc-700')}>No members match.</div>}
         </div>
 
         {canManage && invites.length > 0 && (
@@ -180,7 +180,7 @@ export function MembersSection() {
             <div className={cn(subText, 'mt-7')}>Waiting to join</div>
             <div className="mt-1">
               {invites.map((inv) => (
-                <div key={inv.id} className="flex items-center gap-3 border-t border-zinc-200 py-3 dark:border-zinc-800/80 sm:gap-4">
+                <div key={inv.id} className="flex items-center gap-3 border-t border-zinc-300 py-3 dark:border-zinc-700 sm:gap-4">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-dashed border-zinc-300 text-[11px] text-zinc-500 dark:border-zinc-600">
                     {inv.email.slice(0, 2).toUpperCase()}
                   </span>
@@ -236,7 +236,7 @@ function MemberRow({ member, isSelf, canManage, onRoleChange, onRemove }: Member
   };
 
   return (
-    <div className="flex items-center gap-3 border-t border-zinc-200 py-3 dark:border-zinc-800/80 sm:gap-4">
+    <div className="flex items-center gap-3 border-t border-zinc-300 py-3 dark:border-zinc-700 sm:gap-4">
       <span
         aria-hidden="true"
         className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-zinc-950"

@@ -35,7 +35,7 @@ export function Row({ label, children, className }: { label?: ReactNode; childre
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-zinc-200 py-3.5 dark:border-zinc-800/80',
+        'flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-zinc-300 py-3.5 dark:border-zinc-700',
         className,
       )}
     >

@@ -1,6 +1,6 @@
 export const h2 = 'text-[15px] font-medium text-zinc-900 dark:text-zinc-50';
 
-export const row = 'flex items-center gap-4 border-t border-zinc-200 py-3.5 dark:border-zinc-800/80';
+export const row = 'flex items-center gap-4 border-t border-zinc-300 py-3.5 dark:border-zinc-700';
 
 export const btn =
   'inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-[13px] text-zinc-800 ring-1 ring-zinc-300 ring-inset transition ' +
