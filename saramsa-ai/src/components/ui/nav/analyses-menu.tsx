@@ -31,8 +31,10 @@ function Spinner() {
   );
 }
 
-const sectionLabel = 'px-2.5 pb-1 pt-1.5 text-xs text-zinc-500';
-const row = 'flex items-start gap-2.5 rounded-lg p-2.5 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-800/60 dark:focus-visible:bg-zinc-800/60';
+const sectionLabel = 'px-2.5 pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400';
+const row =
+  'flex items-start gap-2.5 rounded-lg px-2.5 py-2.5 outline-none transition hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:bg-zinc-800';
+const rowList = 'divide-y divide-zinc-100 dark:divide-zinc-800/80';
 
 function RunningRow({ run, now, onOpen }: { run: RunActivity; now: number; onOpen: () => void }) {
   return (
@@ -41,9 +43,9 @@ function RunningRow({ run, now, onOpen }: { run: RunActivity; now: number; onOpe
         <Spinner />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-zinc-900 dark:text-zinc-100">{run.projectName}</span>
-        <span className="block truncate text-xs text-zinc-500">
-          {runName(run.name, run.displayNumber)}, {elapsed(run.startedAt, now)}
+        <span className="block truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">{run.projectName}</span>
+        <span className="mt-0.5 block truncate text-xs text-zinc-600 dark:text-zinc-400">
+          {runName(run.name, run.displayNumber)} · {elapsed(run.startedAt, now)}
         </span>
         <span className="mt-2 block h-0.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
           <span className="block h-full w-[35%] animate-[analyses-progress_1.4s_ease-in-out_infinite] bg-orange-500" />
@@ -62,10 +64,10 @@ function RecentRow({ run, now, onOpen }: { run: RunActivity; now: number; onOpen
   return (
     <Link href={runHref(run)} onClick={onOpen} className={row}>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-zinc-800 dark:text-zinc-200">{run.projectName}</span>
-        <span className="block truncate text-xs text-zinc-500">{detail}</span>
+        <span className="block truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">{run.projectName}</span>
+        <span className="mt-0.5 block truncate text-xs text-zinc-600 dark:text-zinc-400">{detail}</span>
       </span>
-      <span className="shrink-0 text-xs text-zinc-500">{ago(run.completedAt ?? run.startedAt, now)}</span>
+      <span className="shrink-0 pt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{ago(run.completedAt ?? run.startedAt, now)}</span>
     </Link>
   );
 }
@@ -159,8 +161,8 @@ export function AnalysesMenu({ enabled, workspaceId }: { enabled: boolean; works
         aria-label={label}
         className={
           busy
-            ? 'flex shrink-0 items-center gap-2 rounded-md px-2 py-1 text-xs text-zinc-800 ring-1 ring-zinc-300 hover:bg-zinc-100 aria-expanded:bg-zinc-100 sm:px-2.5 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900 dark:aria-expanded:bg-zinc-900'
-            : 'flex shrink-0 items-center rounded-md px-2 py-1 text-xs text-zinc-500 ring-1 ring-zinc-200 hover:bg-zinc-100 hover:text-zinc-800 aria-expanded:bg-zinc-100 sm:px-2.5 dark:text-zinc-400 dark:ring-zinc-800 dark:hover:bg-zinc-900 dark:hover:text-zinc-200 dark:aria-expanded:bg-zinc-900'
+            ? 'flex h-7 shrink-0 items-center gap-2 rounded-md bg-orange-50 px-2 text-xs font-medium text-orange-700 ring-1 ring-orange-300 transition hover:bg-orange-100 aria-expanded:bg-orange-100 sm:px-2.5 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-500/40 dark:hover:bg-orange-500/20 dark:aria-expanded:bg-orange-500/20'
+            : 'flex h-7 shrink-0 items-center rounded-md bg-zinc-100 px-2 text-xs font-medium text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-200 hover:text-zinc-950 aria-expanded:bg-zinc-200 sm:px-2.5 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 dark:aria-expanded:bg-zinc-800'
         }
       >
         {busy && <Spinner />}
@@ -178,18 +180,22 @@ export function AnalysesMenu({ enabled, workspaceId }: { enabled: boolean; works
           {busy && (
             <>
               <div className={sectionLabel}>Running</div>
-              {running.map((run) => (
-                <RunningRow key={run.runId} run={run} now={now} onOpen={close} />
-              ))}
+              <div className={rowList}>
+                {running.map((run) => (
+                  <RunningRow key={run.runId} run={run} now={now} onOpen={close} />
+                ))}
+              </div>
             </>
           )}
           {busy && recent.length > 0 && <div className={`${menuDivider} mx-2`} />}
           {recent.length > 0 && (
             <>
               <div className={sectionLabel}>{busy ? 'Recent' : 'Recent analyses'}</div>
-              {recent.map((run) => (
-                <RecentRow key={run.runId} run={run} now={now} onOpen={close} />
-              ))}
+              <div className={rowList}>
+                {recent.map((run) => (
+                  <RecentRow key={run.runId} run={run} now={now} onOpen={close} />
+                ))}
+              </div>
             </>
           )}
           {!busy && recent.length === 0 && (

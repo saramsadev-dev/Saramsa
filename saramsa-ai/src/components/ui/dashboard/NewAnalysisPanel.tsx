@@ -210,7 +210,7 @@ export function NewAnalysisPanel({ slack, file, onFileChange, error, isAnalysing
             ready ? 'bg-orange-500 text-zinc-950 hover:bg-orange-400' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
           }`}
         >
-          {source === 'slack' && slack?.busy ? 'Analysing…' : 'Analyse'}
+          {source === 'slack' && slack?.busy ? 'Analysing…' : 'Start analysis'}
         </button>
         {source === 'slack' && slack?.status && <span className="text-sm text-zinc-500">{slack.status}</span>}
         {source === 'file' && error && <span className="text-sm text-red-600 dark:text-red-400">{error}</span>}
