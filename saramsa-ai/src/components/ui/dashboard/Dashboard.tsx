@@ -58,7 +58,6 @@ import { FeaturePanel } from './FeaturePanel';
 import { NewAnalysisPanel } from './NewAnalysisPanel';
 import { WorkItemsReview } from './workItems/WorkItemsReview';
 import { useProjectWorkItems } from './workItems/useProjectWorkItems';
-import { splitBuckets } from './workItems/workItemBuckets';
 import { ProjectSettings, type SettingsSection } from './ProjectSettings';
 import { useSlackFeedback } from './useSlackFeedback';
 
@@ -146,7 +145,6 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
       : getProviderLabel(link.provider as WorkProvider)
     : null;
   const projectWorkItems = useProjectWorkItems(projectId, isGeneratingWorkItems);
-  const toSendCount = useMemo(() => splitBuckets(projectWorkItems.items).todo.length, [projectWorkItems.items]);
   const openSettings = (section: SettingsSection = 'general') => {
     setSettingsSection(section);
     setTab('settings');
@@ -548,7 +546,6 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
           </button>
           <button type="button" className={tabClass(tab === 'work')} aria-current={tab === 'work' ? 'page' : undefined} onClick={() => setTab('work')}>
             Work items
-            {toSendCount > 0 && <span className="ml-1.5 font-mono text-xs text-zinc-500">{toSendCount}</span>}
           </button>
           <button type="button" className={tabClass(tab === 'settings')} aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => openSettings()}>
             Settings

@@ -76,7 +76,10 @@ function Box({ state }: { state: 'on' | 'off' | 'mixed' }) {
 
 const isTyping = (target: EventTarget | null) => {
   const el = target as HTMLElement | null;
-  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+  return (
+    !!el &&
+    (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !!el.closest?.('[data-pick-menu]'))
+  );
 };
 
 export function WorkItemsReview(props: WorkItemsReviewProps) {
@@ -376,7 +379,7 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
                   className="flex w-full items-center gap-3 border-b border-zinc-200 px-4 py-2.5 text-left text-xs text-zinc-500 transition hover:bg-zinc-100 dark:border-zinc-800/70 dark:hover:bg-zinc-900"
                 >
                   <Box state={allState} />
-                  All <span className="font-mono">{buckets.todo.length}</span>
+                  Select all
                 </button>
               )}
               {visible.map((item) => {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { FloatingPanel } from '@/components/ui/floating-panel';
 import { getApiErrorMessage } from '@/lib/apiRequest';
 import * as workItemsApi from '@/lib/workItemsApi';
 import type { WorkItem, WorkItemPriority, WorkItemType, WorkItemUpdate } from '@/types/api';
@@ -81,6 +82,7 @@ function Pick<T extends string>({
   onChange,
   disabled,
   className,
+  optionClass,
   label,
 }: {
   value: T;
@@ -88,25 +90,97 @@ function Pick<T extends string>({
   onChange: (v: T) => void;
   disabled?: boolean;
   className?: string;
+  /** Text colour for each option in the menu (e.g. priority colours). */
+  optionClass?: (v: T) => string;
   label: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const close = useCallback(() => setOpen(false), []);
+
+  useEffect(() => {
+    if (!open) return;
+    // The floating panel stays hidden until it has measured its position, and a
+    // hidden element can't take focus, so focus the current option a frame later.
+    const frame = requestAnimationFrame(() => itemRefs.current[Math.max(0, options.indexOf(value))]?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open, options, value]);
+
+  const choose = (o: T) => {
+    setOpen(false);
+    buttonRef.current?.focus();
+    if (o !== value) onChange(o);
+  };
+
+  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = itemRefs.current.findIndex((el) => el === document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = (i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      itemRefs.current[next]?.focus();
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+  };
+
+  if (disabled) {
+    return <span className={`rounded-md px-2 py-0.5 text-xs ring-1 ring-zinc-200 dark:ring-zinc-800 ${className ?? ''}`}>{cap(value)}</span>;
+  }
+
   return (
-    <span className="relative inline-flex">
-      <select
-        aria-label={label}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value as T)}
-        className={`cursor-pointer appearance-none rounded-md bg-transparent py-0.5 pl-2 pr-5 text-xs ring-1 ring-zinc-200 outline-none transition hover:bg-zinc-100 disabled:cursor-default disabled:hover:bg-transparent dark:ring-zinc-800 dark:hover:bg-zinc-900 [&>option]:text-zinc-900 ${className ?? ''}`}
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={`${label}: ${cap(value)}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`inline-flex items-center gap-1.5 rounded-md py-0.5 pl-2 pr-1.5 text-xs ring-1 ring-zinc-200 transition hover:bg-zinc-100 dark:ring-zinc-800 dark:hover:bg-zinc-900 ${open ? 'bg-zinc-100 dark:bg-zinc-900' : ''} ${className ?? ''}`}
       >
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {cap(o)}
-          </option>
-        ))}
-      </select>
-      {!disabled && <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] opacity-70">▼</span>}
-    </span>
+        {cap(value)}
+        <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" className="opacity-60">
+          <path d="m2 3.5 3 3 3-3" stroke="currentColor" strokeWidth="1.6" fill="none" />
+        </svg>
+      </button>
+      {open && (
+        <FloatingPanel
+          anchorRef={buttonRef}
+          onClose={close}
+          align="start"
+          role="listbox"
+          aria-label={label}
+          className="z-50 w-36 rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+        >
+          <div data-pick-menu onKeyDown={onMenuKey}>
+            {options.map((o, i) => (
+              <button
+                key={o}
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                type="button"
+                role="option"
+                aria-selected={o === value}
+                onClick={() => choose(o)}
+                className={`flex w-full items-center px-3 py-1.5 text-left outline-none transition hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-800/80 dark:focus-visible:bg-zinc-800/80 ${optionClass ? optionClass(o) : 'text-zinc-700 dark:text-zinc-300'}`}
+              >
+                {cap(o)}
+                {o === value && (
+                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="ml-auto text-zinc-500">
+                    <path d="m2.5 6.5 2.5 2.5 4.5-5" stroke="currentColor" strokeWidth="1.6" fill="none" />
+                  </svg>
+                )}
+              </button>
+            ))}
+          </div>
+        </FloatingPanel>
+      )}
+    </>
   );
 }
 
@@ -226,6 +300,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
           disabled={readOnly}
           onChange={(priority) => void onSave({ priority })}
           className={PRIORITY_TEXT[item.priority]}
+          optionClass={(p) => PRIORITY_TEXT[p]}
         />
         <Pick
           label="Type"
