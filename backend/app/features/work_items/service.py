@@ -28,13 +28,14 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.db import utcnow
-from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
+from app.core.errors import AppError, Conflict, NotFound, UpstreamError, ValidationFailed
 from app.features.analysis import get_run, iter_extractions
 from app.features.billing import QuotaKind, check_quota, consume_quota
 from app.features.integrations import WorkItemPayload, find_account, push_work_item
 from app.features.projects import ProjectContext, get_project
 from app.features.prompts import resolve_prompt
 from app.features.work_items import repository as repo
+from app.features.work_items import rewrite as rewriting
 from app.features.work_items.generation.pipeline import GenerationFailed, JsonModel, generate
 from app.features.work_items.generation.schemas import UNMAPPED_KEY, GeneratedItem
 from app.features.work_items.models import ACTIVE_STORY_STATUSES, UserStory, WorkItem, WorkItemQualityRule
@@ -52,6 +53,8 @@ from app.features.work_items.schemas import (
     QualityCheckOut,
     QualityIssue,
     QualityRules,
+    RewriteIn,
+    RewriteOut,
     SnoozeIn,
     StatsOut,
     UserStoryIn,
@@ -68,6 +71,7 @@ logger = logging.getLogger(__name__)
 GENERATE_JOB = "work_items.generate"
 ANALYST_TASK = "work_item_generation"
 MERGE_TASK = "work_item_merge"
+REWRITE_TASK = "work_item_rewrite"
 TRACKERS = ("azure", "jira", "asana", "linear")
 FINISHED_RUN_STATUSES = ("completed", "partial")
 
@@ -338,6 +342,21 @@ def update_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body:
         setattr(item, name, value)
     session.commit()
     return _item_out(item)
+
+
+def rewrite_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body: RewriteIn) -> RewriteOut:
+    """Propose a rewrite of the item's title, description and acceptance criteria; saves nothing.
+    Refused (429) once the workspace's LLM tokens are used up; the call's tokens are counted."""
+    item = _item_or_404(session, ctx, item_id)
+    check_quota(session, ctx.workspace_id, QuotaKind.LLM_TOKENS)
+    prompt = rewriting.build_prompt(item, body.instruction)
+    context = UsageContext(task_type=REWRITE_TASK, workspace_id=ctx.workspace_id, project_id=ctx.id, user_id=ctx.user.id)
+    session.commit()  # no transaction held open across the model call
+    try:
+        answer = JsonModel().bind(context)(prompt, rewriting.MAX_TOKENS)
+    except GenerationFailed as exc:
+        raise UpstreamError("The language model did not return a rewrite") from exc
+    return rewriting.parse_answer(answer, item)
 
 
 def delete_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> None:

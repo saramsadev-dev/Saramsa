@@ -23,6 +23,8 @@ from app.features.work_items.schemas import (
     QualityCheckOut,
     QualityRules,
     ReviewStatus,
+    RewriteIn,
+    RewriteOut,
     SnoozeIn,
     StatsOut,
     UserStoryIn,
@@ -138,6 +140,11 @@ def get_item(work_item_id: uuid.UUID, ctx: ProjectAccess, session: SessionDep):
 @router.patch("/work-items/{work_item_id}", response_model=WorkItemOut)
 def update_item(work_item_id: uuid.UUID, body: WorkItemUpdate, ctx: ProjectEditor, session: SessionDep):
     return service.update_item(session, ctx, work_item_id, body)
+
+
+@router.post("/work-items/{work_item_id}/rewrite", response_model=RewriteOut)
+def rewrite(work_item_id: uuid.UUID, body: RewriteIn, ctx: ProjectEditor, session: SessionDep):
+    return service.rewrite_item(session, ctx, work_item_id, body)
 
 
 @router.delete("/work-items/{work_item_id}", status_code=status.HTTP_204_NO_CONTENT)

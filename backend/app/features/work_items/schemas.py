@@ -166,6 +166,19 @@ class SnoozeIn(ApiModel):
     days: int = Field(ge=1, le=365)
 
 
+class RewriteIn(ApiModel):
+    #: What to change, e.g. "Make it shorter".
+    instruction: str = Field(min_length=1, max_length=500)
+
+
+class RewriteOut(ApiModel):
+    """A proposed rewrite; nothing is saved (the client PATCHes it if the user keeps it)."""
+
+    title: str
+    description: str
+    acceptance_criteria: str
+
+
 class MergeIn(ApiModel):
     #: Absorbed into the target: marked ``merged``, its evidence added to the target's.
     source_id: uuid.UUID

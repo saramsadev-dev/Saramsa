@@ -25,6 +25,7 @@ from app.infrastructure.llm import client as llm_client
 from app.infrastructure.tests.conftest import chat_body
 
 ANALYST_MARKER = "Turn the customer feedback below into concrete work items"
+REWRITE_MARKER = "You rewrite one work item"
 _FEATURE = re.compile(r"^Product feature: (.*) \(([^()]*)\)$", re.MULTILINE)
 _LINE = re.compile(r"^\[(C\d+)\] (.*)$", re.MULTILINE)
 
@@ -52,6 +53,9 @@ class ScriptedWorkItemsLlm:
     #: ``(feature_key, prompt)`` of every analyst request.
     analyst_prompts: list[tuple[str, str]] = field(default_factory=list)
     merge_prompts: list[str] = field(default_factory=list)
+    #: The answer to rewrite requests, and their prompts.
+    rewrite_answer: dict = field(default_factory=dict)
+    rewrite_prompts: list[str] = field(default_factory=list)
     analyst_status: int = 200
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -66,6 +70,10 @@ class ScriptedWorkItemsLlm:
             comments = _LINE.findall(system)
             answer = {"work_items": self.analyst(key, comments)}
             return httpx.Response(200, json=chat_body(json.dumps(answer), prompt_tokens=1200, completion_tokens=300))
+        if REWRITE_MARKER in system:
+            with self._lock:
+                self.rewrite_prompts.append(system)
+            return httpx.Response(200, json=chat_body(json.dumps(self.rewrite_answer), prompt_tokens=700, completion_tokens=150))
         if "merge_groups" in system:
             with self._lock:
                 self.merge_prompts.append(system)
