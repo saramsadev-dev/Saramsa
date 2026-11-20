@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/useAuth";
 import { shouldShowNavbar } from "@/lib/auth-pages";
 import { BrandLogo } from "./brand-logo";
 import { AccountMenu } from "./nav/account-menu";
+import { AnalysesMenu } from "./nav/analyses-menu";
 import { ProjectSwitcher, projectIdFromPath } from "./nav/project-switcher";
 import { UsageRing, useUsage } from "./nav/usage-ring";
 import { WorkspaceSwitcher } from "./nav/workspace-switcher";
@@ -55,6 +56,7 @@ export function Navbar() {
               </>
             )}
             <div className="flex-1" />
+            <AnalysesMenu enabled={isAuthenticated && !loading} workspaceId={activeWorkspace?.id ?? null} />
             {usage && <UsageRing usage={usage} />}
             <AccountMenu user={user} usage={usage} onLogout={logout} />
           </>

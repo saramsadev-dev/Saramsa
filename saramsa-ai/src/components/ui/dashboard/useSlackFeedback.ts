@@ -13,6 +13,7 @@ import {
 import { fetchAnalysisHistory, setSelectedAnalysisId } from '@/store/features/analysis/analysisSlice';
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
+import { notifyAnalysisStarted } from '@/lib/analysisActivity';
 import type { AnalysisRun, FeedbackSource } from '@/types/api';
 
 const SYNC_POLL_INTERVAL_MS = 2000;
@@ -116,6 +117,7 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
       try {
         const res = await apiRequest('post', endpoints.analysisRuns.create(projectId), { datasetId: source.datasetId });
         lastRunId = (res.data as AnalysisRun).id;
+        notifyAnalysisStarted();
       } catch (error) {
         errors.push(`#${source.channelName}: ${getApiErrorMessage(error, 'analysis failed to start')}`);
       }

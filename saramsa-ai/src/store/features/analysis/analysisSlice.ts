@@ -28,6 +28,7 @@ import type {
 } from '@/types/api';
 import type { RootState } from '@/store/store';
 import { AnalysisLifecycleState, isFetchableAnalysisId } from '@/lib/analysisConstants';
+import { notifyAnalysisStarted } from '@/lib/analysisActivity';
 
 // ============================================================================
 // TYPES
@@ -738,6 +739,7 @@ async function startRunAndWait(
   if (args.name) body.name = args.name;
   const response = await apiRequest('post', endpoints.analysisRuns.create(args.projectId), body);
   const started = response.data as AnalysisRun;
+  notifyAnalysisStarted();
   dispatch(runStartedAction({ runId: started.id }));
   if (args.placeholderId) {
     dispatch(setTaskIdForEntryAction({ tempId: args.placeholderId, taskId: started.id }));
@@ -850,7 +852,7 @@ export const analyzeComments = createAsyncThunk<
   try {
     const pid = projectIdFrom(getState, data.projectId);
     const datasetResponse = await apiRequest('post', endpoints.feedback.datasets(pid), {
-      name: data.fileName || `Pasted feedback ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`,
+      name: data.fileName || 'Pasted feedback',
       items: data.comments.map((text) => ({ text })),
     });
     const dataset = datasetResponse.data as FeedbackDataset;

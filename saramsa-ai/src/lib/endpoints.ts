@@ -98,6 +98,7 @@ export const endpoints = {
   },
 
   analysisRuns: {
+    recent: () => '/analysis-runs/recent',
     list: (projectId: string) => `${project(projectId)}/analysis-runs`,
     create: (projectId: string) => `${project(projectId)}/analysis-runs`,
     latest: (projectId: string) => `${project(projectId)}/analysis-runs/latest`,

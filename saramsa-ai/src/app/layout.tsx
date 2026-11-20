@@ -6,7 +6,6 @@ import StoreProvider from "@/store/StoreProvider";
 import { Navbar } from "@/components/ui/navbar";
 import { Providers } from "@/components/providers/providers";
 import { Toaster } from "sonner";
-import { PipelineWidgetGate } from "@/components/ui/pipeline-widget-gate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const geistSans = Geist({
@@ -44,7 +43,6 @@ export default function RootLayout({
             <ErrorBoundary>
               <Navbar/>
               <main className="flex-1 overflow-hidden">{children}</main>
-              <PipelineWidgetGate />
             </ErrorBoundary>
             <Toaster
               position="bottom-right"
