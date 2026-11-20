@@ -34,7 +34,7 @@ function Spinner() {
 const sectionLabel = 'px-2.5 pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400';
 const row =
   'flex items-start gap-2.5 rounded-lg px-2.5 py-2.5 outline-none transition hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:bg-zinc-800';
-const rowList = 'divide-y divide-zinc-100 dark:divide-zinc-800/80';
+const rowList = 'divide-y divide-zinc-200 dark:divide-zinc-700';
 
 function RunningRow({ run, now, onOpen }: { run: RunActivity; now: number; onOpen: () => void }) {
   return (
