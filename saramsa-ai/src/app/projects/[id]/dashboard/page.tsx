@@ -125,7 +125,8 @@ export default function ProjectDashboardPage() {
   const EnhancedDashboard = useMemo(() => {
     if (!project || !isInitialized) return null;
     const selectedAnalysisId = searchParams.get("analysisId");
-    const initialTab = searchParams.get("tab") === "settings" ? "settings" : undefined;
+    const tabParam = searchParams.get("tab");
+    const initialTab = tabParam === "settings" || tabParam === "work" ? tabParam : undefined;
 
     return (
       <DashboardComponent

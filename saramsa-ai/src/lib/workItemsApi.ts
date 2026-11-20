@@ -148,6 +148,14 @@ export async function snoozeWorkItem(projectId: string, workItemId: string, days
   return res.data as WorkItem;
 }
 
+export type WorkItemRewrite = Pick<WorkItem, 'title' | 'description' | 'acceptanceCriteria'>;
+
+/** Ask the model for a rewrite of the item; returns a proposal and saves nothing. */
+export async function rewriteWorkItem(projectId: string, workItemId: string, instruction: string): Promise<WorkItemRewrite> {
+  const res = await apiRequest('post', endpoints.workItems.rewrite(projectId, workItemId), { instruction });
+  return res.data as WorkItemRewrite;
+}
+
 /** Merge `sourceId` into `targetId`; returns the target. */
 export async function mergeWorkItems(projectId: string, sourceId: string, targetId: string): Promise<WorkItem> {
   const res = await apiRequest('post', endpoints.workItems.merge(projectId), { sourceId, targetId });

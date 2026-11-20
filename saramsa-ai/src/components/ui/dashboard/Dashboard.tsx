@@ -47,7 +47,6 @@ import {
 import type { FeatureSentiment } from '@/types/analysis';
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
-import { encryptProjectId } from '@/lib/encryption';
 import { getProviderLabel, type WorkProvider } from '@/lib/providers';
 import type { AnalysisRunSummary, Page } from '@/types/api';
 import { toast } from 'sonner';
@@ -57,8 +56,10 @@ import { runDisplayName } from './AnalysisRunItem';
 import { ProjectOverview, card } from './ProjectOverview';
 import { FeaturePanel } from './FeaturePanel';
 import { NewAnalysisPanel } from './NewAnalysisPanel';
-import { WorkItemsPanel } from './WorkItemsPanel';
-import { ProjectSettings } from './ProjectSettings';
+import { WorkItemsReview } from './workItems/WorkItemsReview';
+import { useProjectWorkItems } from './workItems/useProjectWorkItems';
+import { splitBuckets } from './workItems/workItemBuckets';
+import { ProjectSettings, type SettingsSection } from './ProjectSettings';
 import { useSlackFeedback } from './useSlackFeedback';
 
 interface DashboardProps {
@@ -113,6 +114,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const [historyReady, setHistoryReady] = useState(false);
   const [openFeature, setOpenFeature] = useState<FeatureSentiment | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
 
   const {
     analysisData,
@@ -129,24 +131,26 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const displayStatus = useSelector((state: RootState) => selectAnalysisDisplayStatus(state, selectedAnalysisId));
   const isGeneratingWorkItems = useSelector((state: RootState) => selectIsGeneratingWorkItems(state));
   const { projects } = useSelector((state: RootState) => state.projects);
+  const isPlatformAdmin = useSelector((state: RootState) => state.auth.user?.isPlatformAdmin === true);
   const { accounts: integrationAccounts } = useSelector((state: RootState) => state.integrations);
   const {
     workItems: runWorkItems,
-    story: runUserStory,
-    loading: userStoriesLoading,
-    error: workItemsError,
   } = useSelector((state: RootState) => state.userStories);
 
   const project = useMemo(() => projects.find((p) => p.id === projectId) ?? null, [projects, projectId]);
   const slackAccount = useMemo(() => integrationAccounts.find((a) => a.provider === 'slack') ?? null, [integrationAccounts]);
   const link = project?.externalLinks?.[0] ?? null;
-  const selectedPlatform = (link?.provider as WorkProvider | undefined) ?? null;
   const trackerName = link
     ? isTracker(link.provider)
       ? TRACKERS[link.provider].name
       : getProviderLabel(link.provider as WorkProvider)
     : null;
-  const encryptedId = useMemo(() => encryptProjectId(projectId), [projectId]);
+  const projectWorkItems = useProjectWorkItems(projectId, isGeneratingWorkItems);
+  const toSendCount = useMemo(() => splitBuckets(projectWorkItems.items).todo.length, [projectWorkItems.items]);
+  const openSettings = (section: SettingsSection = 'general') => {
+    setSettingsSection(section);
+    setTab('settings');
+  };
 
   // The in-flight AbortController for the analysis-switch fetch, so an
   // abandoned fetch can't overwrite the new selection's data.
@@ -544,9 +548,9 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
           </button>
           <button type="button" className={tabClass(tab === 'work')} aria-current={tab === 'work' ? 'page' : undefined} onClick={() => setTab('work')}>
             Work items
-            {runWorkItems.length > 0 && <span className="ml-1.5 font-mono text-xs text-zinc-500">{runWorkItems.length}</span>}
+            {toSendCount > 0 && <span className="ml-1.5 font-mono text-xs text-zinc-500">{toSendCount}</span>}
           </button>
-          <button type="button" className={tabClass(tab === 'settings')} aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => setTab('settings')}>
+          <button type="button" className={tabClass(tab === 'settings')} aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => openSettings()}>
             Settings
           </button>
         </nav>
@@ -557,7 +561,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
               Work items go to <span className="font-mono text-zinc-700 dark:text-zinc-400">{link.externalKey || link.externalId}</span> in {trackerName}
             </>
           ) : (
-            <button type="button" onClick={() => setTab('settings')} className="underline-offset-2 hover:text-zinc-800 hover:underline dark:hover:text-zinc-300">
+            <button type="button" onClick={() => openSettings('tool')} className="underline-offset-2 hover:text-zinc-800 hover:underline dark:hover:text-zinc-300">
               No work item tool linked
             </button>
           )}
@@ -576,8 +580,23 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
 
       {tab === 'settings' ? (
         <div className="min-h-0 flex-1">
-          <ProjectSettings projectId={projectId} />
+          <ProjectSettings key={settingsSection} projectId={projectId} initialSection={settingsSection} />
         </div>
+      ) : tab === 'work' ? (
+        <WorkItemsReview
+          projectId={projectId}
+          items={projectWorkItems.items}
+          loading={projectWorkItems.loading}
+          error={projectWorkItems.error}
+          merge={projectWorkItems.merge}
+          tool={link && trackerName ? { provider: link.provider, name: trackerName, key: link.externalKey || null } : null}
+          onLinkTool={() => openSettings('tool')}
+          isPlatformAdmin={isPlatformAdmin}
+          isGenerating={isGeneratingWorkItems}
+          generateRunId={displayedRunId && isFetchableAnalysisId(displayedRunId) && displayedRunFinished ? displayedRunId : null}
+          onGenerate={generateWorkItemsForRun}
+          featureNames={featureNames}
+        />
       ) : (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <AnalysisRunList
@@ -616,27 +635,8 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
               error={topError}
               isAnalysing={isProjectAnalyzing}
               onAnalyseFile={handleAnalyseFile}
-              onOpenSettings={() => setTab('settings')}
+              onOpenSettings={() => openSettings()}
             />
-          ) : tab === 'work' ? (
-            isRunning ? (
-              <div className="text-sm text-zinc-500">Work items appear when the analysis finishes.</div>
-            ) : (
-              <WorkItemsPanel
-                loading={isLoadingRun || userStoriesLoading || isGeneratingWorkItems}
-                isGenerating={isGeneratingWorkItems}
-                selectedPlatform={selectedPlatform}
-                currentProjectId={projectId}
-                workItems={runWorkItems}
-                userStory={runUserStory}
-                workItemsError={workItemsError}
-                analysisRunId={displayedRunId && isFetchableAnalysisId(displayedRunId) && displayedRunFinished ? displayedRunId : null}
-                runName={runName}
-                featureNames={featureNames}
-                reviewHref={`/projects/${encryptedId}/review/`}
-                onGenerate={generateWorkItemsForRun}
-              />
-            )
           ) : (
             renderOverview()
           )}

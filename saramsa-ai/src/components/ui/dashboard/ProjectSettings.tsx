@@ -24,9 +24,9 @@ import { TRACKERS, TRACKER_ORDER, isTracker } from '@/components/projects/tracke
 import { ProjectMembers } from './ProjectMembers';
 import { ErrorLine, btn, h2, inputClass, menuItem, panelClass, row } from './projectSettingsUi';
 
-type Section = 'general' | 'sources' | 'tool' | 'members' | 'danger';
+export type SettingsSection = 'general' | 'sources' | 'tool' | 'members' | 'danger';
 
-const NAV: { key: Section; label: string }[] = [
+const NAV: { key: SettingsSection; label: string }[] = [
   { key: 'general', label: 'General' },
   { key: 'sources', label: 'Feedback sources' },
   { key: 'tool', label: 'Work item tool' },
@@ -40,11 +40,11 @@ const atLeast = (role: string | undefined, minimum: string) => (RANK[role ?? '']
 const SOURCES_HREF = '/settings?tab=sources';
 const TOOLS_HREF = '/settings?tab=tools';
 
-export function ProjectSettings({ projectId }: { projectId: string }) {
+export function ProjectSettings({ projectId, initialSection = 'general' }: { projectId: string; initialSection?: SettingsSection }) {
   const dispatch = useDispatch<AppDispatch>();
   const [project, setProject] = useState<ApiProject | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [section, setSection] = useState<Section>('general');
+  const [section, setSection] = useState<SettingsSection>(initialSection);
 
   useEffect(() => {
     let cancelled = false;

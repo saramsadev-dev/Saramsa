@@ -145,6 +145,8 @@ export const endpoints = {
     snooze: (projectId: string, workItemId: string) =>
       `${project(projectId)}/work-items/${enc(workItemId)}/snooze`,
     push: (projectId: string, workItemId: string) => `${project(projectId)}/work-items/${enc(workItemId)}/push`,
+    rewrite: (projectId: string, workItemId: string) =>
+      `${project(projectId)}/work-items/${enc(workItemId)}/rewrite`,
     bulkPush: (projectId: string) => `${project(projectId)}/work-items/push`,
     bulkApprove: (projectId: string) => `${project(projectId)}/work-items/bulk-approve`,
     bulkDelete: (projectId: string) => `${project(projectId)}/work-items/bulk-delete`,
