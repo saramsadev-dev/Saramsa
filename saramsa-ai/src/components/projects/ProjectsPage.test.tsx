@@ -41,6 +41,7 @@ function project(id: string, name: string, extra: Record<string, unknown> = {}) 
     externalLinks: [],
     role: 'owner',
     lastViewedAt: null,
+    canDelete: true,
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
     ...extra,
@@ -309,6 +310,27 @@ describe('ProjectsPage', () => {
 
     await waitFor(() => expect(calls('patch', '/projects/p1')).toHaveLength(1))
     expect(calls('patch', '/projects/p1')[0][2]).toEqual({ name: 'Renamed', description: 'Old', externalLinks: [] })
+  })
+
+  test('the menu offers Delete only when the project can be deleted by the caller', async () => {
+    serve((m, p) => {
+      if (m === 'get' && p === '/projects')
+        return page([
+          project('p1', 'Project 1', { role: 'admin', canDelete: false }),
+          project('p2', 'Project 2', { role: 'editor', canDelete: false }),
+        ])
+      if (m === 'get' && p === '/project-summaries') return page([summary('p1'), summary('p2')])
+      if (m === 'get' && p === '/integrations') return page([])
+      return undefined
+    })
+    const user = userEvent.setup()
+    render(<ProjectsPage />)
+    await screen.findByText('Project 1')
+
+    expect(screen.queryByRole('button', { name: 'Actions for Project 2' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Actions for Project 1' }))
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   test('Delete asks for confirmation, then removes the row', async () => {

@@ -112,6 +112,8 @@ export type ApiProject = {
   externalLinks: ProjectExternalLink[];
   role: ProjectRole;
   lastViewedAt: string | null;
+  /** Whether the caller may delete the project (workspace owner/admin, or its creator). */
+  canDelete: boolean;
   createdAt: string;
   updatedAt: string;
 };

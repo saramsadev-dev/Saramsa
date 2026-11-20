@@ -43,6 +43,8 @@ class ProjectOut(ApiModel):
     role: Role
     #: When the caller last opened this project (null if never).
     last_viewed_at: datetime | None
+    #: Whether the caller may delete this project (workspace owner/admin, or its creator).
+    can_delete: bool
     created_at: datetime
     updated_at: datetime
 

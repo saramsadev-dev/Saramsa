@@ -63,7 +63,8 @@ export function ProjectSettings({ projectId, initialSection = 'general' }: { pro
   }, [projectId, dispatch]);
 
   const isAdmin = atLeast(project?.role, 'admin');
-  const nav = NAV.filter((n) => n.key !== 'danger' || isAdmin);
+  const canDelete = project?.canDelete ?? false;
+  const nav = NAV.filter((n) => n.key !== 'danger' || canDelete);
 
   let content: ReactNode = null;
   if (loadError) content = <ErrorLine error={loadError} />;
@@ -72,7 +73,7 @@ export function ProjectSettings({ projectId, initialSection = 'general' }: { pro
   else if (section === 'sources') content = <Sources projectId={projectId} canEdit={atLeast(project.role, 'editor')} />;
   else if (section === 'tool') content = <Tool project={project} canEdit={isAdmin} onSaved={setProject} />;
   else if (section === 'members') content = <ProjectMembers project={project} canManage={isAdmin} />;
-  else if (section === 'danger' && isAdmin) content = <Danger projectId={projectId} />;
+  else if (section === 'danger' && canDelete) content = <Danger projectId={projectId} />;
 
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">

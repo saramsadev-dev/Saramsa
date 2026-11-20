@@ -40,6 +40,7 @@ def test_a_member_creates_a_project_and_owns_it(client, make_user, make_workspac
     assert body["status"] == "active"
     assert body["role"] == "owner"
     assert body["lastViewedAt"] is None
+    assert body["canDelete"] is True
     assert body["externalLinks"] == [{**JIRA_LINK, "integrationAccountId": None}]
     project = db.get(Project, uuid.UUID(body["id"]))
     assert project.workspace_id == ws.id
@@ -391,6 +392,48 @@ def test_workspace_admin_deletes_a_members_project_but_an_editor_cannot(
     assert db.get(Project, project.id) is not None
     assert client.delete(f"/api/v1/projects/{project.id}", headers=auth_headers(owner)).status_code == 204
     assert db.get(Project, project.id) is None
+
+
+def test_delete_is_for_workspace_admins_owner_and_the_creator_only(
+    client, make_user, make_workspace, add_member, make_project, add_project_member, db
+):
+    owner, admin, creator, project_admin, other = (make_user() for _ in range(5))
+    ws = make_workspace(owner)
+    add_member(ws.id, admin, "admin")
+    for user in (creator, project_admin, other):
+        add_member(ws.id, user, "member")
+
+    def can_delete(project_id, user) -> bool:
+        detail = client.get(f"/api/v1/projects/{project_id}", headers=auth_headers(user)).json()
+        listed = client.get("/api/v1/projects", headers=workspace_headers(user, ws.id)).json()["items"]
+        [row] = [p for p in listed if p["id"] == str(project_id)]
+        assert row["canDelete"] == detail["canDelete"]
+        return detail["canDelete"]
+
+    # The creator (a plain workspace member) deletes their own project.
+    mine = make_project(ws.id, creator, name="Mine")
+    add_project_member(mine.id, project_admin, "admin")
+    add_project_member(mine.id, other, "editor")
+    assert can_delete(mine.id, creator) and can_delete(mine.id, owner) and can_delete(mine.id, admin)
+    # A project admin who is neither a workspace admin nor the creator cannot, nor can an editor.
+    assert not can_delete(mine.id, project_admin) and not can_delete(mine.id, other)
+    for user in (project_admin, other):
+        assert client.delete(f"/api/v1/projects/{mine.id}", headers=auth_headers(user)).status_code == 403
+    assert client.delete(f"/api/v1/projects/{mine.id}", headers=auth_headers(creator)).status_code == 204
+    assert db.get(Project, mine.id) is None
+
+    # Workspace admin and workspace owner delete a project they did not create.
+    for deleter in (admin, owner):
+        project = make_project(ws.id, creator, name=f"By {deleter.id}")
+        assert client.delete(f"/api/v1/projects/{project.id}", headers=auth_headers(deleter)).status_code == 204
+
+    # A project without a recorded creator: workspace admins/owner only.
+    legacy = make_project(ws.id, creator, name="Legacy")
+    db.get(Project, legacy.id).created_by_id = None
+    db.commit()
+    assert not can_delete(legacy.id, creator)
+    assert client.delete(f"/api/v1/projects/{legacy.id}", headers=auth_headers(creator)).status_code == 403
+    assert client.delete(f"/api/v1/projects/{legacy.id}", headers=auth_headers(admin)).status_code == 204
 
 
 def test_deleting_a_workspace_deletes_its_projects(client, make_user, make_workspace, make_project, db):

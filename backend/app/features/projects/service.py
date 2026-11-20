@@ -6,8 +6,11 @@ every project in their workspace without a member row; everyone else needs a
 row. Nobody outside the workspace has access, whatever rows exist.
 
 viewer: read the project and its data. editor: change its data (work items,
-pushes, syncs: enforced by those slices). admin: update or delete the project
-and manage its members. Only workspace members other than viewers create projects.
+pushes, syncs: enforced by those slices). admin: update the project and manage its
+members. Only workspace members other than viewers create projects. Deleting a project
+is for workspace owners/admins and the user who created it (``created_by_id``), whatever
+their project role; projects without a recorded creator are deletable by workspace
+owners/admins only.
 """
 
 from __future__ import annotations
@@ -73,7 +76,13 @@ def _require(ctx: ProjectContext, minimum: str, action: str) -> None:
         raise Forbidden(f"Only project {minimum}s can {action}")
 
 
-def _project_out(project: Project, role: str, last_viewed_at: datetime | None) -> ProjectOut:
+def _can_delete(project: Project, workspace_role: str | None, user_id: uuid.UUID) -> bool:
+    return workspace_role in ("owner", "admin") or (
+        workspace_role is not None and project.created_by_id is not None and project.created_by_id == user_id
+    )
+
+
+def _project_out(project: Project, role: str, last_viewed_at: datetime | None, can_delete: bool) -> ProjectOut:
     return ProjectOut(
         id=project.id,
         workspace_id=project.workspace_id,
@@ -83,6 +92,7 @@ def _project_out(project: Project, role: str, last_viewed_at: datetime | None) -
         external_links=project.external_links,
         role=role,
         last_viewed_at=last_viewed_at,
+        can_delete=can_delete,
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
@@ -182,13 +192,20 @@ def list_projects(
         session, ctx.id, ctx.user.id, all_projects=ctx.has_role("admin"), q=(q or "").strip() or None,
         limit=limit, offset=offset,
     )
-    items = [_project_out(p, _effective_role(ctx.role, member_role), viewed_at) for p, member_role, viewed_at in rows]
+    items = [
+        _project_out(p, _effective_role(ctx.role, member_role), viewed_at, _can_delete(p, ctx.role, ctx.user.id))
+        for p, member_role, viewed_at in rows
+    ]
     return items, total
 
 
 def get_project_detail(session: Session, ctx: ProjectContext) -> ProjectOut:
     project = repo.get_project(session, ctx.id)
-    return _project_out(project, ctx.role, repo.get_last_viewed(session, ctx.id, ctx.user.id))
+    workspace_role = get_member_role(session, ctx.workspace_id, ctx.user.id)
+    return _project_out(
+        project, ctx.role, repo.get_last_viewed(session, ctx.id, ctx.user.id),
+        _can_delete(project, workspace_role, ctx.user.id),
+    )
 
 
 def create_project(session: Session, ctx: WorkspaceContext, body: ProjectCreate) -> ProjectOut:
@@ -207,7 +224,7 @@ def create_project(session: Session, ctx: WorkspaceContext, body: ProjectCreate)
     repo.add(session, project)
     repo.add(session, ProjectMember(project_id=project.id, workspace_id=ctx.id, user_id=ctx.user.id, role="owner"))
     session.commit()
-    return _project_out(project, "owner", None)
+    return _project_out(project, "owner", None, True)
 
 
 def update_project(session: Session, ctx: ProjectContext, changes: ProjectUpdate) -> ProjectOut:
@@ -228,8 +245,10 @@ def update_project(session: Session, ctx: ProjectContext, changes: ProjectUpdate
 
 def delete_project(session: Session, ctx: ProjectContext) -> None:
     """Hard-delete the project; database cascades remove everything that belongs to it."""
-    _require(ctx, "admin", "delete the project")
-    session.delete(repo.get_project(session, ctx.id))
+    project = repo.get_project(session, ctx.id)
+    if not _can_delete(project, get_member_role(session, ctx.workspace_id, ctx.user.id), ctx.user.id):
+        raise Forbidden("Only workspace admins and the project's creator can delete the project")
+    session.delete(project)
     session.commit()
 
 

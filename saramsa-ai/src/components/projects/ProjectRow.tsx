@@ -147,7 +147,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
       </div>
 
       <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-        {canManage && (
+        {(canManage || project.canDelete) && (
           <button
             ref={buttonRef}
             type="button"
@@ -169,25 +169,29 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             aria-label={`Actions for ${project.name}`}
             className="z-50 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenu('closed');
-                onEdit();
-              }}
-              className="block w-full px-3 py-1.5 text-left text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/80"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => setMenu('confirm')}
-              className="block w-full px-3 py-1.5 text-left text-red-600 transition hover:bg-zinc-100 dark:text-red-400 dark:hover:bg-zinc-800/80"
-            >
-              Delete
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenu('closed');
+                  onEdit();
+                }}
+                className="block w-full px-3 py-1.5 text-left text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/80"
+              >
+                Edit
+              </button>
+            )}
+            {project.canDelete && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => setMenu('confirm')}
+                className="block w-full px-3 py-1.5 text-left text-red-600 transition hover:bg-zinc-100 dark:text-red-400 dark:hover:bg-zinc-800/80"
+              >
+                Delete
+              </button>
+            )}
           </FloatingPanel>
         )}
 
