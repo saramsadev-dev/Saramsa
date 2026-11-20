@@ -33,14 +33,6 @@ const ROLE_SUMMARY: Record<AssignableWorkspaceRole, string> = {
   admin: 'Sees every project. Manages connections, members and billing.',
 };
 
-const PERMISSIONS: [string, boolean, boolean, boolean, boolean][] = [
-  ['Create projects', false, true, true, true],
-  ['See every project', false, false, true, true],
-  ['Connections', false, false, true, true],
-  ['Members & billing', false, false, true, true],
-  ['Delete workspace', false, false, false, true],
-];
-
 const AVATAR_COLORS = ['#f4f4f5', '#a5b4fc', '#86efac', '#fcd34d', '#f9a8d4', '#7dd3fc'];
 
 function avatarColor(id: string): string {
@@ -482,32 +474,7 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
         </div>
       )}
 
-      <div className="mt-6 border-t border-zinc-200 pt-4 text-xs dark:border-zinc-800">
-        <div className="grid grid-cols-[1fr_repeat(4,36px)] gap-y-2 text-zinc-600 dark:text-zinc-400">
-          <span />
-          {['View', 'Mem', 'Adm', 'Own'].map((h) => (
-            <span key={h} className="text-center text-zinc-400 dark:text-zinc-500">
-              {h}
-            </span>
-          ))}
-          {PERMISSIONS.map(([label, ...allowed]) => (
-            <PermissionRow key={label} label={label} allowed={allowed} />
-          ))}
-        </div>
-      </div>
     </aside>
   );
 }
 
-function PermissionRow({ label, allowed }: { label: string; allowed: boolean[] }) {
-  return (
-    <>
-      <span>{label}</span>
-      {allowed.map((ok, i) => (
-        <span key={i} className={cn('text-center', ok ? 'text-zinc-800 dark:text-zinc-200' : 'text-zinc-300 dark:text-zinc-700')}>
-          {ok ? '✓' : '–'}
-        </span>
-      ))}
-    </>
-  );
-}
