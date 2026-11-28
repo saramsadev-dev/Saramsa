@@ -89,6 +89,14 @@ git add backend/.test_durations; git commit -m "Tests: refresh shard durations"
 A local refresh also works (`python -m pytest -q -p no:cacheprovider -m "" --store-durations
 --durations-path .test_durations` from `backend/`), but it balances for your machine.
 
+Current split (durations from CI run 46142037864, 2026-11-28; 948 tests, 118 s of test time under
+coverage): shard 1 = 467 tests / 59 s (`app/features/analysis` ... part of
+`work_items/tests/test_push_idempotency.py`, incl. `test_cluster_discovery.py` 24 s), shard 2 = 481
+tests / 59 s (the rest of `work_items`, `workspaces`, `app/infrastructure`, `app/tests`:
+`test_route_roles.py` 19 s, `test_migrations.py` 9 s, `test_workspace_isolation.py` 5 s). The two
+modules with module-scoped fixtures (`test_api_contract.py`, `test_workspace_isolation.py`) are in
+shard 2.
+
 ## E2E only on relevant changes
 
 `e2e.yml` and `e2e-real.yml` start with a `changes` job (`scripts/ci/relevant-changes.sh`, plain
