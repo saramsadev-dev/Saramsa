@@ -137,6 +137,9 @@ describe('ProjectsPage', () => {
     const payments = screen.getByText('Payments v2').closest('[data-row]') as HTMLElement
     expect(within(payments).getByText('No analysis yet')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Projects\s*2/ })).toBeInTheDocument()
+    // The column is named for what it is in the product: the work item tool, not a "tracker".
+    expect(screen.getByText('Work item tool')).toBeInTheDocument()
+    expect(screen.queryByText('Tracker')).not.toBeInTheDocument()
   })
 
   test('clicking a row opens the project', async () => {

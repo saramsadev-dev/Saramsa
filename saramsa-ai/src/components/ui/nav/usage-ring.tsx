@@ -60,29 +60,46 @@ export function useUsage(enabled: boolean): UsageSummary | null {
   return usage;
 }
 
+const count = (n: number) => n.toLocaleString('en-US');
+
+/** "Analyses 3 / 10 · User stories 2 / 5" for the tooltip; a part is left out when the API omits it. */
+export function quotaDetail(usage: UsageSummary): string {
+  const parts: string[] = [];
+  if (usage.analysis) parts.push(`Analyses ${count(usage.analysis.used)} / ${count(usage.analysis.limit)}`);
+  if (usage.workItemGeneration) {
+    parts.push(`User stories ${count(usage.workItemGeneration.used)} / ${count(usage.workItemGeneration.limit)}`);
+  }
+  return parts.join(' · ');
+}
+
 const RADIUS = 6;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /**
  * Navbar token meter, linking to Billing. Past the limit the ring stays full
  * and reads "Over limit" rather than a four-digit percentage; the tooltip has
- * the exact numbers. Wide screens also show compact "used / limit".
+ * the exact numbers plus the analysis and user-story generation quotas. Wide
+ * screens also show compact "used / limit".
  */
 export function UsageRing({ usage }: { usage: UsageSummary }) {
   const { used, limit } = usage.llmTokens;
   const pct = usagePercent(usage);
   const level = usageLevel(pct);
   const filled = Math.min(pct, 100) / 100;
-  const detail = `${used.toLocaleString('en-US')} / ${limit.toLocaleString('en-US')} tokens this month`;
+  const detail = `${count(used)} / ${count(limit)} tokens this month`;
+  const quotas = quotaDetail(usage);
   const label = level === 'over' ? 'Over limit' : `${Math.round(pct)}%`;
+  const tokenLine = level === 'over' ? `Over limit: ${detail}` : detail;
+  // Native tooltip: tokens on the first line, the analysis/generation quotas on the second.
+  const title = quotas ? `${tokenLine}\n${quotas}` : tokenLine;
 
   return (
     <Link
       href={BILLING_HREF}
       data-testid="usage-ring"
       data-level={level}
-      title={level === 'over' ? `Over limit: ${detail}` : detail}
-      aria-label={`Token usage: ${level === 'over' ? 'over limit, ' : ''}${detail}. Open Billing.`}
+      title={title}
+      aria-label={`Token usage: ${level === 'over' ? 'over limit, ' : ''}${detail}.${quotas ? ` ${quotas}.` : ''} Open Billing.`}
       className={cn(
         'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs transition hover:bg-zinc-100 sm:gap-2 sm:px-2 dark:hover:bg-zinc-900',
         usageTextColor[level],

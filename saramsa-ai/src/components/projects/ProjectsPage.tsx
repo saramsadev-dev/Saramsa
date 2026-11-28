@@ -233,7 +233,7 @@ export function ProjectsPage() {
                     )}
                   >
                     <div>Project</div>
-                    <div className="hidden md:block">Tracker</div>
+                    <div className="hidden md:block">Work item tool</div>
                     <div>Sentiment</div>
                     <div className="hidden text-right md:block">Comments</div>
                     <div className="hidden text-right md:block">Analysed</div>

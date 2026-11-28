@@ -47,8 +47,28 @@ describe('navbar', () => {
     expect(ring).toHaveAttribute('data-level', 'over')
     expect(ring).toHaveTextContent('Over limit')
     expect(ring).not.toHaveTextContent('%')
-    expect(ring).toHaveAttribute('title', 'Over limit: 9,575,000 / 500,000 tokens this month')
+    expect(ring).toHaveAttribute(
+      'title',
+      'Over limit: 9,575,000 / 500,000 tokens this month\nAnalyses 9,575,000 / 500,000 · User stories 9,575,000 / 500,000',
+    )
     expect(ring).toHaveAttribute('href', '/settings?tab=billing')
+  })
+
+  test('the ring tooltip also shows analyses and user-story generations used / limit', () => {
+    const summary = {
+      period: '2026-11',
+      analysis: { used: 3, limit: 10 },
+      workItemGeneration: { used: 12, limit: 1_000 },
+      llmTokens: { used: 16_500, limit: 500_000 },
+    } as UsageSummary
+    render(<UsageRing usage={summary} />)
+    const ring = screen.getByTestId('usage-ring')
+    expect(ring).toHaveAttribute('title', '16,500 / 500,000 tokens this month\nAnalyses 3 / 10 · User stories 12 / 1,000')
+    expect(ring).toHaveAccessibleName(
+      'Token usage: 16,500 / 500,000 tokens this month. Analyses 3 / 10 · User stories 12 / 1,000. Open Billing.',
+    )
+    // The visible label stays compact: only the token percentage.
+    expect(ring).not.toHaveTextContent('Analyses')
   })
 
   test('the avatar menu shows the email and logs out', async () => {
