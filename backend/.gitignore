@@ -118,6 +118,8 @@ dmypy.json
 # Test files in subdirectories (ad-hoc test scripts, not in a tests/ folder)
 **/test_*.py
 !**/tests/test_*.py
+# The real-AI integration suite lives beside its fixtures (pytest -m real_llm), not in tests/.
+!eval/real_api/test_*.py
 !scripts/test_api_registry.py
 
 # Specific files to ignore

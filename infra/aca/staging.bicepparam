@@ -26,11 +26,12 @@ param appEnv = [
   // Neon free plan: hold no idle connections, so the compute can scale to zero (docs/deployment.md).
   { name: 'DB_NULL_POOL', value: 'true' }
   { name: 'LLM_PROVIDER', value: 'azure' }
-  { name: 'EMAIL_BACKEND', value: 'acs' }
+  { name: 'EMAIL_BACKEND', value: 'console' } // no Azure Communication Services for staging yet: emails go to the log
   { name: 'FRONTEND_BASE_URL', value: 'https://staging.saramsa.ai' }
-  { name: 'CORS_ORIGINS', value: '["https://staging.saramsa.ai"]' }
-  { name: 'AZURE_OPENAI_ENDPOINT', value: 'https://<staging-openai>.openai.azure.com/' }
-  { name: 'AZURE_OPENAI_DEPLOYMENT', value: 'gpt-5-mini' }
+  { name: 'CORS_ORIGINS', value: '["https://staging.saramsa.ai","http://localhost:3002"]' } // localhost: test the staging API from a local UI
+  { name: 'AZURE_OPENAI_ENDPOINT', value: 'https://testingresource-resource.cognitiveservices.azure.com/' } // Saramsa-Credits Azure OpenAI (testingresource-resource, East US 2)
+  { name: 'AZURE_OPENAI_API_VERSION', value: '2025-04-01-preview' }
+  { name: 'AZURE_OPENAI_DEPLOYMENT', value: 'gpt-4.1-mini' }
   { name: 'PII_MASKING_ENABLED', value: 'false' }
 ]
 
@@ -41,8 +42,8 @@ param secretEnv = [
   { envName: 'SECRET_KEY', secretName: 'secret-key' }
   { envName: 'HATCHET_CLIENT_TOKEN', secretName: 'hatchet-client-token' } // Hatchet Cloud tenant saramsa-staging
   { envName: 'AZURE_OPENAI_API_KEY', secretName: 'azure-openai-api-key' }
-  { envName: 'AZURE_EMAIL_CONNECTION_STRING', secretName: 'azure-email-connection-string' }
-  { envName: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretName: 'applicationinsights-connection-string' }
+  // Add when set up: { envName: 'AZURE_EMAIL_CONNECTION_STRING', secretName: 'azure-email-connection-string' }
+  //                   { envName: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretName: 'applicationinsights-connection-string' }
   // Add when the feature is configured for staging (Stripe test mode, Slack app):
   // { envName: 'STRIPE_SECRET_KEY', secretName: 'stripe-secret-key' }
   // { envName: 'STRIPE_WEBHOOK_SECRET', secretName: 'stripe-webhook-secret' }
