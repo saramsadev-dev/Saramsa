@@ -63,14 +63,13 @@ def test_completion_sends_the_prompt_to_the_configured_deployment(fake_azure):
         [{"role": "system", "content": "be terse"}, {"role": "user", "content": "hi"}],
         context=_ctx(),
         json_mode=True,
-        max_tokens=123,
     )
 
     request = fake_azure.requests[0]
     assert f"/openai/deployments/{get_settings().azure_openai_deployment}/chat/completions" in str(request.url)
     body = fake_azure.request_json()
     assert body["messages"][1] == {"role": "user", "content": "hi"}
-    assert body["max_completion_tokens"] == 123
+    assert "max_completion_tokens" not in body  # no output cap: the request timeout bounds a call
     assert body["response_format"] == {"type": "json_object"}
 
 
@@ -148,6 +147,19 @@ def test_embed_returns_vectors_in_input_order_and_reports_usage(fake_azure, usag
     assert record.input_tokens == 3000 and record.output_tokens == 0
     # text-embedding-3-small: 0.00002 per 1k input tokens
     assert record.total_cost == Decimal("0.00006000")
+
+
+def test_embed_splits_requests_by_count_and_by_size(fake_azure, monkeypatch):
+    monkeypatch.setattr(get_settings(), "embedding_batch_size", 3)
+    long_text = "x" * 600_000  # ~150k tokens: two of these exceed one request's token budget
+    texts = ["a", "b", "c", "d", long_text, long_text]
+    for size in (3, 2, 1):
+        fake_azure.reply(200, embedding_body([[float(i)] for i in range(size)]))
+
+    vectors = embed(texts, context=_ctx())
+
+    assert len(vectors) == 6
+    assert [len(fake_azure.request_json(i)["input"]) for i in range(3)] == [3, 2, 1]
 
 
 def test_embed_of_nothing_makes_no_call(fake_azure, usage_records):

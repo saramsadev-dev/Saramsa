@@ -34,6 +34,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from app.core import log_context
 from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
@@ -605,7 +606,7 @@ def _classify_pending(
         def submit_next() -> None:
             nxt = next(queue, None)
             if nxt is not None:
-                in_flight.add(pool.submit(classifier.classify_batch, *nxt))
+                in_flight.add(pool.submit(log_context.in_context(classifier.classify_batch), *nxt))
 
         for _ in range(settings.analysis_concurrency):
             submit_next()

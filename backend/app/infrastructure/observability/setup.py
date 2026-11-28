@@ -15,6 +15,7 @@ import threading
 from fastapi import FastAPI
 
 from app.core.config import Settings, get_settings
+from app.core.log_context import ContextFilter
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,9 @@ def _configure(settings: Settings) -> None:
         logger_provider.add_log_record_processor(
             BatchLogRecordProcessor(AzureMonitorLogExporter.from_connection_string(connection_string))
         )
-        logging.getLogger().addHandler(LoggingHandler(level=logging.INFO, logger_provider=logger_provider))
+        handler = LoggingHandler(level=logging.INFO, logger_provider=logger_provider)
+        handler.addFilter(ContextFilter())  # request/job ids become custom dimensions
+        logging.getLogger().addHandler(handler)
         for name in _NOISY_LOGGERS:
             logging.getLogger(name).setLevel(logging.WARNING)
 

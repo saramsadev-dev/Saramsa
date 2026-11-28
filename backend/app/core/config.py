@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     environment: Literal["local", "test", "production"] = "local"
     debug: bool = False
+    # Console logging: level, and "text" (readable) or "json" (one object per line).
+    log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
     # Signs JWTs and derives the key that encrypts integration credentials (rotating it
     # means reconnecting every integration).
     secret_key: str = ""
@@ -57,17 +60,16 @@ class Settings(BaseSettings):
         "2025-04-01-preview", validation_alias=AliasChoices("AZURE_OPENAI_API_VERSION", "AZURE_API_VERSION")
     )
     azure_openai_deployment: str = Field(
-        "gpt-5-mini", validation_alias=AliasChoices("AZURE_OPENAI_DEPLOYMENT", "AZURE_DEPLOYMENT_NAME")
+        "gpt-6-luna", validation_alias=AliasChoices("AZURE_OPENAI_DEPLOYMENT", "AZURE_DEPLOYMENT_NAME")
     )
     # Embeddings default to the chat resource when no separate endpoint is set.
     azure_openai_embedding_endpoint: str = ""
     azure_openai_embedding_api_key: str = ""
-    azure_openai_embedding_deployment: str = "text-embedding-3-small"
+    azure_openai_embedding_deployment: str = "text-embedding-3-large"
     embedding_dimensions: int | None = None
-    embedding_batch_size: int = 64
+    embedding_batch_size: int = 1000
 
     llm_request_timeout_seconds: float = 180.0
-    llm_max_completion_tokens: int = 4000
     llm_circuit_failure_threshold: int = 5
     llm_circuit_reset_timeout: float = 30.0
     llm_rate_limit_max_retries: int = 8
@@ -101,15 +103,15 @@ class Settings(BaseSettings):
     pii_masking_language: str = "en"
     pii_masking_timeout_seconds: float = 30.0
 
-    # Product-feature discovery. "sample": one model call over an evenly spread sample of the
-    # feedback; "cluster": embed every comment, cluster (UMAP + HDBSCAN), name each cluster.
-    discovery_method: Literal["sample", "cluster"] = "sample"
+    # Product-feature discovery. "cluster": embed every comment, cluster (UMAP + HDBSCAN), then
+    # one model call names the features from all clusters; "sample": one model call over an
+    # evenly spread sample of the feedback. No cap on the number of features either way.
+    discovery_method: Literal["sample", "cluster"] = "cluster"
     # Cluster method: below this many comments it asks the model directly instead of clustering.
     discovery_min_for_cluster: int = 30
     discovery_min_cluster_size: int = 5
     discovery_umap_neighbors: int = 15
     discovery_umap_components: int = 10
-    discovery_max_features: int = 12
 
     # Analysis runs. Feedback items are classified in batches of ANALYSIS_BATCH_SIZE (the unit
     # that is committed, counted and checked for cancellation); up to ANALYSIS_CONCURRENCY
@@ -125,9 +127,6 @@ class Settings(BaseSettings):
     analysis_reasoning_effort: str = Field(
         "low", validation_alias=AliasChoices("ANALYSIS_REASONING_EFFORT", "LLM_ASPECT_REASONING")
     )
-    analysis_classify_max_tokens: int = Field(
-        2000, validation_alias=AliasChoices("ANALYSIS_CLASSIFY_MAX_TOKENS", "LLM_ASPECT_MAX_TOKENS")
-    )
     analysis_classify_timeout_seconds: float = Field(
         60.0, validation_alias=AliasChoices("ANALYSIS_CLASSIFY_TIMEOUT_SECONDS", "LLM_ASPECT_REQUEST_TIMEOUT")
     )
@@ -142,8 +141,6 @@ class Settings(BaseSettings):
         0.5, ge=0, le=1, validation_alias=AliasChoices("ANALYSIS_MAX_FAILURE_RATE", "LLM_PARTIAL_MAX_FAILURE_RATE")
     )
     narration_max_attempts: int = Field(3, ge=1)
-    narration_max_tokens: int = 8000
-    narration_retry_token_step: int = 4000
 
     # Monthly quotas per workspace; a workspace's subscription may override them.
     quota_analysis_per_month: int = 50

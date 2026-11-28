@@ -11,10 +11,9 @@ from app.features.work_items.generation.schemas import CATEGORIES, EvidenceRecor
 
 logger = logging.getLogger(__name__)
 
-#: ``llm(prompt, max_tokens) -> parsed JSON object``.
-JsonLlm = Callable[[str, int], dict]
+#: ``llm(prompt) -> parsed JSON object``.
+JsonLlm = Callable[[str], dict]
 
-MAX_TOKENS = 6000
 #: Two items per feature; a third only for a distinct critical issue, and only where the
 #: classification found negative comments (the analyst's own labels can't earn the slot).
 BASE_ITEMS = 2
@@ -70,7 +69,7 @@ def propose(template: str, theme: Theme, records: list[EvidenceRecord], segment_
             else 'Do NOT output any item of type "strength" for this feature.'
         ),
     )
-    parsed = llm(prompt, MAX_TOKENS)
+    parsed = llm(prompt)
     raw_items = parsed.get("work_items") if isinstance(parsed, dict) else None
 
     extra_slot = critical_slot(theme)

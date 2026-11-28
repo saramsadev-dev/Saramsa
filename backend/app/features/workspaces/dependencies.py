@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Header
 from sqlalchemy.orm import Session
 
+from app.core import log_context
 from app.core.db import get_session
 from app.core.errors import Forbidden, ValidationFailed
 from app.features.identity import CurrentUser
@@ -26,7 +27,9 @@ def get_current_workspace(
         workspace_id = uuid.UUID(x_workspace_id)
     except ValueError as exc:
         raise ValidationFailed("X-Workspace-Id must be a workspace id") from exc
-    return service.resolve_workspace(session, user, workspace_id)
+    ctx = service.resolve_workspace(session, user, workspace_id)
+    log_context.bind(workspace_id=ctx.id)
+    return ctx
 
 
 CurrentWorkspace = Annotated[WorkspaceContext, Depends(get_current_workspace)]
@@ -53,7 +56,9 @@ def get_path_workspace(
     workspace_id: uuid.UUID, user: CurrentUser, session: Annotated[Session, Depends(get_session)]
 ) -> WorkspaceContext:
     """The workspace named by the ``{workspace_id}`` path parameter; the user must be a member."""
-    return service.resolve_workspace(session, user, workspace_id)
+    ctx = service.resolve_workspace(session, user, workspace_id)
+    log_context.bind(workspace_id=ctx.id)
+    return ctx
 
 
 PathWorkspace = Annotated[WorkspaceContext, Depends(get_path_workspace)]

@@ -6,6 +6,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core import log_context
 from app.core.db import get_session
 from app.core.errors import Forbidden, Unauthorized
 from app.features.identity import service
@@ -20,7 +21,9 @@ def get_current_user(
 ) -> User:
     if credentials is None:
         raise Unauthorized()
-    return service.authenticate_access_token(session, credentials.credentials)
+    user = service.authenticate_access_token(session, credentials.credentials)
+    log_context.bind(user_id=user.id)
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

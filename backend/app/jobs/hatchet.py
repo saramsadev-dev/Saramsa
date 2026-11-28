@@ -14,7 +14,7 @@ from typing import Any
 from hatchet_sdk import Context, Hatchet
 from pydantic import BaseModel
 
-from app.jobs.runner import JobSpec, registered_jobs
+from app.jobs.runner import JobSpec, registered_jobs, run_job
 
 
 class JobInput(BaseModel):
@@ -30,7 +30,7 @@ def _build_task(spec: JobSpec):
     hatchet = get_hatchet()
 
     def run(input: JobInput, ctx: Context) -> dict[str, Any]:
-        result = spec.handler(dict(input.payload))
+        result = run_job(spec, dict(input.payload))
         return result if isinstance(result, dict) else {}
 
     return hatchet.task(

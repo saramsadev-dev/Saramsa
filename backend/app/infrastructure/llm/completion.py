@@ -10,7 +10,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.infrastructure.llm.client import get_client
-from app.infrastructure.llm.errors import CircuitOpenError, LlmEmptyResponse, LlmError
+from app.infrastructure.llm.errors import CircuitOpenError, LlmEmptyResponse, LlmError, error_type
 from app.infrastructure.llm.guard import call_azure
 from app.infrastructure.llm.usage import LlmCallRecord, UsageContext, build_record, emit
 
@@ -41,7 +41,6 @@ def complete(
     prompt: str | Messages,
     *,
     context: UsageContext,
-    max_tokens: int | None = None,
     json_mode: bool = False,
     reasoning_effort: str | None = None,
     timeout: float | None = None,
@@ -61,7 +60,6 @@ def complete(
     kwargs: dict[str, Any] = {
         "model": deployment,
         "messages": _as_messages(prompt),
-        "max_completion_tokens": max_tokens or settings.llm_max_completion_tokens,
     }
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
@@ -82,7 +80,7 @@ def complete(
         if not isinstance(exc, CircuitOpenError):  # an open breaker made no request
             emit(build_record(
                 context=context, model=deployment, operation="chat",
-                latency_ms=(time.perf_counter() - started) * 1000, error=str(exc)[:2000],
+                latency_ms=(time.perf_counter() - started) * 1000, error=str(exc)[:2000], error_type=error_type(exc),
             ))
         raise
 
@@ -105,10 +103,10 @@ def complete(
     if not text.strip():
         logger.error(
             "Azure OpenAI returned empty content",
-            extra={"finish_reason": choice.finish_reason, "max_tokens": kwargs["max_completion_tokens"]},
+            extra={"finish_reason": choice.finish_reason},
         )
         raise LlmEmptyResponse(
-            "The language model returned no text; raise max_tokens if it spent them all on reasoning"
+            "The language model returned no text"
         )
     return CompletionResult(text=text, usage=record, finish_reason=choice.finish_reason)
 
@@ -117,7 +115,6 @@ async def acomplete(
     prompt: str | Messages,
     *,
     context: UsageContext,
-    max_tokens: int | None = None,
     json_mode: bool = False,
     reasoning_effort: str | None = None,
     timeout: float | None = None,
@@ -128,7 +125,6 @@ async def acomplete(
         complete,
         prompt,
         context=context,
-        max_tokens=max_tokens,
         json_mode=json_mode,
         reasoning_effort=reasoning_effort,
         timeout=timeout,
