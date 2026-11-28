@@ -12,6 +12,7 @@ import {
 import { clearAnalysisData } from "@/store/features/analysis/analysisSlice";
 import { clearCurrentProjectUserStories } from "@/store/features/userStories/userStoriesSlice";
 import { DashboardComponent } from "@/components/ui/dashboard/Dashboard";
+import { parseTabParam } from "@/components/ui/dashboard/dashboardTabs";
 import { isLegacyProjectSegment, resolveLegacyProjectSegment } from "@/lib/projectRoutes";
 import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -131,10 +132,8 @@ export default function ProjectDashboardPage() {
   const EnhancedDashboard = useMemo(() => {
     if (!project || !isInitialized) return null;
     const selectedAnalysisId = searchParams.get("analysisId");
-    const tabParam = searchParams.get("tab");
     // Read once, on mount: the dashboard keeps `?tab=` in sync from then on.
-    const initialTab =
-      tabParam === "settings" || tabParam === "work" || tabParam === "new" ? tabParam : undefined;
+    const initialTab = parseTabParam(searchParams.get("tab"));
 
     return (
       <DashboardComponent
@@ -162,7 +161,7 @@ export default function ProjectDashboardPage() {
               ? "This project may have been deleted or you may not have access to it."
               : decryptionError}
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex justify-center">
             <Button
               onClick={() => router.push("/projects/")}
               variant="saramsa"
@@ -170,13 +169,6 @@ export default function ProjectDashboardPage() {
             >
               <ArrowLeft className="w-5 h-5" />
               Back to Projects
-            </Button>
-            <Button
-              onClick={() => router.push("/projects/")}
-              variant="outline"
-              className="px-6 py-3 text-muted-foreground"
-            >
-              Go to Projects
             </Button>
           </div>
         </div>

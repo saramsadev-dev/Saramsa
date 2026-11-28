@@ -35,11 +35,14 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<ApiProject[]>([]);
   const [current, setCurrent] = useState<ApiProject | null>(null);
+  /** The project could not be loaded (deleted, no access, or a bad link). */
+  const [missing, setMissing] = useState(false);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     let cancelled = false;
+    setMissing(false);
     listRecentProjects(8)
       .then(async (items) => {
         if (cancelled) return;
@@ -49,10 +52,16 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
           setCurrent(found);
           return;
         }
-        const project = await getProject(projectId);
-        if (!cancelled) setCurrent(project);
+        try {
+          const project = await getProject(projectId);
+          if (!cancelled) setCurrent(project);
+        } catch {
+          if (!cancelled) setMissing(true);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setMissing(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -78,11 +87,11 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Project: ${current?.name ?? 'loading'}`}
+        aria-label={`Project: ${current?.name ?? (missing ? 'not found' : 'loading')}`}
         className={crumbButton}
       >
         {current && <TrackerMark project={current} />}
-        <span className="max-w-[96px] truncate sm:max-w-[220px]">{current?.name ?? '…'}</span>
+        <span className="max-w-[96px] truncate sm:max-w-[220px]">{current?.name ?? (missing ? 'Project not found' : '…')}</span>
         <Chevron />
       </button>
       {open && (

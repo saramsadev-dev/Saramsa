@@ -56,6 +56,7 @@ import { AnalysisRunList } from './AnalysisRunList';
 import { runDisplayName } from './AnalysisRunItem';
 import { ProjectOverview, card } from './ProjectOverview';
 import { FeaturePanel } from './FeaturePanel';
+import { landingTab, type Tab } from './dashboardTabs';
 import { NewAnalysisPanel } from './NewAnalysisPanel';
 import { WorkItemsReview } from './workItems/WorkItemsReview';
 import { useProjectWorkItems } from './workItems/useProjectWorkItems';
@@ -70,7 +71,7 @@ interface DashboardProps {
   initialTab?: Tab;
 }
 
-export type Tab = 'overview' | 'work' | 'new' | 'settings';
+export type { Tab } from './dashboardTabs';
 
 const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
@@ -105,11 +106,15 @@ function timeAgo(iso: string | null | undefined): string {
 const secondaryButton =
   'h-9 rounded-lg px-4 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 disabled:opacity-60 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
 
-export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId, initialTab = 'overview' }: DashboardProps) {
+export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId, initialTab }: DashboardProps) {
   const dispatch = useDispatch<AppDispatch>();
   const projectId = initialProjectId;
 
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'overview');
+  /** Set once the empty-project landing tab has been decided. */
+  const landingDecidedRef = useRef(false);
+  /** Set when the user picks a tab, so the landing default never overrides it. */
+  const tabTouchedRef = useRef(false);
   const [topFile, setTopFile] = useState<File | null>(null);
   const [topError, setTopError] = useState<string | null>(null);
   const [isSwitchingAnalysis, setIsSwitchingAnalysis] = useState(false);
@@ -170,6 +175,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const projectWorkItems = useProjectWorkItems(projectId, isGeneratingWorkItems);
   const openSettings = (section: SettingsSection = 'general') => {
     setSettingsSection(section);
+    tabTouchedRef.current = true;
     setTab('settings');
   };
 
@@ -249,17 +255,34 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   useEffect(() => {
     if (!projectId) return;
     setHistoryReady(false);
+    landingDecidedRef.current = false;
     dispatch(setProjectId(projectId));
     dispatch(fetchAnalysisHistory({ projectId })).finally(() => setHistoryReady(true));
   }, [projectId, dispatch]);
 
-  // Show the newest analysis when nothing is selected; with none, the overview has nothing to
-  // show, so open "New analysis" (Work items and Settings stay reachable).
+  // Show the newest analysis when nothing is selected.
   useEffect(() => {
     if (!historyReady || selectedAnalysisId || tab === 'new') return;
     if (analysisHistory.length > 0) dispatch(setSelectedAnalysisId(analysisHistory[0].id));
-    else if (tab === 'overview') setTab('new');
   }, [historyReady, selectedAnalysisId, analysisHistory, tab, dispatch]);
+
+  // An empty project opens on "New analysis", decided once when its history first loads and
+  // only when no tab was asked for: a `?tab=` link or a tab the user picks is never overridden.
+  useEffect(() => {
+    if (!historyReady || landingDecidedRef.current) return;
+    landingDecidedRef.current = true;
+    const next = landingTab({
+      requested: initialTab ?? (tabTouchedRef.current ? tab : undefined),
+      runCount: analysisHistory.length,
+    });
+    if (next) setTab(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyReady]);
+  /** A tab change made by the user (tab bar, New analysis button, settings links). */
+  const chooseTab = (t: Tab) => {
+    tabTouchedRef.current = true;
+    setTab(t);
+  };
 
   // Whenever the selected analysis changes, drop the previous run's work items
   // so they never render under a different selected analysis.
@@ -485,6 +508,26 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const skippedAll = !hasResults ? analysisData?.analysisData?.counts.notFeedback ?? 0 : 0;
 
   const renderOverview = () => {
+    if (historyReady && !historyLoading && analysisHistory.length === 0 && !analysisData) {
+      return (
+        <div className={`p-5 ${card}`} data-empty-state="overview">
+          <div className="text-[15px] text-zinc-900 dark:text-zinc-100">No analysis yet</div>
+          <div className="mt-1 text-sm text-zinc-500">
+            Upload customer feedback or connect a source to see features, sentiment and work items here.
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setTopError(null);
+              chooseTab('new');
+            }}
+            className="mt-4 h-9 rounded-lg bg-orange-500 px-4 text-sm font-medium text-zinc-950 transition hover:bg-orange-400"
+          >
+            Start an analysis
+          </button>
+        </div>
+      );
+    }
     if (!selectedEntry && !analysisData) {
       return <div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />;
     }
@@ -584,7 +627,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   };
 
   const tabClass = (on: boolean) =>
-    `flex h-12 items-center text-sm transition ${
+    `flex h-12 shrink-0 items-center whitespace-nowrap text-sm transition ${
       on
         ? 'text-zinc-900 shadow-[inset_0_-2px_0_var(--color-zinc-900)] dark:text-zinc-50 dark:shadow-[inset_0_-2px_0_#fafafa]'
         : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
@@ -593,11 +636,11 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-background">
       <div className="flex h-12 shrink-0 items-center gap-4 border-b border-zinc-200 px-4 sm:px-6 dark:border-zinc-800">
-        <nav className="flex gap-6" aria-label="Project">
-          <button type="button" className={tabClass(tab === 'overview')} aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => setTab('overview')}>
+        <nav className="-mx-1 flex min-w-0 gap-6 overflow-x-auto px-1 [scrollbar-width:none]" aria-label="Project">
+          <button type="button" className={tabClass(tab === 'overview')} aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => chooseTab('overview')}>
             Overview
           </button>
-          <button type="button" className={tabClass(tab === 'work')} aria-current={tab === 'work' ? 'page' : undefined} onClick={() => setTab('work')}>
+          <button type="button" className={tabClass(tab === 'work')} aria-current={tab === 'work' ? 'page' : undefined} onClick={() => chooseTab('work')}>
             Work items
           </button>
           <button type="button" className={tabClass(tab === 'settings')} aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => openSettings()}>
@@ -620,9 +663,12 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
           type="button"
           onClick={() => {
             setTopError(null);
-            setTab('new');
+            chooseTab('new');
           }}
-          className="flex h-8 shrink-0 items-center rounded-lg bg-orange-500 px-3 text-sm font-medium text-zinc-950 transition hover:bg-orange-400"
+          aria-current={tab === 'new' ? 'page' : undefined}
+          className={`flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg bg-orange-500 px-3 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 ${
+            tab === 'new' ? 'ring-2 ring-zinc-900 ring-offset-2 ring-offset-background dark:ring-zinc-100' : ''
+          }`}
         >
           New analysis
         </button>
