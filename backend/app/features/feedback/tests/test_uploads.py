@@ -300,7 +300,12 @@ def test_xlsx_rows_keep_typed_attributes(client, project_setup, classifier_reply
 
 @pytest.mark.parametrize(
     ("column", "values"),
-    [("Priority", ["urgent", "low"]), ("Plan", ["Plus (Monthly)", "Free Trial"]), ("Category", ["High", "Low"])],
+    [
+        ("Priority", ["urgent", "low"]),
+        ("Plan", ["Plus (Monthly)", "Free Trial"]),
+        ("Category", ["High", "Low"]),
+        ("Store", ["App Store", "Google Play"]),
+    ],
 )
 def test_a_segmenting_column_is_never_the_feature_column(client, project_setup, classifier_reply, column, values):
     # The model sometimes names priority/plan/status as the "category" column; seeding features
@@ -315,6 +320,19 @@ def test_a_segmenting_column_is_never_the_feature_column(client, project_setup, 
     assert dataset["upload"]["categoryColumn"] is None
     key = column.lower()
     assert [i["attributes"].get(key) for i in items_of(client, project_setup, dataset["id"])] == values
+
+
+def test_a_column_with_only_a_couple_of_values_is_not_the_feature_column(client, project_setup, classifier_reply):
+    # An app-review export's "Origin" (App Store / Google Play) is named by no blocked word, but
+    # two values across a full sample segment the feedback; they are not product areas.
+    classifier_reply(["Feedback"], taxonomy_seed_column="Origin")
+    origins = ["App Store", "Google Play"] * 4
+    rows = [["Feedback", "Origin"]] + [[f"{FEEDBACK[i % 2]} ({i})", o] for i, o in enumerate(origins)]
+
+    resp = upload(client, project_setup, "reviews.xlsx", xlsx_bytes(rows))
+
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["upload"]["categoryColumn"] is None
 
 
 def test_excel_content_with_a_csv_name_is_read_as_excel(client, project_setup, classifier_reply):

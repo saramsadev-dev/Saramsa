@@ -33,12 +33,16 @@ _NOT_A_TAXONOMY_WORDS = frozenset(
     "priority priorities severity urgency status state stage plan plans tier subscription pricing "
     "rating ratings score nps csat sentiment channel source platform device os browser version "
     "persona role segment region country locale language team assignee agent owner customer "
-    "date time id".split()
+    "store marketplace market storefront date time id".split()
 )
 _LEVEL_VALUES = frozenset(
     "low medium med high urgent critical normal minor major blocker trivial none p0 p1 p2 p3 p4 p5 "
     "open closed pending resolved new solved on-hold yes no true false".split()
 )
+# A product-area column names many areas; one that shows only a couple of distinct values across a
+# well-filled sample (App Store / Google Play, Web / Mobile) segments the feedback instead.
+_MIN_FILLED_FOR_SPREAD_CHECK = 6
+_MAX_SEGMENT_VALUES = 2
 
 
 def _words(name: str) -> set[str]:
@@ -47,12 +51,16 @@ def _words(name: str) -> set[str]:
 
 
 def _usable_seed(column: str, rows: list[dict[str, Any]]) -> bool:
-    """False for a segmenting column (priority, plan, status, rating...) or one whose sampled
-    values are all levels/statuses/numbers rather than product-area labels."""
+    """False for a segmenting column (priority, plan, status, rating, store...), one whose sampled
+    values are all levels/statuses/numbers, or one with only a couple of distinct values across a
+    well-filled sample, rather than product-area labels."""
     if _words(column) & _NOT_A_TAXONOMY_WORDS:
         return False
     values = {" ".join(str(r.get(column)).split()).lower() for r in rows if r.get(column) not in (None, "")}
     if values and all(v in _LEVEL_VALUES or re.fullmatch(r"[\d.,%/ -]+", v) for v in values):
+        return False
+    filled = sum(1 for r in rows if r.get(column) not in (None, ""))
+    if filled >= _MIN_FILLED_FOR_SPREAD_CHECK and len(values) <= _MAX_SEGMENT_VALUES:
         return False
     return True
 
