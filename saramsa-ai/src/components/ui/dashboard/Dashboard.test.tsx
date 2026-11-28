@@ -144,6 +144,12 @@ describe('Dashboard on an empty project', () => {
     expect(screen.queryByText('Work items')).not.toBeInTheDocument();
   });
 
+  test("adds no main landmark of its own: the layout's <main> is the page's only one", async () => {
+    renderDashboard();
+    await screen.findByTestId('new-analysis');
+    expect(screen.queryByRole('main')).toBeNull();
+  });
+
   test('the gear opens Project settings full width, without the sidebar, and comes back', async () => {
     const user = userEvent.setup();
     renderDashboard();

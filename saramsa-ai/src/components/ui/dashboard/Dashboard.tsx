@@ -745,7 +745,7 @@ export function DashboardComponent({
         newActive={showUpload}
         onOpenSettings={() => openSettings()}
       />
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {showUpload ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 sm:px-8">
             <NewAnalysisPanel
@@ -769,7 +769,7 @@ export function DashboardComponent({
         ) : (
           renderAnalysis()
         )}
-      </main>
+      </div>
     </div>
   );
 }
