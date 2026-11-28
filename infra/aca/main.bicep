@@ -419,7 +419,7 @@ resource migrate 'Microsoft.App/jobs@2024-03-01' = if (deployApps) {
   }
 }
 
-output apiFqdn string = deployApps ? api.properties.configuration.ingress.fqdn : ''
+output apiFqdn string = api.?properties.configuration.ingress.fqdn ?? ''
 output environmentDefaultDomain string = env.properties.defaultDomain
 output keyVaultName string = vault.name
 output identityPrincipalId string = identity.properties.principalId
