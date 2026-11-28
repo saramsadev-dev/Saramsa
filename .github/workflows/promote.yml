@@ -85,7 +85,9 @@ jobs:
           fi
           api=$(desc image/api); worker=$(desc image/worker)
           case "$api$worker" in sha256:*sha256:*) ;; *) echo "::error::image digests missing on $SHA (statuses image/api, image/worker)"; exit 1 ;; esac
-          { echo "api_image=$API_REPO@$api"; echo "worker_image=$WORKER_REPO@$worker"; } >> "$GITHUB_OUTPUT"
+          # Digest only (sha256:...): a job output containing a secret's value is dropped by GitHub, and the
+          # image names contain the Docker Hub username (a secret). _deploy.yml rebuilds the full reference.
+          { echo "api_image=$api"; echo "worker_image=$worker"; } >> "$GITHUB_OUTPUT"
           echo "API    $API_REPO@$api"; echo "worker $WORKER_REPO@$worker"
 
   deploy:
@@ -129,8 +131,10 @@ jobs:
           VERSION: ${{ needs.resolve.outputs.version }}
           API_IMAGE: ${{ needs.resolve.outputs.api_image }}
           WORKER_IMAGE: ${{ needs.resolve.outputs.worker_image }}
+          API_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.API_IMAGE_NAME || 'saramsa-api' }}
+          WORKER_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.WORKER_IMAGE_NAME || 'saramsa-worker' }}
         run: |
-          for image in "$API_IMAGE" "$WORKER_IMAGE"; do
+          for image in "$API_REPO@$API_IMAGE" "$WORKER_REPO@$WORKER_IMAGE"; do
             repo="${image%@*}"
             docker buildx imagetools create --tag "$repo:$VERSION" "$image"
             echo "$repo:$VERSION -> ${image#*@}"

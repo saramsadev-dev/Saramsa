@@ -89,8 +89,10 @@ jobs:
       WORKER_APP: ${{ vars.ACA_WORKER_APP }}
       MIGRATE_JOB: ${{ vars.ACA_MIGRATE_JOB }}
       API_BASE_URL: ${{ vars.API_BASE_URL }}
-      API_IMAGE: ${{ inputs.api_image }}
-      WORKER_IMAGE: ${{ inputs.worker_image }}
+      # Callers pass a bare digest (sha256:...) because GitHub drops job outputs that contain a secret's
+      # value (the Docker Hub username is one); a full reference is still accepted as is.
+      API_IMAGE: ${{ startsWith(inputs.api_image, 'sha256:') && format('docker.io/{0}/{1}@{2}', vars.DOCKERHUB_NAMESPACE || 'saramsa', vars.API_IMAGE_NAME || 'saramsa-api', inputs.api_image) || inputs.api_image }}
+      WORKER_IMAGE: ${{ startsWith(inputs.worker_image, 'sha256:') && format('docker.io/{0}/{1}@{2}', vars.DOCKERHUB_NAMESPACE || 'saramsa', vars.WORKER_IMAGE_NAME || 'saramsa-worker', inputs.worker_image) || inputs.worker_image }}
       VERSION: ${{ inputs.version }}
     steps:
       # The deploy scripts come from the workflow's own commit (a rollback to an old tag still
