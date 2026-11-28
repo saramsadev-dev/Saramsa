@@ -146,22 +146,8 @@ export default function ProjectDashboardPage() {
     );
   }, [project?.id, isInitialized, searchParams]);
 
-  // Loading state - only show full screen loader for initial project loading
-  // Analysis loading is handled within the Dashboard component itself
-  if ((projectsLoading && projects.length === 0) || !isInitialized) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-saramsa-brand mx-auto mb-4" />
-          <p className="text-muted-foreground">
-            {projectsLoading ? "Loading projects..." : "Initializing dashboard..."}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Error state
+  // Error state. Checked before the loader: a link that can't be resolved
+  // never initializes, so the loader would spin forever.
   if (decryptionError) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -194,6 +180,21 @@ export default function ProjectDashboardPage() {
               Go to Projects
             </Button>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Loading state - only show full screen loader for initial project loading
+  // Analysis loading is handled within the Dashboard component itself
+  if ((projectsLoading && projects.length === 0) || !isInitialized) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-8 h-8 animate-spin text-saramsa-brand mx-auto mb-4" />
+          <p className="text-muted-foreground">
+            {projectsLoading ? "Loading projects..." : "Initializing dashboard..."}
+          </p>
         </div>
       </div>
     );
