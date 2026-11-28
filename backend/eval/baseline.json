@@ -1,0 +1,231 @@
+{
+ "source": {
+  "run": "revamp_merged_v1",
+  "overrides": {
+   "app_reviews_csv": "revamp_merged_v1_apprev"
+  }
+ },
+ "tolerances": {
+  "comment_aspect_f1": {
+   "dataset": {
+    "abs": 0.1
+   },
+   "mean": {
+    "abs": 0.04
+   }
+  },
+  "comment_sentiment_accuracy": {
+   "dataset": {
+    "abs": 0.05
+   },
+   "mean": {
+    "abs": 0.02
+   }
+  },
+  "noise_units_processed": {
+   "dataset": {
+    "abs": 8,
+    "rel": 1.0
+   },
+   "mean": {
+    "abs": 4,
+    "rel": 0.75
+   }
+  },
+  "overall_abs_error_pp": {
+   "dataset": {
+    "abs": 6.0
+   },
+   "mean": {
+    "abs": 3.0
+   }
+  },
+  "wi_top3_pain_recall": {
+   "dataset": {
+    "abs": 0.34
+   },
+   "mean": {
+    "abs": 0.1
+   }
+  },
+  "failed_units": {
+   "dataset": {
+    "abs": 3
+   },
+   "mean": {
+    "abs": 1
+   }
+  },
+  "wi_critical_share": {
+   "dataset": {
+    "abs": 0.1
+   },
+   "mean": {
+    "abs": 0.05
+   }
+  },
+  "llm_cost_per_1k_comments": {
+   "dataset": {
+    "rel": 0.25
+   },
+   "mean": {
+    "rel": 0.2
+   }
+  }
+ },
+ "catastrophic": {
+  "floors": {
+   "comment_aspect_f1": [
+    0.5,
+    0.75
+   ],
+   "comment_sentiment_accuracy": [
+    0.8,
+    0.9
+   ],
+   "wi_top3_pain_recall": [
+    0.34,
+    0.99
+   ]
+  },
+  "ceilings": {
+   "wi_critical_share": 0.4
+  },
+  "finished_statuses": [
+   "completed",
+   "partial"
+  ]
+ },
+ "datasets": {
+  "app_reviews_csv": {
+   "comment_aspect_f1": 0.846,
+   "comment_sentiment_accuracy": 0.983,
+   "noise_units_processed": 2,
+   "overall_abs_error_pp": 5.5,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.12,
+   "llm_cost_per_1k_comments": 0.5487,
+   "final_status": "completed",
+   "work_items": 25
+  },
+  "complaints_pdf": {
+   "comment_aspect_f1": 0.901,
+   "comment_sentiment_accuracy": 0.973,
+   "noise_units_processed": 4,
+   "overall_abs_error_pp": 6.6,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.13,
+   "llm_cost_per_1k_comments": 0.6389,
+   "final_status": "completed",
+   "work_items": 23
+  },
+  "email_txt": {
+   "comment_aspect_f1": 0.882,
+   "comment_sentiment_accuracy": 0.994,
+   "noise_units_processed": 0,
+   "overall_abs_error_pp": 8.0,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.136,
+   "llm_cost_per_1k_comments": 0.6544,
+   "final_status": "completed",
+   "work_items": 22
+  },
+  "hotel_json_strings": {
+   "comment_aspect_f1": 0.877,
+   "comment_sentiment_accuracy": 0.994,
+   "noise_units_processed": 0,
+   "overall_abs_error_pp": 6.0,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.0,
+   "llm_cost_per_1k_comments": 0.5987,
+   "final_status": "completed",
+   "work_items": 25
+  },
+  "interview_docx": {
+   "comment_aspect_f1": 0.701,
+   "comment_sentiment_accuracy": 0.917,
+   "noise_units_processed": 2,
+   "overall_abs_error_pp": 10.3,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.08,
+   "llm_cost_per_1k_comments": 0.5874,
+   "final_status": "completed",
+   "work_items": 25
+  },
+  "nps_txt": {
+   "comment_aspect_f1": 0.755,
+   "comment_sentiment_accuracy": 0.955,
+   "noise_units_processed": 1,
+   "overall_abs_error_pp": 2.4,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.143,
+   "llm_cost_per_1k_comments": 0.5194,
+   "final_status": "completed",
+   "work_items": 21
+  },
+  "slack_json": {
+   "comment_aspect_f1": 0.79,
+   "comment_sentiment_accuracy": 0.977,
+   "noise_units_processed": 13,
+   "overall_abs_error_pp": 9.9,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.12,
+   "llm_cost_per_1k_comments": 0.5549,
+   "final_status": "completed",
+   "work_items": 25
+  },
+  "support_tickets_json": {
+   "comment_aspect_f1": 0.798,
+   "comment_sentiment_accuracy": 0.978,
+   "noise_units_processed": 7,
+   "overall_abs_error_pp": 6.6,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.12,
+   "llm_cost_per_1k_comments": 0.6252,
+   "final_status": "completed",
+   "work_items": 25
+  },
+  "survey_xlsx": {
+   "comment_aspect_f1": 0.826,
+   "comment_sentiment_accuracy": 0.955,
+   "noise_units_processed": 0,
+   "overall_abs_error_pp": 5.0,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.12,
+   "llm_cost_per_1k_comments": 0.6349,
+   "final_status": "completed",
+   "work_items": 25
+  },
+  "zendesk_csv": {
+   "comment_aspect_f1": 0.851,
+   "comment_sentiment_accuracy": 0.982,
+   "noise_units_processed": 4,
+   "overall_abs_error_pp": 4.5,
+   "wi_top3_pain_recall": 1.0,
+   "failed_units": 0,
+   "wi_critical_share": 0.136,
+   "llm_cost_per_1k_comments": 0.5828,
+   "final_status": "completed",
+   "work_items": 22
+  }
+ },
+ "mean": {
+  "comment_aspect_f1": 0.8227,
+  "comment_sentiment_accuracy": 0.9708,
+  "noise_units_processed": 3.3,
+  "overall_abs_error_pp": 6.48,
+  "wi_top3_pain_recall": 1.0,
+  "failed_units": 0,
+  "wi_critical_share": 0.1105,
+  "llm_cost_per_1k_comments": 0.5945
+ }
+}

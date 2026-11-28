@@ -272,6 +272,11 @@ def score(run: dict, labels: dict) -> dict:
         dups = sum(1 for a in range(len(titles)) for b in range(a + 1, len(titles))
                    if difflib.SequenceMatcher(None, titles[a], titles[b]).ratio() > 0.85)
         s["wi_near_duplicates"] = dups
+        # Priority mix: the rationing in work_items/generation/priority.py keeps Critical near
+        # 1/8 of the items; a model or prompt change that floods Critical shows up here.
+        prio = Counter(str(w.get("priority") or "").lower() for w in wis)
+        s["wi_priority_counts"] = dict(prio)
+        s["wi_critical_share"] = round(prio.get("critical", 0) / len(wis), 3)
         # Work items carry their own theme names (the V2 generator clusters
         # independently), so map each one to the reference taxonomy by topic:
         # token overlap of feature_area + title with each reference aspect's
@@ -316,6 +321,8 @@ SCORECARD = [
     ("wi_complete_pct", "Work items complete %", True),
     ("wi_theme_matches_dashboard_pct", "WI theme = dashboard feature %", True),
     ("wi_near_duplicates", "Work item near-duplicates", False),
+    ("wi_critical_share", "Work items Critical share", False),
+    ("llm_cost_per_1k_comments", "LLM cost per 1k comments ($)", False),
     ("failed_units", "Failed comments", False),
     ("duration_s", "Duration (s)", False),
 ]
