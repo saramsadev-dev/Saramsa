@@ -25,8 +25,14 @@ _LEGACY_EMAIL_BACKENDS = {
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
-    environment: Literal["local", "test", "production"] = "local"
+    # "staging" and "production" are the deployed environments (``is_deployed``): both get the
+    # production safety rules (SECRET_KEY required, fake LLM refused, API docs off unless
+    # API_DOCS_ENABLED=true). Only seed/demo tooling tells them apart (``is_production``).
+    environment: Literal["local", "test", "staging", "production"] = "local"
     debug: bool = False
+    # Interactive API docs (/api/v1/docs, /api/v1/openapi.json). Unset: on locally and in tests,
+    # off in staging and production; set explicitly to override either way.
+    api_docs_enabled: bool | None = None
     # Signs JWTs and derives the key that encrypts integration credentials (rotating it
     # means reconnecting every integration).
     secret_key: str = ""
@@ -35,6 +41,10 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_max_overflow: int = 10
     db_pool_recycle_seconds: int = 300
+    # Readiness probe: a successful database check is reused for this many seconds so frequent
+    # probes don't keep a scale-to-zero database (Neon) awake. 0 = check on every probe.
+    # GET /health/ready?deep=1 always checks the database.
+    health_db_cache_seconds: float = Field(300.0, ge=0)
 
     frontend_base_url: str = "http://localhost:3000"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
@@ -192,12 +202,29 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _require_secret_outside_local(self) -> "Settings":
         if not self.secret_key:
-            if self.environment == "production":
-                raise ValueError("SECRET_KEY must be set in production")
+            if self.is_deployed:
+                raise ValueError(f"SECRET_KEY must be set in {self.environment}")
             self.secret_key = "local-insecure-secret-key-change-me"
-        if self.llm_provider == "fake" and self.environment == "production":
-            raise ValueError("LLM_PROVIDER=fake is for tests and CI; it cannot be used in production")
+        if self.llm_provider == "fake" and self.is_deployed:
+            raise ValueError(
+                f"LLM_PROVIDER=fake is for tests and CI; it cannot be used in {self.environment}"
+            )
         return self
+
+    @property
+    def is_deployed(self) -> bool:
+        """Staging or production: a shared, internet-facing deployment."""
+        return self.environment in ("staging", "production")
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def docs_enabled(self) -> bool:
+        if self.api_docs_enabled is not None:
+            return self.api_docs_enabled
+        return not self.is_deployed
 
     @property
     def access_token_lifetime(self) -> timedelta:

@@ -19,9 +19,8 @@ param workerMaxReplicas = 1
 param registryUsername = ''
 
 param appEnv = [
-  // app.core.config accepts local|test|production; staging runs the production code paths
-  // (see docs/deployment.md, "Open decisions").
-  { name: 'ENVIRONMENT', value: 'production' }
+  // Same safety rules as production (app.core.config: is_deployed); seed-demo is allowed.
+  { name: 'ENVIRONMENT', value: 'staging' }
   { name: 'OTEL_SERVICE_NAME', value: 'saramsa-staging' } // api, worker and migrate share it; RELEASE tells versions apart
   { name: 'JOB_RUNNER', value: 'hatchet' }
   { name: 'LLM_PROVIDER', value: 'azure' }
