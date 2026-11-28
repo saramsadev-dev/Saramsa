@@ -1,5 +1,6 @@
 // app/layout.tsx
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import StoreProvider from "@/store/StoreProvider";
@@ -7,6 +8,7 @@ import { Navbar } from "@/components/ui/navbar";
 import { Providers } from "@/components/providers/providers";
 import { Toaster } from "sonner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { RUNTIME_CONFIG_PATH } from "@/lib/runtimeConfig";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -39,6 +41,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${spaceGrotesk.className} ${spaceGrotesk.variable} ${ibmPlexMono.variable} flex flex-col h-screen`}>
+        {/* Runtime config (API base URL) from the server's environment. beforeInteractive: Next
+            puts it in <head> and runs it before any app code, so one image works in every
+            environment (src/lib/runtimeConfig.ts). */}
+        <Script src={RUNTIME_CONFIG_PATH} strategy="beforeInteractive" />
         <Providers>
           <StoreProvider>
             <ErrorBoundary>

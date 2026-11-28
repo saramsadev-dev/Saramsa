@@ -1,14 +1,16 @@
-# Roll the API + worker back to an earlier release. Code only: NO migrations run and the schema
-# is never downgraded (expand/contract keeps older releases working on the newer schema).
+# Roll the API + worker (and, where it runs on Container Apps, the web app) back to an earlier
+# release. Code only: NO migrations run and the schema is never downgraded (expand/contract keeps
+# older releases working on the newer schema).
 #
-#   Actions -> Rollback -> Run workflow: version = v1.2.2 (a tag promote.yml pushed to Docker
-#   Hub, i.e. a release that ran in production) or a 40-char commit sha (an image the staging
+#   Actions -> Rollback -> Run workflow: version = v1.2.2 (a tag the production deploy added in
+#   ACR, i.e. a release that ran in production) or a 40-char commit sha (an image the staging
 #   pipeline built), environment = production | staging.
 #
-# Production rollbacks run against the `production` GitHub Environment, so they need the same
-# reviewer approval as a release. The frontend is NOT redeployed: use Vercel's Instant Rollback
-# (printed in the run summary). The Neon restore point is a separate, manual last resort:
-# docs/deployment.md, "Rollback runbook".
+# The tag -> digest lookup happens in ACR inside _deploy.yml, after the environment's OIDC login
+# (one job, so a production rollback needs ONE `production` approval, like a release).
+# The Vercel frontend (production) is NOT redeployed: use Vercel's Instant Rollback (printed in the
+# run summary). The Neon restore point is a separate, manual last resort: docs/deployment.md,
+# "Rollback runbook".
 name: Rollback
 
 on:
@@ -29,48 +31,23 @@ permissions:
   contents: read
 
 jobs:
-  resolve:
-    name: Resolve ${{ inputs.version }}
+  check:
+    name: Check ${{ inputs.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    env:
-      API_REPO: docker.io/${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.API_IMAGE_NAME || 'saramsa-api' }}
-      WORKER_REPO: docker.io/${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.WORKER_IMAGE_NAME || 'saramsa-worker' }}
-    outputs:
-      api_image: ${{ steps.images.outputs.api_image }}
-      worker_image: ${{ steps.images.outputs.worker_image }}
+    timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Log in to Docker Hub
-        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Tag -> digests
-        id: images
+      - name: Release tag or commit sha
         env:
           VERSION: ${{ inputs.version }}
         run: |
           if ! [[ "$VERSION" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?|[0-9a-f]{40})$ ]]; then
             echo "::error::'$VERSION' is neither a release tag (v1.2.3) nor a full commit sha"; exit 1
           fi
-          digest() {
-            docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty'
-          }
-          api=$(digest "$API_REPO:$VERSION"); worker=$(digest "$WORKER_REPO:$VERSION")
-          if [ -z "$api" ] || [ -z "$worker" ]; then
-            echo "::error::no images tagged $VERSION in Docker Hub ($API_REPO, $WORKER_REPO)"; exit 1
-          fi
-          # Digest only (sha256:...): a job output containing a secret's value is dropped by GitHub, and the
-          # image names contain the Docker Hub username (a secret). _deploy.yml rebuilds the full reference.
-          { echo "api_image=$api"; echo "worker_image=$worker"; } >> "$GITHUB_OUTPUT"
-          echo "API    $API_REPO@$api"; echo "worker $WORKER_REPO@$worker"
 
   rollback:
     name: Roll back ${{ inputs.environment }}
-    needs: resolve
+    needs: check
     uses: ./.github/workflows/_deploy.yml
     permissions:
       contents: read
@@ -80,13 +57,13 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       version: ${{ inputs.version }}
-      api_image: ${{ needs.resolve.outputs.api_image }}
-      worker_image: ${{ needs.resolve.outputs.worker_image }}
+      # saramsa-backend:<version> and saramsa-web:<version>, resolved to digests in ACR.
+      image_tag: ${{ inputs.version }}
       git_ref: ${{ github.sha }}
       run_migrations: false
       restore_point: false
       smoke: true
-      frontend: false
+      vercel: false
       mark_verified: false
 
   instructions:
@@ -107,8 +84,11 @@ jobs:
           {
             echo "## Rollback of $ENV_NAME to \`$VERSION\`: $RESULT"
             echo
-            echo "### Frontend (Vercel) - do this now if the frontend must match"
-            echo "The pipeline did not touch the frontend. In Vercel: project -> Deployments -> the"
+            echo "### Web app (Container Apps, staging)"
+            echo "Rolled back with the backend when vars.ACA_WEB_APP is set and saramsa-web:$VERSION exists in ACR."
+            echo
+            echo "### Frontend on Vercel (production) - do this now if the frontend must match"
+            echo "The pipeline did not touch Vercel. In Vercel: project -> Deployments -> the"
             echo "deployment of $VERSION (production: the one before the current) -> ... -> **Instant Rollback**"
             echo "(production) or re-alias it to the staging domain (staging). CLI equivalent:"
             echo '```'

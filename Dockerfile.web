@@ -1,0 +1,54 @@
+# syntax=docker/dockerfile:1.7
+# Saramsa web image: the Next.js app (saramsa-ai/) as a standalone Node server on :3000.
+#
+# Build once, run in any environment: nothing environment-specific is baked in. The API base URL
+# comes from the container's environment AT REQUEST TIME (API_BASE_URL, served to the browser as
+# /runtime-config.js: saramsa-ai/src/lib/runtimeConfig.ts), so the image that passed staging is the
+# one production runs. NEXT_PUBLIC_API_BASE_URL stays the fallback for local dev and Vercel.
+#
+# Build (context = repository root; Dockerfile.web.dockerignore limits it to saramsa-ai/):
+#   docker build -f Dockerfile.web -t saramsa-web .
+# Run:
+#   docker run -p 3000:3000 -e API_BASE_URL=https://api-staging.example.com saramsa-web
+
+# TODO(security): pin by digest (node:20-alpine@sha256:...) and let Dependabot/Renovate bump it.
+ARG NODE_IMAGE=node:20-alpine
+
+# ── dependencies ──────────────────────────────────────────────────────────────────────────
+FROM ${NODE_IMAGE} AS deps
+WORKDIR /src
+COPY saramsa-ai/package.json saramsa-ai/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund
+
+# ── build ─────────────────────────────────────────────────────────────────────────────────
+FROM ${NODE_IMAGE} AS builder
+WORKDIR /src
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /src/node_modules ./node_modules
+COPY saramsa-ai/ ./
+# next.config.js: output 'standalone' -> .next/standalone/server.js with only the traced modules.
+RUN npm run build
+
+# ── runtime ───────────────────────────────────────────────────────────────────────────────
+FROM ${NODE_IMAGE}
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+# Unprivileged user (uid/gid 10001, like the backend image). The app files stay root-owned and
+# read-only; the server writes nothing outside /tmp (no image optimization cache is needed for
+# the app's own assets: next/image falls back to serving them unoptimized if .next/cache is
+# not writable).
+RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app -h /home/app app
+
+COPY --from=builder /src/.next/standalone ./
+COPY --from=builder /src/.next/static ./.next/static
+COPY --from=builder /src/public ./public
+
+EXPOSE 3000
+USER 10001:10001
+
+CMD ["node", "server.js"]

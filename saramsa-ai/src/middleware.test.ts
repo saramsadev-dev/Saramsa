@@ -24,6 +24,7 @@ describe('isPublicPath', () => {
     '/invites/abc123/',
     '/invites/abc123',
     '/api/auth/login/',
+    '/runtime-config.js',
   ])('%s is public', (p) => {
     expect(isPublicPath(p)).toBe(true);
   });

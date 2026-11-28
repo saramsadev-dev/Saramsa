@@ -1,17 +1,22 @@
-# Reusable: deploy one release (API + worker images by digest, optionally the frontend) to one
-# environment on Azure Container Apps. Called by deploy-staging.yml, promote.yml and rollback.yml.
+# Reusable: deploy one release (backend + web images from ACR, by digest) to one environment on
+# Azure Container Apps. Called by deploy-staging.yml, promote.yml and rollback.yml.
 #
 # Order (docs/deployment.md):
-#   1. record what runs now (for the automatic revert)
+#   1. resolve the images (digests given, or tag -> digest in ACR for a rollback) and record what
+#      runs now (for the automatic revert)
 #   2. production only: Neon restore point (branch pre-<version>), then delete older pre-*
 #      branches keeping the newest 3 (Neon free plan: 10 branches per project)
-#   3. migrations: ONE execution of the migration Container Apps job with the new API image.
+#   3. migrations: ONE execution of the migration Container Apps job with the new backend image.
 #      If it fails the workflow stops here: nothing was rolled, the old release keeps serving.
-#   4. roll the API and the worker to the new images (new revisions; ACA shifts traffic once a
-#      revision passes its probes)
-#   5. health (/health/ready?deep=1 through the public URL, both revisions ready) + smoke test
+#   4. roll the API and the worker to the new backend image (new revisions; ACA shifts traffic once
+#      a revision passes its probes). The worker keeps its command (python -m app.worker).
+#   5. health (/health/ready?deep=1 through the public URL) + smoke test
 #   6. any failure in 4-5: revert both apps to the images recorded in 1, never the schema
-#   7. frontend on Vercel, only once the API is healthy
+#   7. web app (vars.ACA_WEB_APP) to the new web image, only once the backend is healthy; on
+#      failure the web app alone is reverted (the backend is backward compatible)
+#   8. the frontend on Vercel when inputs.vercel (production today: agent.saramsa.ai stays on
+#      Vercel; staging only if vars.STAGING_FRONTEND_VERCEL=true)
+#   9. production: tag both digests :<version> in ACR (rollback.yml deploys these tags)
 #
 # Everything runs in ONE job so a production deploy needs ONE approval (GitHub Environment
 # `production` with required reviewers) and holds the environment's deploy lock throughout.
@@ -28,16 +33,20 @@ on:
         description: Release label stored as RELEASE on the apps (git sha or v1.2.3)
         type: string
         required: true
-      api_image:
-        description: API image by digest (docker.io/ns/repo@sha256:...)
+      backend_image:
+        description: Backend image digest (sha256:...; or a full <server>/<repo>@sha256 reference). Empty with image_tag.
         type: string
-        required: true
-      worker_image:
-        description: Worker image by digest
+        default: ''
+      web_image:
+        description: Web image digest (sha256:...; or a full reference). Empty with image_tag.
         type: string
-        required: true
+        default: ''
+      image_tag:
+        description: Resolve both images from this ACR tag instead (rollback.yml; v1.2.3 or a commit sha)
+        type: string
+        default: ''
       git_ref:
-        description: Commit whose frontend is deployed (the release's commit)
+        description: Commit whose frontend is deployed to Vercel (the release's commit)
         type: string
         required: true
       run_migrations:
@@ -50,12 +59,16 @@ on:
       smoke:
         type: boolean
         default: true
-      frontend:
-        description: Deploy the frontend to Vercel after the API is healthy
+      vercel:
+        description: Deploy the frontend to Vercel after the backend is healthy (production frontend; staging uses the web Container App)
         type: boolean
-        default: true
+        default: false
       vercel_prod:
         description: vercel deploy --prod (production) instead of a preview + staging alias
+        type: boolean
+        default: false
+      tag_release:
+        description: On success, tag both digests :<version> in ACR (promote.yml)
         type: boolean
         default: false
       mark_verified:
@@ -73,7 +86,7 @@ jobs:
     timeout-minutes: 75
     environment:
       name: ${{ inputs.environment }}
-      url: ${{ vars.FRONTEND_URL || vars.API_BASE_URL }}
+      url: ${{ vars.WEB_BASE_URL || vars.FRONTEND_URL || vars.API_BASE_URL }}
     # One deploy per environment at a time; never cancel one half-way (a cancelled
     # migration or roll is worse than waiting).
     concurrency:
@@ -88,15 +101,19 @@ jobs:
       API_APP: ${{ vars.ACA_API_APP }}
       WORKER_APP: ${{ vars.ACA_WORKER_APP }}
       MIGRATE_JOB: ${{ vars.ACA_MIGRATE_JOB }}
+      WEB_APP: ${{ vars.ACA_WEB_APP }}
       API_BASE_URL: ${{ vars.API_BASE_URL }}
-      # Callers pass a bare digest (sha256:...) because GitHub drops job outputs that contain a secret's
-      # value (the Docker Hub username is one); a full reference is still accepted as is.
-      API_IMAGE: ${{ startsWith(inputs.api_image, 'sha256:') && format('docker.io/{0}/{1}@{2}', vars.DOCKERHUB_NAMESPACE || 'saramsa', vars.API_IMAGE_NAME || 'saramsa-api', inputs.api_image) || inputs.api_image }}
-      WORKER_IMAGE: ${{ startsWith(inputs.worker_image, 'sha256:') && format('docker.io/{0}/{1}@{2}', vars.DOCKERHUB_NAMESPACE || 'saramsa', vars.WORKER_IMAGE_NAME || 'saramsa-worker', inputs.worker_image) || inputs.worker_image }}
+      WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+      ACR_NAME: ${{ vars.ACR_NAME || 'saramsaacr' }}
+      BACKEND_IMAGE_NAME: ${{ vars.BACKEND_IMAGE_NAME || 'saramsa-backend' }}
+      WEB_IMAGE_NAME: ${{ vars.WEB_IMAGE_NAME || 'saramsa-web' }}
+      IN_BACKEND: ${{ inputs.backend_image }}
+      IN_WEB: ${{ inputs.web_image }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
       VERSION: ${{ inputs.version }}
     steps:
       # The deploy scripts come from the workflow's own commit (a rollback to an old tag still
-      # uses today's scripts); the frontend is checked out from inputs.git_ref further down.
+      # uses today's scripts); the Vercel frontend is checked out from inputs.git_ref further down.
       - name: Checkout deploy scripts
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -105,25 +122,29 @@ jobs:
       - name: Check configuration
         env:
           AZ_CLIENT: ${{ secrets.AZURE_CLIENT_ID }}
-          NEED_FRONTEND: ${{ inputs.frontend }}
           NEED_NEON: ${{ inputs.restore_point }}
-          HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
           HAS_NEON: ${{ secrets.NEON_API_KEY != '' && vars.NEON_PROJECT_ID != '' }}
         run: |
           missing=()
-          for name in AZURE_RESOURCE_GROUP API_APP WORKER_APP MIGRATE_JOB API_BASE_URL; do
+          for name in AZURE_RESOURCE_GROUP API_APP WORKER_APP MIGRATE_JOB API_BASE_URL ACR_NAME; do
             [ -n "${!name}" ] || missing+=("$name")
           done
           [ -n "$AZ_CLIENT" ] || missing+=("secret AZURE_CLIENT_ID")
-          [ "$NEED_FRONTEND" != true ] || [ "$HAS_VERCEL" = true ] || missing+=("secrets VERCEL_TOKEN/VERCEL_ORG_ID/VERCEL_PROJECT_ID")
           [ "$NEED_NEON" != true ] || [ "$HAS_NEON" = true ] || missing+=("secret NEON_API_KEY / var NEON_PROJECT_ID")
-          case "$API_IMAGE$WORKER_IMAGE" in *@sha256:*@sha256:*) ;; *) missing+=("images must be pinned by digest") ;; esac
+          if [ -z "$IMAGE_TAG" ]; then
+            case "$IN_BACKEND" in sha256:*|*@sha256:*) ;; *) missing+=("backend image must be pinned by digest") ;; esac
+            if [ -n "$WEB_APP" ]; then
+              case "$IN_WEB" in sha256:*|*@sha256:*) ;; *) missing+=("web image must be pinned by digest") ;; esac
+            fi
+          fi
           if [ "${#missing[@]}" -gt 0 ]; then
             printf '::error title=Environment %s not configured::missing %s\n' "${{ inputs.environment }}" "${missing[*]}"
             echo "See docs/deployment.md, 'GitHub configuration'."
             exit 1
           fi
-          echo "Deploying $VERSION"; echo "  API    $API_IMAGE"; echo "  worker $WORKER_IMAGE"
+          if [ -z "$WEB_APP" ]; then
+            echo "::notice title=Web app::vars.ACA_WEB_APP is not set for ${{ inputs.environment }}: the web app is not deployed (docs/deployment.md, 'ACR and the web app')."
+          fi
 
       - name: Azure login (OIDC)
         uses: azure/login@a65d910e8af852a8061c627c456678983e180302 # v2.2.0
@@ -137,14 +158,77 @@ jobs:
           az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
           az extension add --name containerapp --upgrade --only-show-errors
 
+      # Vercel credentials, checked BEFORE anything is migrated or rolled: from the environment's Key
+      # Vault (vars.KEY_VAULT_NAME; secrets vercel-token, vercel-org-id, vercel-project-id; the deploy
+      # identity needs "Key Vault Secrets User" on it) when available, else the GitHub secrets
+      # VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID. Masked, then passed to the Vercel step.
+      - name: Vercel credentials (Key Vault, else GitHub secrets)
+        if: inputs.vercel
+        env:
+          KEY_VAULT: ${{ vars.KEY_VAULT_NAME }}
+          GH_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GH_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          GH_VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          kv() {
+            [ -n "$KEY_VAULT" ] || return 0
+            az keyvault secret show --vault-name "$KEY_VAULT" --name "$1" --query value -o tsv 2>/dev/null || true
+          }
+          token=$(kv vercel-token); org=$(kv vercel-org-id); project=$(kv vercel-project-id)
+          source=key-vault
+          if [ -z "$token" ] || [ -z "$org" ] || [ -z "$project" ]; then
+            token="$GH_VERCEL_TOKEN"; org="$GH_VERCEL_ORG_ID"; project="$GH_VERCEL_PROJECT_ID"; source=github-secrets
+          fi
+          if [ -z "$token" ] || [ -z "$org" ] || [ -z "$project" ]; then
+            echo "::error title=Vercel not configured::no vercel-token/vercel-org-id/vercel-project-id in Key Vault '${KEY_VAULT:-<vars.KEY_VAULT_NAME unset>}' and no VERCEL_TOKEN/VERCEL_ORG_ID/VERCEL_PROJECT_ID secrets"
+            exit 1
+          fi
+          echo "::add-mask::$token"; echo "::add-mask::$org"; echo "::add-mask::$project"
+          { echo "VERCEL_TOKEN=$token"; echo "VERCEL_ORG_ID=$org"; echo "VERCEL_PROJECT_ID=$project"; } >> "$GITHUB_ENV"
+          echo "Vercel credentials from $source"
+
+      # Full references <acr>.azurecr.io/<repo>@sha256:... (callers pass bare digests). For a
+      # rollback (image_tag) the digests are looked up in ACR. Only data-plane calls (az acr login,
+      # docker): the deploy identity has AcrPush on the registry, no ARM role on it.
+      - name: Resolve images
+        id: images
+        run: |
+          server="$ACR_NAME.azurecr.io"
+          backend_repo="$server/$BACKEND_IMAGE_NAME"; web_repo="$server/$WEB_IMAGE_NAME"
+          full() { case "$2" in sha256:*) echo "$1@$2" ;; *) echo "$2" ;; esac; }
+          if [ -n "$IMAGE_TAG" ]; then
+            az acr login --name "$ACR_NAME" --only-show-errors
+            tag_digest() {
+              docker buildx imagetools inspect "$1:$IMAGE_TAG" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty' || true
+            }
+            b=$(tag_digest "$backend_repo"); w=$(tag_digest "$web_repo")
+            [ -n "$b" ] || { echo "::error::no image $backend_repo:$IMAGE_TAG in ACR"; exit 1; }
+            if [ -z "$w" ] && [ -n "$WEB_APP" ]; then
+              echo "::warning::no image $web_repo:$IMAGE_TAG in ACR: the web app is left as it is"
+            fi
+          else
+            b="$IN_BACKEND"; w="$IN_WEB"
+          fi
+          backend=$(full "$backend_repo" "$b")
+          web=""; [ -z "$w" ] || web=$(full "$web_repo" "$w")
+          { echo "BACKEND_IMAGE=$backend"; echo "WEB_IMAGE=$web"; } >> "$GITHUB_ENV"
+          echo "Deploying $VERSION"; echo "  backend $backend"; echo "  web     ${web:-<not deployed>}"
+
+      # The worker runs the backend image as `python -m app.worker` (command override from the
+      # Bicep). Without it the image's default CMD would start the API in the worker app.
+      - name: Check the worker's command
+        run: bash scripts/ci/aca.sh require-command "$WORKER_APP" python -m app.worker
+
       - name: Record the running release
         id: prev
         run: |
           api=$(bash scripts/ci/aca.sh current-image "$API_APP")
           worker=$(bash scripts/ci/aca.sh current-image "$WORKER_APP")
           release=$(bash scripts/ci/aca.sh current-release "$API_APP")
-          { echo "api_image=$api"; echo "worker_image=$worker"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
-          echo "Running now: release '${release}'"; echo "  API    $api"; echo "  worker $worker"
+          web=""
+          if [ -n "$WEB_APP" ]; then web=$(bash scripts/ci/aca.sh current-image "$WEB_APP"); fi
+          { echo "api_image=$api"; echo "worker_image=$worker"; echo "web_image=$web"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+          echo "Running now: release '${release}'"; echo "  API    $api"; echo "  worker $worker"; echo "  web    ${web:-<none>}"
 
       - name: Neon restore point (pre-${{ inputs.version }})
         id: restore_point
@@ -170,15 +254,15 @@ jobs:
 
       - name: Run migrations (one job execution, before rolling)
         if: inputs.run_migrations
-        run: bash scripts/ci/aca.sh migrate "$MIGRATE_JOB" "$API_IMAGE"
+        run: bash scripts/ci/aca.sh migrate "$MIGRATE_JOB" "$BACKEND_IMAGE"
 
       - name: Roll the API
         id: roll_api
-        run: bash scripts/ci/aca.sh deploy "$API_APP" "$API_IMAGE" "$VERSION"
+        run: bash scripts/ci/aca.sh deploy "$API_APP" "$BACKEND_IMAGE" "$VERSION"
 
       - name: Roll the worker
         id: roll_worker
-        run: bash scripts/ci/aca.sh deploy "$WORKER_APP" "$WORKER_IMAGE" "$VERSION"
+        run: bash scripts/ci/aca.sh deploy "$WORKER_APP" "$BACKEND_IMAGE" "$VERSION"
 
       - name: Health check (/health/ready?deep=1, queries the database)
         run: bash scripts/ci/wait-http.sh "${API_BASE_URL%/}/health/ready?deep=1" 20 15
@@ -221,9 +305,34 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $status
 
-      # ── Frontend (Vercel), only after the API is healthy ──────────────────────────
+      # ── Web app (Container Apps), only after the backend is healthy ───────────────────
+      # The image reads API_BASE_URL at runtime (set on the app by the Bicep), so the same digest
+      # runs in staging and production.
+      - name: Roll the web app
+        id: roll_web
+        if: env.WEB_APP != '' && env.WEB_IMAGE != ''
+        run: |
+          bash scripts/ci/aca.sh deploy "$WEB_APP" "$WEB_IMAGE" "$VERSION"
+          url="${WEB_BASE_URL:-https://$(az containerapp show -n "$WEB_APP" -g "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)}"
+          echo "url=${url%/}" >> "$GITHUB_OUTPUT"
+          bash scripts/ci/wait-http.sh "${url%/}/login/" 20 15
+          bash scripts/ci/wait-http.sh "${url%/}/runtime-config.js" 3 5
+
+      # A failed web roll reverts the web app only: the backend is healthy and backward compatible,
+      # so the previous web image keeps working against it.
+      - name: Revert the web app to the previous release
+        if: failure() && steps.roll_web.outcome == 'failure' && steps.prev.outputs.web_image != ''
+        env:
+          PREV_WEB: ${{ steps.prev.outputs.web_image }}
+          PREV_RELEASE: ${{ steps.prev.outputs.release }}
+        run: |
+          echo "::warning title=Web auto-revert::web deploy of $VERSION failed; reverting the web app to '${PREV_RELEASE}'"
+          bash scripts/ci/aca.sh deploy "$WEB_APP" "$PREV_WEB" "${PREV_RELEASE:-reverted}"
+          echo "## Web deploy of \`$VERSION\` failed; web app back on \`$PREV_WEB\` (backend stays on $VERSION)" >> "$GITHUB_STEP_SUMMARY"
+
+      # ── Frontend on Vercel (production), only after the backend is healthy ───────────
       - name: Checkout the release's frontend
-        if: inputs.frontend
+        if: inputs.vercel
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ inputs.git_ref }}
@@ -231,19 +340,17 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node 20
-        if: inputs.frontend
+        if: inputs.vercel
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
           node-version: '20'
 
       - name: Deploy the frontend to Vercel
-        id: frontend
-        if: inputs.frontend
+        id: vercel
+        if: inputs.vercel
         working-directory: release
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID: from the credentials step (job env).
           VERCEL_CLI_VERSION: ${{ vars.VERCEL_CLI_VERSION || '39' }}
           VERCEL_PROD: ${{ inputs.vercel_prod }}
           STAGING_ALIAS: ${{ vars.VERCEL_STAGING_ALIAS }}
@@ -267,6 +374,19 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Frontend deployed: $url"
 
+      # Release tags in ACR on the digests that were just deployed (no rebuild). The deploy
+      # identity's AcrPush covers this; `imagetools create` copies only the manifest.
+      - name: Tag the images :${{ inputs.version }} in ACR
+        if: inputs.tag_release
+        run: |
+          az acr login --name "$ACR_NAME" --only-show-errors
+          for image in "$BACKEND_IMAGE" "$WEB_IMAGE"; do
+            [ -n "$image" ] || continue
+            repo="${image%@*}"
+            docker buildx imagetools create --tag "$repo:$VERSION" "$image"
+            echo "$repo:$VERSION -> ${image#*@}"
+          done
+
       - name: Mark the commit as deployed to ${{ inputs.environment }}
         if: inputs.mark_verified
         env:
@@ -282,15 +402,17 @@ jobs:
       - name: Summary
         if: success()
         env:
-          FRONTEND_URL: ${{ steps.frontend.outputs.url }}
+          WEB_URL: ${{ steps.roll_web.outputs.url }}
+          VERCEL_URL: ${{ steps.vercel.outputs.url }}
           PREV_RELEASE: ${{ steps.prev.outputs.release }}
         run: |
           {
             echo "## Deployed \`$VERSION\` to ${{ inputs.environment }}"
             echo "| | |"; echo "|---|---|"
-            echo "| API | \`$API_IMAGE\` |"
-            echo "| Worker | \`$WORKER_IMAGE\` |"
+            echo "| Backend (API + worker) | \`$BACKEND_IMAGE\` |"
+            echo "| Web | ${WEB_IMAGE:+\`$WEB_IMAGE\`} ${WEB_URL:-not deployed} |"
             echo "| Migrations | ${{ inputs.run_migrations && 'applied' || 'not run' }} |"
-            echo "| Frontend | ${FRONTEND_URL:-not deployed} |"
+            echo "| Vercel | ${VERCEL_URL:-not deployed} |"
+            echo "| Release tags | ${{ inputs.tag_release && format(':{0} in ACR', inputs.version) || '-' }} |"
             echo "| Previous release | \`${PREV_RELEASE:-unknown}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
