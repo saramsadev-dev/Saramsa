@@ -185,7 +185,7 @@ jobs:
 
       - name: Upload results
         if: always() && steps.config.outputs.configured == 'true'
-        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: ai-quality-pr-${{ github.run_id }}
           path: |
@@ -301,7 +301,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: ai-quality-${{ github.run_id }}
           path: |

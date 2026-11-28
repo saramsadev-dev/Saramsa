@@ -140,7 +140,7 @@ jobs:
 
       - name: Upload the preflight result
         if: always()
-        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: real-ai-preflight-${{ github.run_id }}
           path: backend/preflight.json
@@ -179,7 +179,7 @@ jobs:
 
       - name: Upload the report
         if: always()
-        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: real-ai-integration-${{ github.run_id }}
           path: backend/eval/results/real_api/
@@ -226,7 +226,7 @@ jobs:
 
       - name: Upload scores
         if: always()
-        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: real-ai-benchmark-${{ github.run_id }}
           path: |
