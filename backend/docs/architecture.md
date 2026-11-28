@@ -124,6 +124,24 @@ backend/app/
   assert on responses and database state. Mock only third-party HTTP
   (Azure OpenAI, Jira, Asana, Stripe, ...), never our own code.
 
+### API contract
+
+- `saramsa-ai/src/lib/api-contract/backend-routes.json` lists every `METHOD /path` the app serves.
+  `python backend/scripts/dump_api_routes.py` regenerates it; `app/tests/test_api_contract.py` fails
+  while it is stale, so a route change regenerates it in the same commit.
+- The frontend's `api-contract.test.ts` (vitest) scans `src/` for `apiRequest('<method>', endpoints.x.y(...))`,
+  `fetch(buildApiUrl(endpoints...), {method})` and `axiosInstance.<method>(endpoints...)`, and fails when a
+  call is not a backend route, or a backend route is neither called nor listed in
+  `api-contract/allowlist.ts` (with a one-line reason).
+- Type drift: `test_api_contract.py` compares the camelCase field names of the key response schemas
+  (`RunOut`, `RunResults`/`Totals`, `ExtractionOut`, `WorkItemOut`/`Evidence`, `UserStoryOut`, `ProjectOut`,
+  `UsageSummary`) with the hand-written types in `saramsa-ai/src/types/api.ts`. To generate the types
+  instead: add `openapi-typescript` as a devDependency, run
+  `npx openapi-typescript http://localhost:8000/api/v1/openapi.json -o src/types/openapi.gen.ts`
+  (or from a `python -c "import json; from app.main import app; print(json.dumps(app.openapi()))"`
+  dump in CI), re-export `components["schemas"]["RunOut"]` etc. from `api.ts`, and replace the
+  field-name test with a CI step that regenerates the file and fails on `git diff --exit-code`.
+
 ### Test helpers
 
 `app/conftest.py` loads these fixtures for every test, so any slice can use them
