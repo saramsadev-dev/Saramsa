@@ -12,7 +12,7 @@ import {
 import { clearAnalysisData } from "@/store/features/analysis/analysisSlice";
 import { clearCurrentProjectUserStories } from "@/store/features/userStories/userStoriesSlice";
 import { DashboardComponent } from "@/components/ui/dashboard/Dashboard";
-import { parseTabParam } from "@/components/ui/dashboard/dashboardTabs";
+import { parseScopeParam, parseTabParam } from "@/components/ui/dashboard/dashboardTabs";
 import { isLegacyProjectSegment, resolveLegacyProjectSegment } from "@/lib/projectRoutes";
 import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -132,14 +132,19 @@ export default function ProjectDashboardPage() {
   const EnhancedDashboard = useMemo(() => {
     if (!project || !isInitialized) return null;
     const selectedAnalysisId = searchParams.get("analysisId");
-    // Read once, on mount: the dashboard keeps `?tab=` in sync from then on.
+    // Read once, on mount: the dashboard keeps `?tab=` in sync from then on. Old tab names
+    // (`overview`, `work`) map to Insights / User stories.
     const initialTab = parseTabParam(searchParams.get("tab"));
+    const initialScope = parseScopeParam(searchParams.get("scope"));
+    const initialWorkItemId = searchParams.get("workItemId");
 
     return (
       <DashboardComponent
         initialProjectId={project.id}
         initialSelectedAnalysisId={selectedAnalysisId}
         initialTab={initialTab}
+        initialScope={initialScope}
+        initialWorkItemId={initialWorkItemId}
       />
     );
   }, [project, isInitialized, searchParams]);

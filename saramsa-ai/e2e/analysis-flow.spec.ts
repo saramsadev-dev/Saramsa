@@ -23,7 +23,7 @@ test('create a project, upload feedback, read the analysis and get work items', 
   // Upload the CSV and analyse it.
   await chooseFile(page, FEEDBACK_CSV);
   await expect(page.getByText(`${FEEDBACK_ROWS} rows`)).toBeVisible();
-  await page.getByRole('button', { name: 'Start analysis' }).click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
 
   const analyses = page.getByRole('complementary');
   await expect(analyses.getByRole('button', { name: new RegExp(`^Analysis #1 .*${COMMENTS} comments \\(\\+${NOT_FEEDBACK_ROWS} skipped\\)`) }))

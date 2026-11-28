@@ -44,11 +44,11 @@ test('project settings and members render', async ({ page, api }) => {
 
 test('settings open on a project with no analysis yet', { tag: '@branch-fixes' }, async ({ page, api }) => {
   // Regression: with no analysis every tab was bounced to "New analysis", so a new project's
-  // Settings (and the "Add a feedback source in Settings" shortcut) could not be opened.
+  // Settings (and the "Add a feedback source in Settings" shortcut on Feedback Upload) could not be opened.
   const project = await api.createProject(uniqueName('Fresh settings'));
   await login(page);
   await page.goto(`/projects/${project.id}/dashboard/`);
-  await expect(page.getByRole('button', { name: 'Start analysis' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Feedback Upload' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add a feedback source in Settings' }).click();
   await expect(page).toHaveURL(/[?&]tab=settings/);

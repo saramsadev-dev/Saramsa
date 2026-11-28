@@ -1,22 +1,18 @@
 'use client';
 
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
 import {
   ingestFile,
-  generateUserStories,
   fetchAnalysisHistory,
   fetchAnalysisById,
   setAnalysisData,
-  setLoadedComments,
   clearError,
   setSelectedAnalysisId,
   setProjectId,
   prependToHistory,
-  replaceInHistory,
   removeFromHistory,
   renameAnalysisRun,
   deleteAnalysisRun,
@@ -24,43 +20,42 @@ import {
   retriggerAnalysis,
   resolveAnalyzingTask,
   resumeInFlightTask,
-  loadDatasetComments,
+  watchRun,
   isRunActive,
   runHistoryStatus,
   runToHistoryEntry,
-  selectAnalysisDisplayStatus,
+  runProgressText,
   selectIsProjectAnalyzing,
-  selectIsViewingActiveAnalysis,
-  selectIsGeneratingWorkItems,
+  setStoryGenerationNoticeAction,
 } from '../../../store/features/analysis/analysisSlice';
-import type { AnalysisRunOutcome } from '../../../store/features/analysis/analysisSlice';
 import {
   HISTORY_STATUS,
   isAnalyzingPlaceholder,
   isFetchableAnalysisId,
   makeAnalyzingId,
 } from '@/lib/analysisConstants';
+import { ANALYSIS_FINISHED_EVENT } from '@/lib/analysisActivity';
 import { fetchIntegrationAccounts } from '../../../store/features/integrations/integrationsSlice';
-import {
-  clearCurrentProjectUserStories,
-  fetchRunWorkItems,
-} from '../../../store/features/userStories/userStoriesSlice';
-import type { FeatureSentiment } from '@/types/analysis';
+import { clearCurrentProjectUserStories } from '../../../store/features/userStories/userStoriesSlice';
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
-import { getProviderLabel, type WorkProvider } from '@/lib/providers';
 import type { AnalysisRunSummary, Page } from '@/types/api';
 import { toast } from 'sonner';
-import { TRACKERS, isTracker } from '@/components/projects/trackers';
 import { AnalysisRunList } from './AnalysisRunList';
 import { runDisplayName } from './AnalysisRunItem';
-import { ProjectOverview, card } from './ProjectOverview';
-import { FeaturePanel } from './FeaturePanel';
-import { landingTab, type Tab } from './dashboardTabs';
-import { NewAnalysisPanel } from './NewAnalysisPanel';
-import { WorkItemsReview } from './workItems/WorkItemsReview';
-import { useProjectWorkItems } from './workItems/useProjectWorkItems';
-import { ProjectSettings, type SettingsSection } from './ProjectSettings';
+import { InsightsTab } from './insights';
+import { card } from './insights/insightsUi';
+import { UserStoriesTab } from './workItems/UserStoriesTab';
+import {
+  DEFAULT_TAB,
+  landingTab,
+  parseTabParam,
+  tabParam,
+  type Tab,
+  type UserStoriesScope,
+} from './dashboardTabs';
+import { NewAnalysisPanel, validateUploadFile } from './NewAnalysisPanel';
+import { ProjectSettings, parseSettingsSection, type SettingsSection } from './ProjectSettings';
 import { useSlackFeedback } from './useSlackFeedback';
 import { QuotaNotice } from '@/components/ui/QuotaNotice';
 import { BILLING_HREF, QUOTA_EXCEEDED } from '@/lib/quota';
@@ -69,26 +64,15 @@ interface DashboardProps {
   initialProjectId: string;
   initialSelectedAnalysisId?: string | null;
   initialTab?: Tab;
+  /** `?scope=`: which user stories the User stories tab opens on. */
+  initialScope?: UserStoriesScope;
+  /** `?workItemId=`: the user story the User stories tab opens with selected. */
+  initialWorkItemId?: string | null;
 }
 
 export type { Tab } from './dashboardTabs';
 
-const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
-
-function validateSelectedFile(file: File): { isValid: boolean; error?: string } {
-  const name = file.name.toLowerCase();
-  const isSupported = ['.csv', '.xlsx', '.json', '.pdf', '.txt', '.docx'].some((ext) => name.endsWith(ext));
-  if (!isSupported) {
-    return { isValid: false, error: 'Please upload a CSV, XLSX, JSON, PDF, TXT, or DOCX file.' };
-  }
-  if (file.size <= 0) {
-    return { isValid: false, error: 'Selected file is empty.' };
-  }
-  if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-    return { isValid: false, error: 'File is too large. Max size is 10MB.' };
-  }
-  return { isValid: true };
-}
+const EDITOR_ROLES = new Set(['editor', 'admin', 'owner']);
 
 function timeAgo(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -105,89 +89,123 @@ function timeAgo(iso: string | null | undefined): string {
 
 const secondaryButton =
   'h-9 rounded-lg px-4 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 disabled:opacity-60 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
+const linkButton =
+  'text-zinc-800 underline underline-offset-2 hover:text-zinc-950 disabled:opacity-60 dark:text-zinc-200 dark:hover:text-white';
 
-export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId, initialTab }: DashboardProps) {
+/**
+ * The project page: a sidebar (project name, Project settings gear, "+ New analysis", the
+ * analyses) and the selected analysis with its **Insights | User stories** tabs, or the Feedback
+ * Upload panel. Project settings open full width (`?tab=settings`, sidebar hidden).
+ */
+export function DashboardComponent({
+  initialProjectId,
+  initialSelectedAnalysisId,
+  initialTab,
+  initialScope,
+  initialWorkItemId,
+}: DashboardProps) {
   const dispatch = useDispatch<AppDispatch>();
   const projectId = initialProjectId;
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  const [tab, setTab] = useState<Tab>(initialTab ?? 'overview');
+  const [tab, setTab] = useState<Tab>(initialTab ?? parseTabParam(searchParams.get('tab')) ?? DEFAULT_TAB);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  /** The analysis view to go back to from Settings / New analysis. */
+  const [lastAnalysisTab, setLastAnalysisTab] = useState<'insights' | 'user-stories'>(
+    tab === 'user-stories' ? 'user-stories' : 'insights',
+  );
   /** Set once the empty-project landing tab has been decided. */
   const landingDecidedRef = useRef(false);
   /** Set when the user picks a tab, so the landing default never overrides it. */
   const tabTouchedRef = useRef(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
+  /** The User stories tab's starting point: scope and selected story (`?scope=`, `?workItemId=`, Insights links). */
+  const [storiesTarget, setStoriesTarget] = useState<{ scope?: UserStoriesScope; workItemId: string | null; key: number }>({
+    scope: initialScope,
+    workItemId: initialWorkItemId ?? null,
+    key: 0,
+  });
   const [topFile, setTopFile] = useState<File | null>(null);
   const [topError, setTopError] = useState<string | null>(null);
+  const [topErrorIsQuota, setTopErrorIsQuota] = useState(false);
   const [isSwitchingAnalysis, setIsSwitchingAnalysis] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
-  const [openFeature, setOpenFeature] = useState<FeatureSentiment | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
-  const [topErrorIsQuota, setTopErrorIsQuota] = useState(false);
-  /** Auto-generation after an analysis was refused: the monthly AI token budget is used up. */
-  const [workItemsQuotaHit, setWorkItemsQuotaHit] = useState<{ quotaKind?: string } | null>(null);
 
-  // Keep the tab in the URL (`?tab=`), replacing rather than pushing so tab
-  // switches don't pile up in history; refresh and back then keep the tab.
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  // Keep the view in the URL (`?tab=`, plus `?section=` in Settings), replacing rather than
+  // pushing so tab switches don't pile up in history; refresh and back then keep the view.
   useEffect(() => {
-    const want = tab === 'overview' ? null : tab;
-    if ((searchParams.get('tab') ?? null) === want) return;
     const params = new URLSearchParams(searchParams.toString());
+    const want = tabParam(tab);
     if (want) params.set('tab', want);
     else params.delete('tab');
+    if (tab !== 'settings') params.delete('section');
+    else if (settingsSection) params.set('section', settingsSection);
+    if (tab !== 'user-stories') {
+      params.delete('scope');
+      params.delete('workItemId');
+    } else if (storiesTarget.workItemId) {
+      params.set('workItemId', storiesTarget.workItemId);
+    }
     const qs = params.toString();
+    if (qs === searchParams.toString()) return;
     router.replace(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
-    // Only a tab change writes the URL; searchParams/router are read, not watched.
+    // Only a view change writes the URL; searchParams/router are read, not watched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, settingsSection, storiesTarget]);
+
+  // ...and follow it: a link elsewhere on the page (e.g. "Link a work item tool") may change it.
+  const urlTab = searchParams.get('tab');
+  const urlTabRef = useRef(urlTab);
+  useEffect(() => {
+    if (urlTabRef.current === urlTab) return; // only a change of the URL counts
+    urlTabRef.current = urlTab;
+    const next = parseTabParam(urlTab) ?? DEFAULT_TAB;
+    if (next !== tabRef.current) setTab(next);
+  }, [urlTab]);
 
   const {
     analysisData,
+    selectedRun,
     selectedAnalysisLoading: fetchingAnalysisById,
     selectedAnalysisError: error,
-    loadedComments,
     historyLoading,
     selectedAnalysisId,
     analysisHistory,
+    storyGenerationNotice,
+    trackedRunIds,
   } = useSelector((state: RootState) => state.analysis);
-
+  const currentTaskStatus = useSelector((state: RootState) => state.analysis.currentTaskStatus);
   const isProjectAnalyzing = useSelector((state: RootState) => selectIsProjectAnalyzing(state, projectId));
-  const isViewingActiveAnalysis = useSelector((state: RootState) => selectIsViewingActiveAnalysis(state));
-  const displayStatus = useSelector((state: RootState) => selectAnalysisDisplayStatus(state, selectedAnalysisId));
-  const isGeneratingWorkItems = useSelector((state: RootState) => selectIsGeneratingWorkItems(state));
   const { projects } = useSelector((state: RootState) => state.projects);
-  const isPlatformAdmin = useSelector((state: RootState) => state.auth.user?.isPlatformAdmin === true);
-  const { accounts: integrationAccounts } = useSelector((state: RootState) => state.integrations);
-  const {
-    workItems: runWorkItems,
-  } = useSelector((state: RootState) => state.userStories);
+  const { accounts: integrationAccounts, loading: integrationsLoading } = useSelector((state: RootState) => state.integrations);
 
   const project = useMemo(() => projects.find((p) => p.id === projectId) ?? null, [projects, projectId]);
+  // Until the project (and its role) is known, don't hide editing controls.
+  const canEdit = !project || EDITOR_ROLES.has(project.role);
   const slackAccount = useMemo(() => integrationAccounts.find((a) => a.provider === 'slack') ?? null, [integrationAccounts]);
-  const link = project?.externalLinks?.[0] ?? null;
-  const trackerName = link
-    ? isTracker(link.provider)
-      ? TRACKERS[link.provider].name
-      : getProviderLabel(link.provider as WorkProvider)
-    : null;
-  const projectWorkItems = useProjectWorkItems(projectId, isGeneratingWorkItems);
-  const openSettings = (section: SettingsSection = 'general') => {
-    setSettingsSection(section);
-    tabTouchedRef.current = true;
-    setTab('settings');
-  };
 
-  // The in-flight AbortController for the analysis-switch fetch, so an
-  // abandoned fetch can't overwrite the new selection's data.
-  const analysisFetchAbortRef = useRef<AbortController | null>(null);
-  useEffect(() => {
-    return () => {
-      analysisFetchAbortRef.current?.abort();
-      analysisFetchAbortRef.current = null;
-    };
-  }, []);
+  /** A tab change made by the user (tab switcher, sidebar buttons, links). */
+  const chooseTab = (t: Tab) => {
+    tabTouchedRef.current = true;
+    if (t === 'insights' || t === 'user-stories') setLastAnalysisTab(t);
+    setTab(t);
+  };
+  const openSettings = (section?: SettingsSection) => {
+    setSettingsSection(section);
+    chooseTab('settings');
+  };
+  const openNewAnalysis = () => {
+    setTopError(null);
+    chooseTab('new');
+  };
+  const openUserStory = (workItemId: string) => {
+    setStoriesTarget((t) => ({ scope: 'analysis', workItemId, key: t.key + 1 }));
+    chooseTab('user-stories');
+  };
 
   useEffect(() => {
     dispatch(fetchIntegrationAccounts());
@@ -260,6 +278,14 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     dispatch(fetchAnalysisHistory({ projectId })).finally(() => setHistoryReady(true));
   }, [projectId, dispatch]);
 
+  // Runs that ended elsewhere (the analyses menu saw them finish: Slack, another tab, a
+  // teammate) show their final status here too.
+  useEffect(() => {
+    const refetch = () => void dispatch(fetchAnalysisHistory({ projectId }));
+    window.addEventListener(ANALYSIS_FINISHED_EVENT, refetch);
+    return () => window.removeEventListener(ANALYSIS_FINISHED_EVENT, refetch);
+  }, [projectId, dispatch]);
+
   // Show the newest analysis when nothing is selected.
   useEffect(() => {
     if (!historyReady || selectedAnalysisId || tab === 'new') return;
@@ -272,31 +298,24 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     if (!historyReady || landingDecidedRef.current) return;
     landingDecidedRef.current = true;
     const next = landingTab({
-      requested: initialTab ?? (tabTouchedRef.current ? tab : undefined),
+      requested: initialTab ?? parseTabParam(searchParams.get('tab')) ?? (tabTouchedRef.current ? tab : undefined),
       runCount: analysisHistory.length,
     });
     if (next) setTab(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyReady]);
-  /** A tab change made by the user (tab bar, New analysis button, settings links). */
-  const chooseTab = (t: Tab) => {
-    tabTouchedRef.current = true;
-    setTab(t);
-  };
 
   // Whenever the selected analysis changes, drop the previous run's work items
   // so they never render under a different selected analysis.
   const prevSelectedAnalysisRef = useRef<string | null>(null);
   useEffect(() => {
     const prev = prevSelectedAnalysisRef.current;
-    if (prev && prev !== selectedAnalysisId) {
-      dispatch(clearCurrentProjectUserStories());
-      setOpenFeature(null);
-    }
+    if (prev && prev !== selectedAnalysisId) dispatch(clearCurrentProjectUserStories());
     prevSelectedAnalysisRef.current = selectedAnalysisId ?? null;
   }, [selectedAnalysisId, dispatch]);
 
   // Load the full analysis of the selected run.
+  const analysisFetchAbortRef = useRef<AbortController | null>(null);
   useEffect(() => {
     if (!selectedAnalysisId || !isFetchableAnalysisId(selectedAnalysisId)) {
       setIsSwitchingAnalysis(false);
@@ -334,71 +353,39 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAnalysisId, dispatch]);
 
-  // Load the work items generated from the displayed run.
-  const displayedRunId = analysisData?.id ?? null;
-  const displayedRunStatus = analysisData?.status;
-  const displayedRunFinished = displayedRunStatus === 'completed' || displayedRunStatus === 'partial';
-  useEffect(() => {
-    if (!projectId || !displayedRunId || !isFetchableAnalysisId(displayedRunId)) return;
-    if (displayedRunStatus && !displayedRunFinished) return;
-    dispatch(fetchRunWorkItems({ projectId, runId: displayedRunId }));
-  }, [displayedRunId, displayedRunStatus, displayedRunFinished, projectId, dispatch]);
+  const selectedIndex = analysisHistory.findIndex((e) => e.id === selectedAnalysisId);
+  const selectedEntry = selectedIndex >= 0 ? analysisHistory[selectedIndex] : null;
 
-  // Load the comment texts of the displayed run's dataset (word-cloud counts).
+  // Poll the selected analysis every 2 s while it runs (progress, then its results), unless an
+  // upload/retry/resume already does. Runs started elsewhere (Slack, another tab) are covered.
+  const watchedRunId =
+    selectedEntry?.status === HISTORY_STATUS.ANALYZING && selectedEntry.task_id && !trackedRunIds.includes(selectedEntry.task_id)
+      ? selectedEntry.task_id
+      : null;
+  const watchesRef = useRef<Map<string, { abort: () => void }>>(new Map());
   useEffect(() => {
-    const datasetId = analysisData?.datasetId;
-    if (loadedComments || !projectId || !datasetId) return;
-    let cancelled = false;
-    loadDatasetComments(projectId, datasetId)
-      .then((comments) => {
-        if (!cancelled) dispatch(setLoadedComments(comments));
-      })
-      // Only the word-cloud counts need the texts; the overview works without them.
-      .catch((err) => console.warn('Could not load the comment texts:', getApiErrorMessage(err)));
+    if (!watchedRunId || watchesRef.current.has(watchedRunId)) return;
+    const promise = dispatch(watchRun({ projectId, runId: watchedRunId }));
+    watchesRef.current.set(watchedRunId, promise);
+    void promise.finally(() => watchesRef.current.delete(watchedRunId));
+  }, [watchedRunId, projectId, dispatch]);
+  useEffect(() => {
+    const watches = watchesRef.current;
     return () => {
-      cancelled = true;
+      watches.forEach((w) => w.abort());
+      watches.clear();
     };
-  }, [loadedComments, projectId, analysisData, dispatch]);
-
-  // Replaces the optimistic "analysing" history entry (`tempId`) with the resolved run.
-  async function applyAnalysisResult(result: AnalysisRunOutcome, tempId: string) {
-    const { run, analysisData: payload } = result;
-    dispatch(replaceInHistory({ oldId: tempId, entry: runToHistoryEntry(run) }));
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('usage-updated'));
-    if (isAnalyzingPlaceholder(selectedAnalysisId) || selectedAnalysisId === tempId || selectedAnalysisId === run.id) {
-      dispatch(setSelectedAnalysisId(run.id));
-      dispatch(setAnalysisData(payload));
-    }
-    if (result.cancelled) return;
-    // Generate work items for every finished analysis, even when the user has moved on.
-    generateWorkItemsForRun(run.id);
-  }
-
-  // Generate work items from a finished run (charges one work-item generation).
-  async function generateWorkItemsForRun(runId: string) {
-    if (!projectId) return;
-    const action = await dispatch(generateUserStories({ projectId, analysisRunId: runId }));
-    if (generateUserStories.fulfilled.match(action)) {
-      setWorkItemsQuotaHit(null);
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('usage-updated'));
-      return;
-    }
-    if (action.meta.apiCode === QUOTA_EXCEEDED) {
-      // Not something the user did wrong: say so calmly, inline, with a way to Billing.
-      setWorkItemsQuotaHit({ quotaKind: action.meta.quotaKind });
-      return;
-    }
-    toast.error(action.payload ?? getApiErrorMessage(action.error, 'Work item generation failed.'));
-  }
+  }, []);
 
   async function handleAnalyseFile() {
     if (!topFile) {
       setTopError('Please select a file first');
       return;
     }
-    const validation = validateSelectedFile(topFile);
-    if (!validation.isValid) {
-      setTopError(validation.error ?? null);
+    const invalid = validateUploadFile(topFile);
+    if (invalid) {
+      setTopError(invalid);
+      setTopErrorIsQuota(false);
       return;
     }
 
@@ -407,6 +394,13 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
 
     const tempId = makeAnalyzingId(String(Date.now()));
     const fileToSubmit = topFile;
+    const fail = (message: string, isQuota = false) => {
+      dispatch(removeFromHistory(tempId));
+      dispatch(setSelectedAnalysisId(null));
+      setTab('new');
+      setTopError(message);
+      setTopErrorIsQuota(isQuota);
+    };
     try {
       setTopError(null);
       setTopErrorIsQuota(false);
@@ -421,38 +415,31 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
         file_name: fileToSubmit.name,
       }));
       dispatch(setSelectedAnalysisId(tempId));
-      setTab('overview');
+      chooseTab('insights');
 
+      // The slice selects the finished run, shows it and follows its user stories, which the
+      // backend generates (no generation request from here).
       const action = await dispatch(ingestFile({ file: fileToSubmit, projectId, placeholderId: tempId }));
       if (!ingestFile.fulfilled.match(action)) {
-        dispatch(removeFromHistory(tempId));
-        dispatch(setSelectedAnalysisId(null));
-        setTab('new');
-        setTopError(action.payload ?? getApiErrorMessage(action.error, 'File ingestion failed. Please try again.'));
-        setTopErrorIsQuota(action.meta.apiCode === QUOTA_EXCEEDED);
-        return;
+        fail(action.payload ?? getApiErrorMessage(action.error, 'File ingestion failed. Please try again.'), action.meta.apiCode === QUOTA_EXCEEDED);
       }
-      await applyAnalysisResult(action.payload, tempId);
-    } catch (e: any) {
-      dispatch(removeFromHistory(tempId));
-      dispatch(setSelectedAnalysisId(null));
-      setTab('new');
-      setTopError(getApiErrorMessage(e, 'File ingestion failed. Please try again.'));
+    } catch (e) {
+      fail(getApiErrorMessage(e, 'File ingestion failed. Please try again.'));
     }
   }
 
-  const slack = useSlackFeedback(projectId, slackAccount?.id ?? null, () => setTab('overview'));
+  const slack = useSlackFeedback(projectId, slackAccount?.id ?? null, () => chooseTab('insights'));
 
   const handleRunSelect = (id: string) => {
     if (selectedAnalysisId !== id) setIsSwitchingAnalysis(true);
     dispatch(setSelectedAnalysisId(id));
-    setTab((t) => (t === 'new' ? 'overview' : t));
+    if (tab === 'new' || tab === 'settings') chooseTab(lastAnalysisTab);
   };
 
   const handleRunRename = async (id: string, name: string) => {
     try {
       await dispatch(renameAnalysisRun({ analysisId: id, newName: name })).unwrap();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(typeof err === 'string' ? err : 'Failed to rename the analysis.');
     }
   };
@@ -460,7 +447,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const handleRunDelete = async (id: string) => {
     try {
       await dispatch(deleteAnalysisRun(id)).unwrap();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(typeof err === 'string' ? err : 'Failed to delete the analysis.');
     }
   };
@@ -468,13 +455,17 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const handleCancelTask = async (tempId: string, taskId: string) => {
     try {
       await dispatch(cancelAnalysisTask({ taskId, tempId })).unwrap();
-    } catch (err: any) {
+      watchesRef.current.get(taskId)?.abort();
+      dispatch(fetchAnalysisHistory({ projectId }));
+    } catch (err) {
       toast.error(typeof err === 'string' ? err : 'Failed to cancel the analysis.');
     }
   };
 
   const handleRetry = async (id: string) => {
     setRetrying(true);
+    dispatch(setSelectedAnalysisId(id));
+    if (tab === 'new' || tab === 'settings') chooseTab('insights');
     try {
       const action = await dispatch(retriggerAnalysis({ analysisId: id, projectId }));
       if (!retriggerAnalysis.rejected.match(action)) return;
@@ -489,274 +480,296 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     }
   };
 
-  const closeFeature = useCallback(() => setOpenFeature(null), []);
-
-  const selectedIndex = analysisHistory.findIndex((e) => e.id === selectedAnalysisId);
-  const selectedEntry = selectedIndex >= 0 ? analysisHistory[selectedIndex] : null;
   const runName = selectedEntry ? runDisplayName(selectedEntry, selectedIndex, analysisHistory.length) : analysisData?.name;
   const isLoadingRun = fetchingAnalysisById || isSwitchingAnalysis;
-  const isRunning = selectedEntry?.status === HISTORY_STATUS.ANALYZING || isViewingActiveAnalysis;
+  const isRunning = selectedEntry?.status === HISTORY_STATUS.ANALYZING || isAnalyzingPlaceholder(selectedAnalysisId);
   const featureNames = useMemo(
     () => Object.fromEntries((analysisData?.analysisData?.features ?? []).map((f) => [f.featureId, f.name])),
     [analysisData?.analysisData?.features],
   );
+  const shownData = analysisData && analysisData.id === selectedAnalysisId ? analysisData : null;
   const hasResults =
-    !!analysisData?.analysisData &&
-    (analysisData.analysisData.counts.total > 0 || analysisData.analysisData.features.length > 0);
-  const fetchError = error || topError;
+    !!shownData?.analysisData &&
+    (shownData.analysisData.counts.total > 0 || shownData.analysisData.features.length > 0);
+  const fetchError = error || (tab !== 'new' ? topError : null);
   /** Lines skipped as not feedback, when that was every line of the run. */
-  const skippedAll = !hasResults ? analysisData?.analysisData?.counts.notFeedback ?? 0 : 0;
+  const skippedAll = !hasResults ? shownData?.analysisData?.counts.notFeedback ?? 0 : 0;
+  const noRuns = historyReady && !historyLoading && analysisHistory.length === 0;
+  const showUpload = tab === 'new' || (noRuns && tab !== 'settings' && !isProjectAnalyzing);
+  const storiesRunId = selectedAnalysisId && isFetchableAnalysisId(selectedAnalysisId) ? selectedAnalysisId : null;
+  const failedOrCancelled =
+    !isRunning && (selectedEntry?.status === HISTORY_STATUS.FAILED || selectedEntry?.status === HISTORY_STATUS.CANCELLED);
 
-  const renderOverview = () => {
-    if (historyReady && !historyLoading && analysisHistory.length === 0 && !analysisData) {
-      return (
-        <div className={`p-5 ${card}`} data-empty-state="overview">
-          <div className="text-[15px] text-zinc-900 dark:text-zinc-100">No analysis yet</div>
-          <div className="mt-1 text-sm text-zinc-500">
-            Upload customer feedback or connect a source to see features, sentiment and work items here.
-          </div>
+  const renderRunning = () => {
+    const progressText = runProgressText(selectedEntry);
+    const p = selectedEntry?.progress;
+    const pct = p && p.total > 0 ? Math.min(100, Math.round(((p.classified + p.failed) / p.total) * 100)) : null;
+    const waiting = currentTaskStatus === 'uploading' && isAnalyzingPlaceholder(selectedAnalysisId) ? 'Uploading the file…' : 'Starting the analysis…';
+    return (
+      <div data-state="running">
+        <div className="text-[15px] text-zinc-900 dark:text-zinc-100">Analysing {selectedEntry?.file_name || runName}</div>
+        <div className="mt-1 text-sm text-zinc-500" aria-live="polite">
+          {progressText ?? waiting} You can leave this page.
+        </div>
+        <div
+          className="mt-5 h-1 w-80 max-w-full overflow-hidden rounded-sm bg-zinc-200 dark:bg-zinc-800"
+          role="progressbar"
+          aria-label="Analysis progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct ?? undefined}
+        >
+          {pct !== null ? (
+            <span className="block h-full bg-orange-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          ) : (
+            <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-orange-500" />
+          )}
+        </div>
+        {selectedEntry?.task_id && canEdit && (
           <button
             type="button"
-            onClick={() => {
-              setTopError(null);
-              chooseTab('new');
-            }}
-            className="mt-4 h-9 rounded-lg bg-orange-500 px-4 text-sm font-medium text-zinc-950 transition hover:bg-orange-400"
+            onClick={() => void handleCancelTask(selectedEntry.id, selectedEntry.task_id!)}
+            className="mt-5 text-sm text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
           >
-            Start an analysis
+            Cancel
           </button>
-        </div>
-      );
-    }
-    if (!selectedEntry && !analysisData) {
-      return <div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />;
-    }
-    if (isRunning) {
+        )}
+      </div>
+    );
+  };
+
+  const renderInsights = () => {
+    if (isRunning) return renderRunning();
+    if (failedOrCancelled) {
+      const failed = selectedEntry!.status === HISTORY_STATUS.FAILED;
       return (
-        <div>
-          <div className="text-[15px] text-zinc-900 dark:text-zinc-100">
-            Analysing {selectedEntry?.file_name || runName}
+        <div className={`p-5 ${card}`}>
+          <div className="text-sm text-zinc-900 dark:text-zinc-100">
+            {failed ? 'This analysis stopped before it finished.' : 'This analysis was cancelled.'}
           </div>
-          <div className="mt-1 text-sm text-zinc-500">{displayStatus || 'Processing…'} You can leave this page.</div>
-          <div className="mt-5 h-0.5 w-80 max-w-full overflow-hidden rounded-sm bg-zinc-200 dark:bg-zinc-800">
-            <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-orange-500" />
-          </div>
-          {selectedEntry?.task_id && (
-            <button
-              type="button"
-              onClick={() => void handleCancelTask(selectedEntry.id, selectedEntry.task_id!)}
-              className="mt-5 text-sm text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
-            >
-              Cancel
+          {failed && shownData?.error && <div className="mt-1 text-sm text-zinc-500">{shownData.error}</div>}
+          {canEdit && (
+            <button type="button" disabled={retrying} onClick={() => void handleRetry(selectedEntry!.id)} className={`mt-4 ${secondaryButton}`}>
+              {retrying ? 'Retrying…' : 'Retry'}
             </button>
           )}
         </div>
       );
     }
-    if (selectedEntry?.status === HISTORY_STATUS.FAILED || selectedEntry?.status === HISTORY_STATUS.CANCELLED) {
-      const failed = selectedEntry.status === HISTORY_STATUS.FAILED;
+    if (isLoadingRun || !shownData || !selectedRun || selectedRun.id !== shownData.id) {
       return (
-        <div>
-          <div className="text-[15px] text-zinc-900 dark:text-zinc-100">{runName}</div>
-          <div className={`mt-4 p-5 ${card}`}>
-            <div className="text-sm text-zinc-900 dark:text-zinc-100">
-              {failed ? 'This analysis stopped before it finished.' : 'This analysis was cancelled.'}
-            </div>
-            {failed && analysisData?.id === selectedEntry.id && analysisData.error && (
-              <div className="mt-1 text-sm text-zinc-500">{analysisData.error}</div>
-            )}
-            {failed && (
-              <button type="button" disabled={retrying} onClick={() => void handleRetry(selectedEntry.id)} className={`mt-4 ${secondaryButton}`}>
-                {retrying ? 'Retrying…' : 'Retry'}
-              </button>
-            )}
-          </div>
-        </div>
-      );
-    }
-    if (isLoadingRun || !analysisData) {
-      return (
-        <div className="space-y-4">
-          <div className="h-5 w-56 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />
+        <div className="space-y-4" aria-busy="true">
           <div className="h-[84px] animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />
           <div className="h-64 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />
         </div>
       );
     }
-    return (
-      <div>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <div className="text-[15px] text-zinc-900 dark:text-zinc-100">{runName}</div>
-          <div className="text-xs text-zinc-500">Analysed {timeAgo(analysisData.completedAt ?? analysisData.createdAt)}</div>
+    if (hasResults) {
+      return (
+        <InsightsTab
+          projectId={projectId}
+          run={selectedRun}
+          analysisData={shownData}
+          featureNames={featureNames}
+          onOpenUserStory={openUserStory}
+        />
+      );
+    }
+    if (skippedAll > 0) {
+      return (
+        <div className={`p-5 text-sm ${card}`} data-empty-state="not-feedback">
+          <div className="text-zinc-900 dark:text-zinc-100">Nothing to analyse in this file.</div>
+          <div className="mt-1 text-zinc-500">
+            All {skippedAll.toLocaleString('en-US')} {skippedAll === 1 ? 'line was' : 'lines were'} skipped as not
+            customer feedback (bot messages, auto-replies, bare thanks and the like).
+          </div>
         </div>
-        {analysisData.status === 'partial' && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-zinc-500">
-            Some comments could not be analysed.
+      );
+    }
+    return <div className={`p-5 text-sm text-zinc-500 ${card}`}>No comment in this analysis could be analysed.</div>;
+  };
+
+  const switcherClass = (on: boolean) =>
+    `h-8 rounded-md px-3 text-sm transition ${
+      on
+        ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-zinc-700'
+        : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+    }`;
+
+  const renderAnalysis = () => {
+    const viewTab = tab === 'user-stories' ? 'user-stories' : 'insights';
+    const finishedAt = shownData && !isRunning ? shownData.completedAt ?? shownData.createdAt : null;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-2.5 sm:px-8 dark:border-zinc-800">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+            {selectedEntry || shownData ? (
+              <>
+                <h1 className="truncate text-[15px] text-zinc-900 dark:text-zinc-100">{runName}</h1>
+                {finishedAt && <span className="text-xs text-zinc-500">Analysed {timeAgo(finishedAt)}</span>}
+              </>
+            ) : (
+              <span className="h-5 w-48 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />
+            )}
+          </div>
+          <div role="tablist" aria-label="Analysis" className="flex shrink-0 gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900">
             <button
               type="button"
-              disabled={retrying}
-              onClick={() => void handleRetry(analysisData.id)}
-              className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white"
+              role="tab"
+              aria-selected={viewTab === 'insights'}
+              className={switcherClass(viewTab === 'insights')}
+              onClick={() => chooseTab('insights')}
             >
-              {retrying ? 'Retrying…' : 'Retry'}
+              Insights
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewTab === 'user-stories'}
+              className={switcherClass(viewTab === 'user-stories')}
+              onClick={() => chooseTab('user-stories')}
+            >
+              User stories
             </button>
           </div>
-        )}
-        <div className="mt-5">
-          {hasResults ? (
-            <ProjectOverview
-              analysis={analysisData}
-              workItems={runWorkItems}
-              comments={loadedComments}
-              onFeatureClick={setOpenFeature}
-            />
-          ) : skippedAll > 0 ? (
-            <div className={`p-5 text-sm ${card}`}>
-              <div className="text-zinc-900 dark:text-zinc-100">Nothing to analyse in this file.</div>
-              <div className="mt-1 text-zinc-500">
-                All {skippedAll.toLocaleString('en-US')} {skippedAll === 1 ? 'line was' : 'lines were'} skipped as not
-                customer feedback (bot messages, auto-replies, bare thanks and the like).
-              </div>
-            </div>
-          ) : (
-            <div className={`p-5 text-sm text-zinc-500 ${card}`}>No comment in this analysis could be analysed.</div>
-          )}
         </div>
+
+        {(fetchError || storyGenerationNotice || shownData?.status === 'partial') && (
+          <div className="shrink-0 space-y-3 px-4 pt-4 sm:px-8">
+            {fetchError && (
+              <div className="flex items-start gap-3 text-sm text-red-600 dark:text-red-400" role="alert">
+                <span className="flex-1">{fetchError}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopError(null);
+                    dispatch(clearError());
+                  }}
+                  className="shrink-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+            {storyGenerationNotice &&
+              (storyGenerationNotice.kind === 'refused' ? (
+                <QuotaNotice
+                  what="User stories"
+                  quotaKind={storyGenerationNotice.quotaKind}
+                  onDismiss={() => dispatch(setStoryGenerationNoticeAction(null))}
+                />
+              ) : (
+                <div className="flex items-start gap-3 text-sm text-zinc-600 dark:text-zinc-400" role="status">
+                  <span className="flex-1">User stories were not generated: {storyGenerationNotice.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => dispatch(setStoryGenerationNoticeAction(null))}
+                    className="shrink-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              ))}
+            {shownData?.status === 'partial' && !isRunning && (
+              <div className="flex flex-wrap items-center gap-x-3 text-sm text-zinc-500" data-banner="partial">
+                Some comments could not be analysed.
+                {canEdit && (
+                  <button type="button" disabled={retrying} onClick={() => void handleRetry(shownData.id)} className={linkButton}>
+                    {retrying ? 'Retrying…' : 'Retry'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {viewTab === 'insights' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-16 pt-5 sm:px-8">{renderInsights()}</div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col">
+            {project ? (
+            <UserStoriesTab
+              key={storiesTarget.key}
+              projectId={projectId}
+              project={project}
+              analysisRunId={storiesRunId}
+              canEdit={canEdit}
+              featureNames={featureNames}
+              initialScope={storiesTarget.scope}
+              initialWorkItemId={storiesTarget.workItemId}
+            />
+            ) : (
+              <div className="m-8 h-64 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" aria-busy="true" />
+            )}
+          </div>
+        )}
       </div>
     );
   };
 
-  const tabClass = (on: boolean) =>
-    `flex h-12 shrink-0 items-center whitespace-nowrap text-sm transition ${
-      on
-        ? 'text-zinc-900 shadow-[inset_0_-2px_0_var(--color-zinc-900)] dark:text-zinc-50 dark:shadow-[inset_0_-2px_0_#fafafa]'
-        : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-    }`;
+  if (tab === 'settings') {
+    const section = parseSettingsSection(searchParams.get('section')) ?? settingsSection;
+    return (
+      <div className="relative flex h-full flex-col overflow-hidden bg-background">
+        <div className="flex h-12 shrink-0 items-center gap-3 border-b border-zinc-200 px-4 sm:px-6 dark:border-zinc-800">
+          <button
+            type="button"
+            onClick={() => chooseTab(noRuns ? 'new' : lastAnalysisTab)}
+            className="text-sm text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
+          >
+            ← Analyses
+          </button>
+          <span className="text-zinc-300 dark:text-zinc-700" aria-hidden="true">/</span>
+          <h1 className="truncate text-sm text-zinc-900 dark:text-zinc-100">Project settings</h1>
+        </div>
+        <div className="min-h-0 flex-1">
+          <ProjectSettings key={section ?? 'default'} projectId={projectId} initialSection={section} />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-background">
-      <div className="flex h-12 shrink-0 items-center gap-4 border-b border-zinc-200 px-4 sm:px-6 dark:border-zinc-800">
-        <nav className="-mx-1 flex min-w-0 gap-6 overflow-x-auto px-1 [scrollbar-width:none]" aria-label="Project">
-          <button type="button" className={tabClass(tab === 'overview')} aria-current={tab === 'overview' ? 'page' : undefined} onClick={() => chooseTab('overview')}>
-            Overview
-          </button>
-          <button type="button" className={tabClass(tab === 'work')} aria-current={tab === 'work' ? 'page' : undefined} onClick={() => chooseTab('work')}>
-            Work items
-          </button>
-          <button type="button" className={tabClass(tab === 'settings')} aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => openSettings()}>
-            Settings
-          </button>
-        </nav>
-        <div className="flex-1" />
-        <div className="hidden min-w-0 truncate text-xs text-zinc-500 md:block">
-          {link && trackerName ? (
-            <>
-              Work items go to <span className="font-mono text-zinc-700 dark:text-zinc-400">{link.externalKey || link.externalId}</span> in {trackerName}
-            </>
-          ) : (
-            <button type="button" onClick={() => openSettings('tool')} className="underline-offset-2 hover:text-zinc-800 hover:underline dark:hover:text-zinc-300">
-              No work item tool linked
-            </button>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setTopError(null);
-            chooseTab('new');
-          }}
-          aria-current={tab === 'new' ? 'page' : undefined}
-          className={`flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg bg-orange-500 px-3 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 ${
-            tab === 'new' ? 'ring-2 ring-zinc-900 ring-offset-2 ring-offset-background dark:ring-zinc-100' : ''
-          }`}
-        >
-          New analysis
-        </button>
-      </div>
-
-      {tab === 'settings' ? (
-        <div className="min-h-0 flex-1">
-          <ProjectSettings key={settingsSection} projectId={projectId} initialSection={settingsSection} />
-        </div>
-      ) : tab === 'work' ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-        {workItemsQuotaHit && (
-          <div className="shrink-0 px-4 pt-4 sm:px-6">
-            <QuotaNotice what="Work items" quotaKind={workItemsQuotaHit.quotaKind} onDismiss={() => setWorkItemsQuotaHit(null)} />
-          </div>
-        )}
-        <WorkItemsReview
-          projectId={projectId}
-          items={projectWorkItems.items}
-          loading={projectWorkItems.loading}
-          error={projectWorkItems.error}
-          merge={projectWorkItems.merge}
-          tool={link && trackerName ? { provider: link.provider, name: trackerName, key: link.externalKey || null } : null}
-          onLinkTool={() => openSettings('tool')}
-          isPlatformAdmin={isPlatformAdmin}
-          isGenerating={isGeneratingWorkItems}
-          generateRunId={displayedRunId && isFetchableAnalysisId(displayedRunId) && displayedRunFinished ? displayedRunId : null}
-          onGenerate={generateWorkItemsForRun}
-          featureNames={featureNames}
-        />
-        </div>
-      ) : (
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-        <AnalysisRunList
-          entries={analysisHistory}
-          selectedId={tab === 'new' ? null : selectedAnalysisId}
-          isLoading={historyLoading || !historyReady}
-          onSelect={handleRunSelect}
-          onRename={handleRunRename}
-          onDelete={handleRunDelete}
-          onCancel={handleCancelTask}
-        />
-        <div className="min-w-0 flex-1 px-4 pt-6 pb-16 sm:px-8 md:overflow-y-auto">
-          {workItemsQuotaHit && tab !== 'new' && (
-            <div className="mb-4">
-              <QuotaNotice what="Work items" quotaKind={workItemsQuotaHit.quotaKind} onDismiss={() => setWorkItemsQuotaHit(null)} />
-            </div>
-          )}
-          {fetchError && tab !== 'new' && (
-            <div className="mb-4 flex items-start gap-3 text-sm text-red-600 dark:text-red-400">
-              <span className="flex-1">{fetchError}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setTopError(null);
-                  dispatch(clearError());
-                }}
-                className="shrink-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-          {tab === 'new' ? (
+    <div className="relative flex h-full flex-col overflow-y-auto bg-background md:flex-row md:overflow-hidden">
+      <AnalysisRunList
+        projectName={project?.name}
+        entries={analysisHistory}
+        selectedId={showUpload ? null : selectedAnalysisId}
+        isLoading={historyLoading || !historyReady}
+        onSelect={handleRunSelect}
+        onRename={handleRunRename}
+        onDelete={canEdit ? handleRunDelete : undefined}
+        onCancel={canEdit ? handleCancelTask : undefined}
+        onRetry={canEdit ? (id) => void handleRetry(id) : undefined}
+        onNew={canEdit ? openNewAnalysis : undefined}
+        newActive={showUpload}
+        onOpenSettings={() => openSettings()}
+      />
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {showUpload ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 sm:px-8">
             <NewAnalysisPanel
               slack={slackAccount ? slack : null}
+              slackName={slackAccount?.config?.teamName || slackAccount?.displayName || null}
+              integrationsLoading={integrationsLoading && integrationAccounts.length === 0}
               file={topFile}
               onFileChange={(f) => {
                 setTopFile(f);
-                setTopError(null);
+                const invalid = f ? validateUploadFile(f) : null;
+                setTopError(invalid);
                 setTopErrorIsQuota(false);
               }}
               error={topError}
               errorIsQuota={topErrorIsQuota}
               isAnalysing={isProjectAnalyzing}
               onAnalyseFile={handleAnalyseFile}
-              onOpenSettings={() => openSettings()}
+              onOpenSources={() => openSettings('sources')}
             />
-          ) : (
-            renderOverview()
-          )}
-        </div>
-      </div>
-      )}
-
-      <AnimatePresence>
-        {openFeature && <FeaturePanel key={openFeature.featureId} feature={openFeature} workItems={runWorkItems} onClose={closeFeature} />}
-      </AnimatePresence>
+          </div>
+        ) : (
+          renderAnalysis()
+        )}
+      </main>
     </div>
   );
 }

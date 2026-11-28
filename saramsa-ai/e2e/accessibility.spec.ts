@@ -42,7 +42,9 @@ test.describe('accessibility', () => {
 
     for (const tab of ['', '?tab=user-stories', '?tab=settings']) {
       await page.goto(`/projects/${project.id}/dashboard/${tab}`);
-      await expect(page.getByRole('navigation', { name: 'Project', exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Project settings' }).or(page.getByRole('heading', { name: 'Project settings' })),
+      ).toBeVisible();
       await expect(page.getByRole('progressbar')).toHaveCount(0);
       await page.waitForLoadState('networkidle');
       await expectLandmarks(page);

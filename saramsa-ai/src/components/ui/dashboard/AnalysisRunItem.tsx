@@ -13,6 +13,8 @@ interface AnalysisRunItemProps {
   onRename: (id: string, name: string) => void;
   onDelete?: (id: string) => Promise<void>;
   onCancel?: (id: string, taskId: string) => Promise<void>;
+  /** Continue a failed or partial run (offered in the row menu). */
+  onRetry?: (id: string) => void;
   index: number;
   totalCount?: number;
 }
@@ -28,7 +30,7 @@ const menuItem =
 const menuClass =
   'z-50 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800';
 
-export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, onCancel, index, totalCount }: AnalysisRunItemProps) {
+export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, onCancel, onRetry, index, totalCount }: AnalysisRunItemProps) {
   const isRunning = entry.status === 'analyzing';
   const isFailed = entry.status === 'failed';
   const isPartial = entry.status === 'partial';
@@ -70,6 +72,10 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
   const canCancel = isRunning && !!onCancel && !!entry.task_id;
   const feedbackCount = Math.max(0, entry.comments_count - (entry.skipped_count ?? 0));
   const hasMenu = !isRunning || canCancel;
+  const canRetry = !!onRetry && (isFailed || isPartial) && !entry.id.startsWith('analyzing_');
+  const progress = entry.progress;
+  const progressPct =
+    progress && progress.total > 0 ? Math.min(100, Math.round(((progress.classified + progress.failed) / progress.total) * 100)) : null;
 
   return (
     <div
@@ -108,11 +114,26 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
               <span className="font-mono">{feedbackCount.toLocaleString('en-US')}</span> {plural(feedbackCount, 'comment')}
               {!!entry.skipped_count && <span> (+{entry.skipped_count.toLocaleString('en-US')} skipped)</span>}
             </span>
-            {status && <span className={`ml-auto shrink-0 ${status.cls}`}>{status.text}</span>}
+            {status ? (
+              <span className={`ml-auto shrink-0 ${status.cls}`}>{status.text}</span>
+            ) : (
+              isActive && <span className="ml-auto shrink-0 text-orange-600 dark:text-orange-400">Viewing</span>
+            )}
           </span>
           {isRunning && (
-            <span className="mt-1.5 block h-0.5 w-full overflow-hidden rounded-sm bg-zinc-200 dark:bg-zinc-800">
-              <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-orange-500" />
+            <span
+              className="mt-1.5 block h-0.5 w-full overflow-hidden rounded-sm bg-zinc-200 dark:bg-zinc-800"
+              role="progressbar"
+              aria-label={`Progress of ${name}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPct ?? undefined}
+            >
+              {progressPct !== null ? (
+                <span className="block h-full bg-orange-500 transition-[width] duration-500" style={{ width: `${progressPct}%` }} />
+              ) : (
+                <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-orange-500" />
+              )}
             </span>
           )}
         </button>
@@ -154,6 +175,19 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
             </button>
           ) : (
             <>
+              {canRetry && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu('closed');
+                    onRetry!(entry.id);
+                  }}
+                  className={`${menuItem} text-zinc-700 dark:text-zinc-300`}
+                >
+                  Retry
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
