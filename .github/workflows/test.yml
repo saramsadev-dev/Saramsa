@@ -1,12 +1,17 @@
 # Continuous-integration test suite.
 #
-# Triggers on every pull-request against master AND every push to master.
+# Triggers on every pull-request against master or staging, every push to master,
+# and as a reusable workflow (workflow_call) from the staging pipeline
+# (deploy-staging.yml), which gates its build and deploy on these jobs. A push to
+# staging therefore runs this suite once, inside the staging pipeline.
 # Pull-request triggers prove a change is safe BEFORE it merges; the master
 # trigger is a safety net that catches issues if something else goes wrong
 # (admin merge bypassing review, branch-rule misconfiguration, etc.).
 #
-# Three jobs run in parallel — frontend (lint, API contract, vitest), backend
-# (pytest, FastAPI, changed-lines coverage) and a secret scan. Any failure
+# Jobs run in parallel — frontend (lint, API contract, vitest), backend
+# (pytest, FastAPI, changed-lines coverage), a secret scan, migration safety
+# (contract operations in new Alembic migrations) and previous-release
+# compatibility (the last v* release against the new schema). Any failure
 # marks the PR red. Once branch protection is configured to require these
 # checks, the Merge button greys out until they pass. Dependency audits
 # (npm audit, pip-audit) are reported in the job summary but never block.
@@ -14,15 +19,20 @@ name: Tests
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, staging]
   push:
     branches: [master]
+  workflow_call:
+
+# Least privilege: every job only reads the repository.
+permissions:
+  contents: read
 
 # Only run one CI per ref at a time. If a PR has 3 quick pushes, only
 # the most recent push's CI run finishes — older runs are cancelled. Saves
 # Actions minutes and avoids stale ✓/✗ marks on the PR.
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,15 +46,15 @@ jobs:
   frontend:
     name: Frontend tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: saramsa-ai
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
-
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Set up Node 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
           node-version: '20'
           # Cache the npm install based on the lockfile so re-runs are fast.
@@ -76,7 +86,7 @@ jobs:
         # Always runs, even if tests failed — the coverage data from
         # partial runs is still useful for debugging which tests crashed.
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
         with:
           name: frontend-coverage-html
           path: saramsa-ai/coverage/
@@ -110,6 +120,7 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Tests run against a real PostgreSQL (JSONB, partial unique indexes);
     # app/conftest.py creates the test database and the schema from the models.
     services:
@@ -131,13 +142,13 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           # Full history so diff-cover can diff against the PR's base branch.
           fetch-depth: 0
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         with:
           python-version: '3.11'
           # Caches the pip-install based on the requirements files.
@@ -199,7 +210,7 @@ jobs:
 
       - name: Upload coverage HTML as artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
         with:
           name: backend-coverage-html
           path: backend/htmlcov/
@@ -217,11 +228,12 @@ jobs:
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       GITLEAKS_VERSION: 8.21.2
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
 
@@ -234,13 +246,172 @@ jobs:
           "$RUNNER_TEMP/gitleaks/gitleaks" version
 
       - name: Scan the new commits
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            range="origin/${{ github.base_ref }}..HEAD"
-          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            range="${{ github.event.before }}..${{ github.sha }}"
+          # Pull request: the commits it adds. Push (also when called from the staging
+          # pipeline): the pushed range. Manual runs / new branches: the last commit.
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="origin/$BASE_REF..HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$GITHUB_SHA"
           else
-            range="${{ github.sha }}~1..${{ github.sha }}"
+            range="$GITHUB_SHA~1..$GITHUB_SHA"
           fi
           echo "Scanning $range"
           gitleaks git --log-opts="$range" --redact --verbose --exit-code 1 .
+
+  # ──────────────────────────────────────────────────────────────────
+  # Migration safety
+  #
+  # Deploys run migrations BEFORE the new code rolls out, and the previous
+  # release keeps serving on the new schema (during the roll, and after a
+  # code rollback). So migrations must be "expand" only: dropping/renaming a
+  # table or column, changing a type or adding NOT NULL without a server
+  # default fails this job unless the migration file says
+  #   # contract-migration: approved
+  # (scripts/ci/check_migration_safety.py, docs/deployment.md).
+  # ──────────────────────────────────────────────────────────────────
+  migration-safety:
+    name: Migration safety
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.11'
+
+      - name: Self-test the checker
+        run: |
+          python -m pip install --quiet pytest==8.3.3
+          python -m pytest -q -p no:cacheprovider scripts/ci
+
+      - name: Check new and changed migrations
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="origin/$BASE_REF"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          else
+            base="$GITHUB_SHA~1"
+          fi
+          echo "Comparing migrations with $base"
+          python scripts/ci/check_migration_safety.py --base "$base" --github
+
+  # ──────────────────────────────────────────────────────────────────
+  # Previous release compatibility (N-1)
+  #
+  # The newest v* tag is what production runs (or what a rollback returns
+  # to). When the migrations changed since that tag: migrate a fresh
+  # database with THIS commit's migrations, then run the PREVIOUS release's
+  # code against it: its models must still match the schema
+  # (scripts/ci/check_schema_compat.py), and its API must boot, create an
+  # account and pass the smoke test. Skipped (green) while there is no
+  # release tag or the migrations are unchanged since it.
+  # ──────────────────────────────────────────────────────────────────
+  compat-previous-release:
+    name: Previous release compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: saramsa
+          POSTGRES_PASSWORD: saramsa
+          POSTGRES_DB: saramsa_compat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U saramsa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://saramsa:saramsa@localhost:5432/saramsa_compat
+      ENVIRONMENT: test
+      SECRET_KEY: compat-secret-key
+      LLM_PROVIDER: fake
+      JOB_RUNNER: inline
+      RATE_LIMIT_ENABLED: 'false'
+      EMAIL_BACKEND: memory
+      APPLICATIONINSIGHTS_CONNECTION_STRING: ''
+      SMOKE_EMAIL: compat@saramsa.test
+      SMOKE_PASSWORD: 'Compat-pass-123!'
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0  # tags and history
+
+      - name: Find the previous release
+        id: prev
+        run: |
+          prev=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -z "$prev" ]; then
+            echo "No v* release tag yet: nothing to be compatible with."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --quiet "$prev" HEAD -- backend/alembic/versions; then
+            echo "Migrations unchanged since $prev: the schema is the same."
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "Previous release: $prev"
+          { echo "run=true"; echo "tag=$prev"; } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python 3.11
+        if: steps.prev.outputs.run == 'true'
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Migrate a fresh database with this commit's migrations
+        if: steps.prev.outputs.run == 'true'
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          python -m app.cli migrate
+
+      - name: Check out and install the previous release
+        if: steps.prev.outputs.run == 'true'
+        env:
+          PREV_TAG: ${{ steps.prev.outputs.tag }}
+        run: |
+          git worktree add "$RUNNER_TEMP/prev" "$PREV_TAG"
+          python -m venv "$RUNNER_TEMP/prev-venv"
+          "$RUNNER_TEMP/prev-venv/bin/pip" install --quiet --upgrade pip
+          "$RUNNER_TEMP/prev-venv/bin/pip" install --quiet -r "$RUNNER_TEMP/prev/backend/requirements.txt"
+
+      - name: Previous release's models match the new schema
+        if: steps.prev.outputs.run == 'true'
+        working-directory: ${{ runner.temp }}/prev/backend
+        run: '"$RUNNER_TEMP/prev-venv/bin/python" "$GITHUB_WORKSPACE/scripts/ci/check_schema_compat.py"'
+
+      - name: Previous release's API boots, writes and serves on the new schema
+        if: steps.prev.outputs.run == 'true'
+        working-directory: ${{ runner.temp }}/prev/backend
+        run: |
+          py="$RUNNER_TEMP/prev-venv/bin/python"
+          "$py" -m app.cli create-admin --email "$SMOKE_EMAIL" --password "$SMOKE_PASSWORD" --workspace "Compat"
+          nohup "$py" -m uvicorn app.main:app --host 127.0.0.1 --port 8001 > "$RUNNER_TEMP/prev-api.log" 2>&1 &
+          "$GITHUB_WORKSPACE/scripts/ci/wait-http.sh" http://127.0.0.1:8001/health/ready 30 2 \
+            || { cat "$RUNNER_TEMP/prev-api.log"; exit 1; }
+          "$GITHUB_WORKSPACE/scripts/ci/smoke.sh" http://127.0.0.1:8001 \
+            || { cat "$RUNNER_TEMP/prev-api.log"; exit 1; }
