@@ -252,7 +252,9 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   `analysis_runs` row and enqueues `analysis.run` `{analysis_run_id}` (2 h timeout, 1 retry). The job
   pins the taxonomy version (discovering one first when the project has none, or with
   `rediscoverFeatures`), classifies each comment with one gpt-5-mini call (`classification` prompt:
-  features + sentiment per feature, on the comment text alone), in
+  features + sentiment per feature, on the comment text alone, plus `is_feedback`: false for text
+  that is not customer feedback at all, which is stored but left out of every count except
+  `totals.not_feedback`; a missing or unreadable answer counts as feedback), in
   batches of `ANALYSIS_BATCH_SIZE`, `ANALYSIS_CONCURRENCY` batches at a time. Every finished batch
   commits its `comment_extractions` rows: that table is the checkpoint, so a re-run job or
   `POST .../retry` only classifies items without a row. Cancellation is checked between batches.
@@ -300,15 +302,20 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
 - `POST /api/v1/projects/{id}/user-stories` `{analysisRunId}` (editor, one `WORK_ITEM_GENERATION` quota
   unit, only from a `completed`/`partial` run) creates a `user_stories` row and enqueues
   `work_items.generate` `{user_story_id}` (30 min timeout, 1 retry). The job reads the run through
-  `iter_extractions`: each product feature of the run (and the comments matched to none) is a theme.
-  One `work_items` prompt call per feature with 2+ comments or a non-positive one (in parallel,
-  `UsageContext` task type `work_item_generation`) proposes up to 2 items (a 3rd only for a distinct
-  critical issue in a feature with negative comments), citing comments by short id; one
+  `iter_extractions`, skipping comments the analysis flagged `is_feedback = false` (bot lines,
+  auto-replies, staff chatter): each product feature of the run (and the comments matched to none)
+  is a theme. One `work_items` prompt call per feature with 2+ comments or a non-positive one (in
+  parallel, `UsageContext` task type `work_item_generation`) proposes up to 2 items (a 3rd only for a
+  distinct critical issue in a feature with negative comments), citing comments by short id; one
   `work_item_merge` call groups same-root-cause drafts. Code then drops uncited items, fixes the
-  vocabulary, merges near-duplicates, renders evidence (`feedback_item_id`, quote, attributes) and
-  segments from the comments, scores priority deterministically (severity × volume × paid-plan /
-  low-rating share, with floors and caps) and keeps the top 25. Items and the `completed` status are
-  written in one commit; a failed generation keeps no items and is not refunded.
+  vocabulary, merges near-duplicate items, renders evidence (`feedback_item_id`, quote, attributes,
+  author) and segments from the comments, and collapses near-identical copies of one comment on an
+  item into a single evidence entry (`duplicates` counts the copies; they don't add volume)
+  (`generation/dedupe.py`). Priority is set by code, never the model: each item is scored from its
+  severity, evidence volume and who it comes from, then the generation is ranked as a whole so the
+  top priorities stay rationed however large the run (`generation/priority.py` has the rules). The
+  top 25 are kept. Items and the `completed` status are written in one commit; a failed generation
+  keeps no items and is not refunded.
 - Review status `pending` / `approved` / `dismissed` / `snoozed` / `merged`. A snooze ends when
   `snoozed_until` passes: the list, the item and the stats derive it when reading (no sweep job).
 - Push: `POST .../work-items/{id}/push` and `POST .../work-items/push` `{ids}` push to the project's

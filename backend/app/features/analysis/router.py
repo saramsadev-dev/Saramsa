@@ -65,9 +65,12 @@ def list_extractions(
     session: SessionDep,
     feature: Annotated[str | None, Query(max_length=128, description='A feature key, or "none" for unmapped comments')] = None,
     sentiment: Sentiment | None = None,
+    is_feedback: Annotated[
+        bool | None, Query(alias="isFeedback", description="Only feedback (true) or only non-feedback (false); omit for both")
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     return service.list_extractions(
-        session, ctx, run_id, feature=feature, sentiment=sentiment, limit=limit, offset=offset
+        session, ctx, run_id, feature=feature, sentiment=sentiment, is_feedback=is_feedback, limit=limit, offset=offset
     )

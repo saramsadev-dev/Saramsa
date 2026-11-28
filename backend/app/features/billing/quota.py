@@ -68,9 +68,18 @@ def get_usage(session: Session, workspace_id: uuid.UUID) -> dict[QuotaKind, int]
     return {kind: getattr(row, column) if row else 0 for kind, column in _COLUMNS.items()}
 
 
+#: How each counter reads in a user-facing message: "llm" is jargon to most users.
+_LABELS = {
+    QuotaKind.ANALYSIS: "analysis",
+    QuotaKind.WORK_ITEM_GENERATION: "work item generation",
+    QuotaKind.LLM_TOKENS: "AI tokens",
+}
+
+
 def _exceeded(kind: QuotaKind, limit: int, used: int) -> QuotaExceeded:
+    # Thousands separators as in ``check_token_budget``: token counts run to millions.
     return QuotaExceeded(
-        f"Monthly {kind.value.replace('_', ' ')} limit reached ({used}/{limit}). "
+        f"Monthly {_LABELS[kind]} limit reached ({used:,}/{limit:,}). "
         "Upgrade your plan or wait until next month.",
         details={"kind": kind.value, "limit": limit, "used": used, "period": current_period()},
     )

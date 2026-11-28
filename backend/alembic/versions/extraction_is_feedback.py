@@ -22,13 +22,13 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # The server default only backfills existing rows; the model sets the value on insert, so it
-    # is dropped again to keep the schema identical to the models.
+    # The server default backfills existing rows and stays: during a rolling deploy, workers still
+    # on the old code insert without the column and would otherwise fail NOT NULL. The model
+    # declares the same default, so the schema still matches it.
     op.add_column(
         'comment_extractions',
         sa.Column('is_feedback', sa.Boolean(), nullable=False, server_default=sa.true()),
     )
-    op.alter_column('comment_extractions', 'is_feedback', server_default=None)
 
 
 def downgrade() -> None:

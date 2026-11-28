@@ -166,12 +166,16 @@ def list_extractions(
     *,
     feature: str | None,
     sentiment: str | None,
+    is_feedback: bool | None = None,
     limit: int,
     offset: int,
 ) -> tuple[list[CommentExtraction], int]:
     """A page of a run's extractions. ``feature`` ``"none"`` selects unmapped comments; with a
-    feature, ``sentiment`` is the sentiment about that feature, else the comment's overall one."""
+    feature, ``sentiment`` is the sentiment about that feature, else the comment's overall one.
+    ``is_feedback`` None lists both kinds: the listing is also where flagged rows get audited."""
     conditions = [CommentExtraction.run_id == run_id]
+    if is_feedback is not None:
+        conditions.append(CommentExtraction.is_feedback.is_(is_feedback))
     if feature == "none":
         conditions.append(CommentExtraction.feature_keys == text("'[]'::jsonb"))
     elif feature:

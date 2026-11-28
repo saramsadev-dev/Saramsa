@@ -142,7 +142,7 @@ def test_token_budget_used_up_refuses_with_the_usual_limit_message(limits, make_
     with session_scope() as s, pytest.raises(QuotaExceeded) as exc:
         check_token_budget(s, ws.id, 1, work="This analysis")
 
-    assert exc.value.message.startswith("Monthly llm tokens limit reached (1000/1000).")
+    assert exc.value.message.startswith("Monthly AI tokens limit reached (1,000/1,000).")
 
 
 def test_concurrent_consumption_counts_every_charge_and_stops_at_the_limit(limits, make_user, make_workspace):

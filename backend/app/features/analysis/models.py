@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -91,7 +91,8 @@ class CommentExtraction(TimestampMixin, Base):
     #: agent text, a bare "thanks" or "+1"). Such rows stay as the run's checkpoint but are left out
     #: of the results and of work-item evidence. Not the same as ``sentiment == "none"``, which
     #: also covers real, opinion-free feedback such as questions and feature requests.
-    is_feedback: Mapped[bool] = mapped_column(Boolean, default=True)
+    #: The server default lets code that predates the column (old workers mid-deploy) still insert.
+    is_feedback: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     #: The item's place in its dataset (0-based), for listing in dataset order.
     item_index: Mapped[int] = mapped_column(Integer)
     #: Batch of the pass that classified the item (diagnostics).

@@ -83,6 +83,11 @@ AUTO_REGENERATE_BELOW = 0.30
 #: LLM tokens a run is expected to spend per comment, checked against the month's budget
 #: before it starts. Measured: a 517-comment run spent ~690k tokens, ~672k of it on
 #: classification (about 1.3k per comment); narration and discovery (~40k) barely move it.
+#: This is the typical run, not the worst case: when too few comments map and the run refreshes
+#: its taxonomy automatically it classifies every comment again, roughly doubling its tokens.
+#: Refusing on the doubled figure would turn away most runs that never refresh, so the pre-check
+#: stays advisory. It is not a reservation either: two runs started together are each checked
+#: against the same remaining budget, and either may then spend past the limit.
 ESTIMATED_TOKENS_PER_COMMENT = 1_300
 
 
@@ -387,11 +392,14 @@ def list_extractions(
     *,
     feature: str | None,
     sentiment: str | None,
+    is_feedback: bool | None = None,
     limit: int,
     offset: int,
 ) -> dict:
     run = _run_or_404(session, ctx, run_id)
-    rows, total = repo.list_extractions(session, run.id, feature=feature, sentiment=sentiment, limit=limit, offset=offset)
+    rows, total = repo.list_extractions(
+        session, run.id, feature=feature, sentiment=sentiment, is_feedback=is_feedback, limit=limit, offset=offset
+    )
     taxonomy = get_taxonomy(session, run.taxonomy_id) if run.taxonomy_id else None
     names = {f.key: f.name for f in taxonomy.features} if taxonomy else {}
     items = get_items(session, [r.feedback_item_id for r in rows])

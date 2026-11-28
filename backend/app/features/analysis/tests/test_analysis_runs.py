@@ -415,6 +415,12 @@ def test_comments_that_are_not_feedback_are_kept_but_left_out_of_the_results(set
     flags = {e["text"]: e["isFeedback"] for e in extractions["items"]}
     assert [t for t, is_feedback in flags.items() if not is_feedback] == noise
     assert "joined the channel" not in azure.narrations[0]["system"]
+    flagged = setup.extractions(run["id"], isFeedback="false", limit=100).json()
+    assert flagged["total"] == 3 and [e["text"] for e in flagged["items"]] == noise
+    kept = setup.extractions(run["id"], isFeedback="true", limit=100).json()
+    assert kept["total"] == 6 and all(e["isFeedback"] for e in kept["items"])
+    # Combines with the other filters.
+    assert setup.extractions(run["id"], isFeedback="false", feature="none").json()["total"] == 3
 
 
 # --- Access -------------------------------------------------------------------------------------
