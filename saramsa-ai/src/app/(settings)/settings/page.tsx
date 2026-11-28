@@ -34,7 +34,15 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab | null>(null);
 
   useEffect(() => {
-    setActiveTab(tabFromQuery(new URLSearchParams(window.location.search), canSeePrompts));
+    const params = new URLSearchParams(window.location.search);
+    const tab = tabFromQuery(params, canSeePrompts);
+    setActiveTab(tab);
+    // A hidden, retired or unknown ?tab= (e.g. ?tab=prompts) opens another tab: make the URL say so.
+    const asked = params.get("tab");
+    if (asked !== null && asked !== tab) {
+      params.set("tab", tab);
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params.toString()}`);
+    }
   }, [canSeePrompts]);
 
   const nav = canSeePrompts

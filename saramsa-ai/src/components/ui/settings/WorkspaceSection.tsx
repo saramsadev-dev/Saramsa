@@ -98,7 +98,7 @@ export function WorkspaceSection() {
 
   return (
     <div>
-      <SectionTitle>Workspace</SectionTitle>
+      <SectionTitle>General</SectionTitle>
       <div className="mt-6">
         <Row label="Name">
           {canRename ? (

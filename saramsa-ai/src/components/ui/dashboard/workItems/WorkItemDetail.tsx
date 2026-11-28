@@ -25,8 +25,9 @@ export const chip =
   'rounded-md px-2.5 py-1 text-xs text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-900';
 export const actionBtn =
   'inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm text-zinc-800 ring-1 ring-zinc-300 transition hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
+/** A keyboard-shortcut hint; hidden on touch screens, where there is no keyboard to press it on. */
 export const kbd =
-  'rounded border border-zinc-300 px-1.5 font-mono text-[11px] leading-[18px] text-zinc-500 dark:border-zinc-700 dark:text-zinc-400';
+  'rounded border border-zinc-300 px-1.5 font-mono text-[11px] leading-[18px] text-zinc-500 pointer-coarse:hidden dark:border-zinc-700 dark:text-zinc-400';
 
 function AutoText({
   value,

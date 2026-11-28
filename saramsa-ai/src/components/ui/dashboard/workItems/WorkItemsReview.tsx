@@ -578,7 +578,7 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
                   </span>
                 )}
                 <div className="flex-1" />
-                <span className="hidden text-xs text-zinc-500 lg:inline">
+                <span className="hidden text-xs text-zinc-500 lg:inline pointer-coarse:hidden!">
                   Click any text to edit · <span className={kbd}>↑</span> <span className={kbd}>↓</span> next
                 </span>
               </div>

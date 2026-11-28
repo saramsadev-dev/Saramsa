@@ -105,7 +105,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
       <div className="min-w-0">
         <button
           type="button"
-          className="block max-w-full truncate text-left text-sm font-medium text-zinc-900 outline-none focus-visible:underline dark:text-zinc-100"
+          className="block max-w-full truncate rounded-sm text-left text-sm font-medium text-zinc-900 outline-none focus-visible:underline focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:text-zinc-100 dark:focus-visible:ring-offset-zinc-950"
         >
           {project.name}
         </button>

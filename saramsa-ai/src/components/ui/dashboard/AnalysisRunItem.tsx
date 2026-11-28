@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnalysisHistoryEntry } from '@/store/features/analysis/analysisSlice';
 import { FloatingPanel } from '../floating-panel';
+import { plural } from '@/lib/plural';
 import { runName } from '@/lib/runName';
 
 interface AnalysisRunItemProps {
@@ -67,6 +68,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
           : null;
 
   const canCancel = isRunning && !!onCancel && !!entry.task_id;
+  const feedbackCount = Math.max(0, entry.comments_count - (entry.skipped_count ?? 0));
   const hasMenu = !isRunning || canCancel;
 
   return (
@@ -98,15 +100,13 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
           className="flex w-full flex-col gap-[3px] px-3 py-2.5 pr-9 text-left text-[13px]"
         >
           <span className={`truncate ${isCancelled ? 'text-zinc-500' : 'text-zinc-900 dark:text-zinc-100'}`}>{name}</span>
-          <span className="flex gap-2 text-xs text-zinc-500">
-            <span className="truncate">
-              {date}
-              {date && ' · '}
-              {/* Feedback only, like the overview's Comments tile; skipped lines once known. */}
-              <span className="font-mono">{Math.max(0, entry.comments_count - (entry.skipped_count ?? 0)).toLocaleString('en-US')}</span> comments
-              {!!entry.skipped_count && (
-                <span className="text-zinc-500"> (+{entry.skipped_count.toLocaleString('en-US')} skipped)</span>
-              )}
+          {/* Date and counts wrap onto a second line rather than truncating "(+1 skipped)". */}
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-zinc-500">
+            {date && <span className="whitespace-nowrap">{date}</span>}
+            {/* Feedback only, like the overview's Comments tile; skipped lines once known. */}
+            <span className="whitespace-nowrap">
+              <span className="font-mono">{feedbackCount.toLocaleString('en-US')}</span> {plural(feedbackCount, 'comment')}
+              {!!entry.skipped_count && <span> (+{entry.skipped_count.toLocaleString('en-US')} skipped)</span>}
             </span>
             {status && <span className={`ml-auto shrink-0 ${status.cls}`}>{status.text}</span>}
           </span>
