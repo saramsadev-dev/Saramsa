@@ -1,0 +1,2 @@
+# Azure built-in role definition ID (Key Vault Secrets User), public and tenant-independent; not a secret.
+aced5cc9e0cbc375a23bcbe8cddcfb69af8e7267:infra/aca/main.bicep:generic-api-key:89
