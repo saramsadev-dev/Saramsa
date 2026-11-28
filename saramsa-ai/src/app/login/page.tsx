@@ -161,11 +161,11 @@ function LoginPageInner() {
           router.push('/');
         }
       } else {
-        setError(result.error || 'Login failed. Please check your credentials and try again.');
+        setError(result.error || 'Sign-in failed. Please check your credentials and try again.');
       }
     } catch (error: unknown) {
       console.error('Login error:', error);
-      setError('Login failed. Please check your credentials and try again.');
+      setError('Sign-in failed. Please check your credentials and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -213,7 +213,7 @@ function LoginPageInner() {
             <div className="space-y-3 md:space-y-4">
               {[
                 'AI-powered feedback analysis',
-                'Automated Jira task creation',
+                'Work items for Jira, Azure DevOps, Linear and Asana',
                 'Smart priority recommendations',
               ].map((feature, index) => (
                 <motion.div
@@ -310,7 +310,7 @@ function LoginPageInner() {
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Enter your password"
-                    className="w-full pl-8 sm:pl-10 pr-8 sm:pr-10 py-2.5 sm:py-3 text-sm sm:text-base md:text-lg lg:text-base xl:text-xs 2xl:text-base bg-background border border-border rounded-2xl focus:border-saramsa-brand/50 focus:ring-2 focus:ring-saramsa-brand/20 focus:outline-none transition-all duration-300 text-foreground placeholder:text-muted-foreground shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] dark:bg-background/80 dark:border-border/60 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]"
+                    className="w-full pl-8 sm:pl-10 pr-8 sm:pr-10 py-2.5 sm:py-3 text-sm sm:text-sm md:text-sm lg:text-sm xl:text-sm 2xl:text-sm bg-background border border-border rounded-2xl focus:border-saramsa-brand/50 focus:ring-2 focus:ring-saramsa-brand/20 focus:outline-none transition-all duration-300 text-foreground placeholder:text-muted-foreground shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] dark:bg-background/80 dark:border-border/60 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]"
                   />
                   <Lock className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground" />
                   <Button
@@ -335,13 +335,13 @@ function LoginPageInner() {
             <div className="text-right">
               <Link
                 href="/forgot-password"
-                className="text-xs sm:text-sm md:text-base lg:text-sm xl:text-xs 2xl:text-sm text-saramsa-brand hover:text-saramsa-brand-hover transition-colors"
+                className="text-xs sm:text-sm md:text-base lg:text-sm xl:text-xs 2xl:text-sm text-saramsa-brand-text underline-offset-2 hover:underline transition-colors"
               >
                 Forgot password?
               </Link>
             </div>
 
-            {/* Login CTA */}
+            {/* Sign-in CTA */}
             <Button
               type="submit"
               disabled={isLoading}
@@ -352,7 +352,7 @@ function LoginPageInner() {
                 <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mx-auto" />
               ) : (
                 <>
-                  Login
+                  Sign in
                   <ArrowRight className="ml-2 w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-1 transition-transform inline" />
                 </>
               )}
@@ -366,7 +366,7 @@ function LoginPageInner() {
                   New to Saramsa AI?{' '}
                   <Link
                     href={`/register?invite=${encodeURIComponent(inviteToken)}`}
-                    className="text-saramsa-brand hover:text-saramsa-brand-hover font-medium transition-colors"
+                    className="text-saramsa-brand-text underline-offset-2 hover:underline font-medium transition-colors"
                   >
                     Accept invitation
                   </Link>

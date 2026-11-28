@@ -57,13 +57,19 @@ beforeEach(() => {
 })
 
 describe('LoginPage — rendering', () => {
-  test('renders email and password fields plus a Login button', async () => {
+  test('renders email and password fields plus a Sign in button', async () => {
     render(<LoginPage />)
 
     // Wait for the inner Suspense to mount the form
     expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /login/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+  })
+
+  test('the forgot-password link uses the AA brand text colour', async () => {
+    render(<LoginPage />)
+    const link = await screen.findByRole('link', { name: 'Forgot password?' })
+    expect(link.className).toContain('text-saramsa-brand-text')
   })
 
   test('the password visibility toggle is a named button', async () => {
@@ -82,7 +88,7 @@ describe('LoginPage — rendering', () => {
     render(<LoginPage />)
     await user.type(await screen.findByLabelText(/email address/i), 'a@b.com')
     await user.type(screen.getByLabelText(/^password$/i), 'secret123')
-    await user.click(screen.getByRole('button', { name: /login/i }))
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials')
   })
 })
@@ -97,7 +103,7 @@ describe('LoginPage — client-side validation (zod)', () => {
     const emailInput = await screen.findByLabelText(/email address/i)
     await user.type(emailInput, 'foo@bar')
     await user.type(screen.getByLabelText(/^password$/i), 'secret123')
-    await user.click(screen.getByRole('button', { name: /login/i }))
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
 
     expect(
       await screen.findByText(/please enter a valid email address/i)
@@ -114,7 +120,7 @@ describe('LoginPage — client-side validation (zod)', () => {
       'a@b.com'
     )
     await user.type(screen.getByLabelText(/^password$/i), 'short')
-    await user.click(screen.getByRole('button', { name: /login/i }))
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
 
     expect(
       await screen.findByText(/password must be at least 6 characters/i)
@@ -134,7 +140,7 @@ describe('LoginPage — submit flow', () => {
       'lathiesh@corvusapp.com'
     )
     await user.type(screen.getByLabelText(/^password$/i), 'secret123')
-    await user.click(screen.getByRole('button', { name: /login/i }))
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
 
     await waitFor(() => {
       expect(loginMock).toHaveBeenCalledWith({
@@ -157,7 +163,7 @@ describe('LoginPage — submit flow', () => {
       'a@b.com'
     )
     await user.type(screen.getByLabelText(/^password$/i), 'wrongpass')
-    await user.click(screen.getByRole('button', { name: /login/i }))
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
 
     expect(
       await screen.findByText(/invalid email or password\./i)
@@ -175,7 +181,7 @@ describe('LoginPage — routing after login', () => {
     render(<LoginPage />)
     await user.type(await screen.findByLabelText(/email address/i), 'a@b.com')
     await user.type(screen.getByLabelText(/^password$/i), 'secret123')
-    await user.click(screen.getByRole('button', { name: /login/i }))
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
   }
 
   test.each(['jira', 'linear', 'asana', 'azure'])('with no projects but a %s connection, goes home', async (provider) => {

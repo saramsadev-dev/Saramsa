@@ -159,7 +159,7 @@ export default function SignupPage() {
             <div className="hidden lg:block">
               <AIProcessing
                 text="Vetting requests"
-                className="mt-4 flex items-center gap-2 text-saramsa-brand"
+                className="mt-4 flex items-center gap-2 text-saramsa-brand-text"
               />
             </div>
           </motion.div>
@@ -192,9 +192,9 @@ export default function SignupPage() {
               </p>
               <Link
                 href="/login"
-                className="text-sm text-saramsa-brand hover:text-saramsa-brand-hover font-medium transition-colors"
+                className="text-sm text-saramsa-brand-text underline-offset-2 hover:underline font-medium transition-colors"
               >
-                Back to login
+                Back to sign in
               </Link>
             </motion.div>
           ) : (
@@ -344,9 +344,9 @@ export default function SignupPage() {
                     Already have an account?{' '}
                     <Link
                       href="/login"
-                      className="text-saramsa-brand hover:text-saramsa-brand-hover font-medium transition-colors"
+                      className="text-saramsa-brand-text underline-offset-2 hover:underline font-medium transition-colors"
                     >
-                      Login
+                      Sign in
                     </Link>
                   </p>
                 </div>

@@ -236,14 +236,14 @@ export default function ForgotPasswordPage() {
             </form>
           )}
 
-          {/* Back to Login Link */}
+          {/* Back to sign in Link */}
           <div className="text-center">
             <Link
               href="/login"
-              className="inline-flex items-center text-xs sm:text-sm md:text-base lg:text-sm xl:text-xs 2xl:text-sm text-saramsa-brand hover:text-saramsa-brand-hover font-medium transition-colors group"
+              className="inline-flex items-center text-xs sm:text-sm md:text-base lg:text-sm xl:text-xs 2xl:text-sm text-saramsa-brand-text underline-offset-2 hover:underline font-medium transition-colors group"
             >
               <ArrowLeft className="mr-2 w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:-translate-x-1 transition-transform" />
-              Back to Login
+              Back to sign in
             </Link>
           </div>
 
@@ -253,7 +253,7 @@ export default function ForgotPasswordPage() {
               Don't have an account?{' '}
               <Link
                 href="/register"
-                className="text-saramsa-brand hover:text-saramsa-brand-hover font-medium transition-colors"
+                className="text-saramsa-brand-text underline-offset-2 hover:underline font-medium transition-colors"
               >
                 Create an account
               </Link>

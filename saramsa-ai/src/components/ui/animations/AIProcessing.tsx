@@ -9,7 +9,7 @@ interface AIProcessingProps {
 
 export const AIProcessing = ({ 
   text = "AI Processing", 
-  className = "mt-8 flex items-center gap-2 text-saramsa-brand" 
+  className = "mt-8 flex items-center gap-2 text-saramsa-brand-text" 
 }: AIProcessingProps) => {
   return (
     <motion.div

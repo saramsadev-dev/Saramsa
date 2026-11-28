@@ -11,6 +11,7 @@ export function isAuthPage(pathname: string): boolean {
   return (
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
+    pathname.startsWith("/signup") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password")
   );

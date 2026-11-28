@@ -160,7 +160,7 @@ function RegisterPageInner() {
               <div className="hidden lg:block">
                 <AIProcessing
                   text="Adding you to workspace"
-                  className="mt-6 flex items-center gap-2 text-saramsa-brand"
+                  className="mt-6 flex items-center gap-2 text-saramsa-brand-text"
                 />
               </div>
             )}
@@ -200,7 +200,7 @@ function RegisterPageInner() {
               </p>
               <Link
                 href="/login"
-                className="inline-block text-saramsa-brand hover:text-saramsa-brand-hover font-medium text-sm transition-colors"
+                className="inline-block text-saramsa-brand-text underline-offset-2 hover:underline font-medium text-sm transition-colors"
               >
                 Back to sign in
               </Link>
@@ -231,7 +231,7 @@ function RegisterPageInner() {
                   </p>
                   <Link
                     href="/login"
-                    className="inline-block text-saramsa-brand hover:text-saramsa-brand-hover font-medium text-sm transition-colors"
+                    className="inline-block text-saramsa-brand-text underline-offset-2 hover:underline font-medium text-sm transition-colors"
                   >
                     Back to sign in
                   </Link>
@@ -287,6 +287,8 @@ function RegisterPageInner() {
                         <Button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          aria-pressed={showPassword}
                           variant="ghost"
                           size="icon"
                           className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-saramsa-brand"
@@ -315,6 +317,8 @@ function RegisterPageInner() {
                         <Button
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}
+                          aria-pressed={showConfirmPassword}
                           variant="ghost"
                           size="icon"
                           className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-saramsa-brand"
@@ -349,7 +353,7 @@ function RegisterPageInner() {
                       Already have an account?{' '}
                       <Link
                         href={`/login?invite=${encodeURIComponent(inviteToken)}`}
-                        className="text-saramsa-brand hover:text-saramsa-brand-hover font-medium transition-colors"
+                        className="text-saramsa-brand-text underline-offset-2 hover:underline font-medium transition-colors"
                       >
                         Sign in
                       </Link>

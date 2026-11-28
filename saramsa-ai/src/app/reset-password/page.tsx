@@ -237,6 +237,8 @@ function ResetPasswordContent() {
                     <Button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
                       variant="ghost"
                       size="icon"
                       className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-saramsa-brand"
@@ -266,6 +268,8 @@ function ResetPasswordContent() {
                     <Button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'}
+                      aria-pressed={showConfirmPassword}
                       variant="ghost"
                       size="icon"
                       className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-saramsa-brand"
@@ -298,14 +302,14 @@ function ResetPasswordContent() {
             </form>
           )}
 
-          {/* Back to Login Link */}
+          {/* Back to sign in Link */}
           <div className="text-center">
             <Link
               href="/login"
-              className="inline-flex items-center text-xs sm:text-sm md:text-base lg:text-sm xl:text-xs 2xl:text-sm text-saramsa-brand hover:text-saramsa-brand-hover font-medium transition-colors group"
+              className="inline-flex items-center text-xs sm:text-sm md:text-base lg:text-sm xl:text-xs 2xl:text-sm text-saramsa-brand-text underline-offset-2 hover:underline font-medium transition-colors group"
             >
               <ArrowLeft className="mr-2 w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:-translate-x-1 transition-transform" />
-              Back to Login
+              Back to sign in
             </Link>
           </div>
         </motion.div>
