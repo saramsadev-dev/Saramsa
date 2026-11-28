@@ -6,6 +6,7 @@ import type { RootState } from '@/store/store';
 import { cn } from '@/components/ui/utils';
 import { FloatingPanel } from '@/components/ui/floating-panel';
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
+import { avatarColor } from '@/lib/avatarColor';
 import { endpoints } from '@/lib/endpoints';
 import { listMembers as listWorkspaceMembers } from '@/lib/workspacesApi';
 import type { ApiProject, Page, ProjectMember, WorkspaceMember } from '@/types/api';
@@ -19,8 +20,6 @@ const ROLES: { value: AssignableRole; label: string }[] = [
 ];
 const roleLabel = (role: string) => (role === 'owner' ? 'Owner' : (ROLES.find((r) => r.value === role)?.label ?? role));
 
-const AVATAR_COLORS = ['#f4f4f5', '#a5b4fc', '#86efac', '#fca5a5', '#fcd34d', '#93c5fd', '#f9a8d4', '#5eead4'];
-
 type Person = { userId: string; email: string; firstName: string; lastName: string };
 
 const fullName = (p: Person) => [p.firstName, p.lastName].filter(Boolean).join(' ') || p.email;
@@ -33,13 +32,11 @@ function Avatar({ person }: { person: Person }) {
       .map((s) => s[0])
       .join('')
       .slice(0, 2) || person.email.slice(0, 2);
-  let hash = 0;
-  for (const c of person.userId) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
   return (
     <span
       aria-hidden="true"
       title={name}
-      style={{ background: AVATAR_COLORS[hash % AVATAR_COLORS.length] }}
+      style={{ background: avatarColor(person.userId) }}
       className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-zinc-950 uppercase ring-1 ring-zinc-200 dark:ring-0"
     >
       {initials}

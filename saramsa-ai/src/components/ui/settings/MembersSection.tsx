@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent,
 import { toast } from 'sonner';
 import { FloatingPanel } from '@/components/ui/floating-panel';
 import { cn } from '@/components/ui/utils';
+import { avatarColor } from '@/lib/avatarColor';
 import { useAuth } from '@/lib/useAuth';
 import * as workspacesApi from '@/lib/workspacesApi';
 import type { AssignableWorkspaceRole, WorkspaceInvite, WorkspaceMember } from '@/types/api';
@@ -32,14 +33,6 @@ const ROLE_SUMMARY: Record<AssignableWorkspaceRole, string> = {
   member: 'Creates projects and works in the ones they are added to.',
   admin: 'Sees every project. Manages connections, members and billing.',
 };
-
-const AVATAR_COLORS = ['#f4f4f5', '#a5b4fc', '#86efac', '#fcd34d', '#f9a8d4', '#7dd3fc'];
-
-function avatarColor(id: string): string {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
 
 const memberName = (m: WorkspaceMember) => `${m.firstName || ''} ${m.lastName || ''}`.trim() || m.email;
 
@@ -307,7 +300,7 @@ function MemberRow({ member, isSelf, canManage, onRoleChange, onRemove }: Member
   );
 }
 
-function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited: () => Promise<void> }) {
+export function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited: () => Promise<void> }) {
   const [emails, setEmails] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
   const [role, setRole] = useState<AssignableWorkspaceRole>('member');
@@ -349,6 +342,8 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
 
   const pending = [...emails, ...splitEmails(draft)].filter((e, i, all) => all.indexOf(e) === i);
   const invalid = pending.filter((e) => !isEmail(e));
+  /** Only valid addresses count towards "Send N invites". */
+  const validCount = pending.length - invalid.length;
   const canSend = pending.length > 0 && invalid.length === 0 && !sending;
 
   const send = async () => {
@@ -396,6 +391,7 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
             )}
           >
             <span className="truncate">{email}</span>
+            {!isEmail(email) && <span className="sr-only"> (not a valid email)</span>}
             <button
               type="button"
               aria-label={`Remove ${email}`}
@@ -445,7 +441,12 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
       </div>
       <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{ROLE_SUMMARY[role]}</div>
 
-      {invalid.length > 0 && <p className="mt-3 text-xs text-red-600 dark:text-red-400">Check {invalid.length === 1 ? invalid[0] : `${invalid.length} addresses`}.</p>}
+      {invalid.length > 0 && (
+        <p role="alert" className="mt-3 text-xs text-red-700 dark:text-red-400">
+          {invalid.length === 1 ? 'Not a valid email address' : 'Not valid email addresses'}: {invalid.join(', ')}. Fix or
+          remove {invalid.length === 1 ? 'it' : 'them'} to send.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-xs text-red-600 dark:text-red-400">
           {error}
@@ -453,7 +454,7 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
       )}
 
       <button type="button" onClick={send} disabled={!canSend} className={cn(btnPrimary, 'mt-4 h-9 w-full text-sm')}>
-        {sending ? 'Sending…' : pending.length > 1 ? `Send ${pending.length} invites` : 'Send invite'}
+        {sending ? 'Sending…' : validCount > 1 ? `Send ${validCount} invites` : 'Send invite'}
       </button>
 
       {undelivered.length > 0 && (
