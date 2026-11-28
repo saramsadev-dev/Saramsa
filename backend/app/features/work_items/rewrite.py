@@ -7,7 +7,6 @@ import json
 from app.features.work_items.models import WorkItem
 from app.features.work_items.schemas import RewriteOut
 
-MAX_TOKENS = 4000
 MAX_QUOTES = 20
 MAX_QUOTE_CHARS = 500
 

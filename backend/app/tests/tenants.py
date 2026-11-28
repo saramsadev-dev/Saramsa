@@ -153,6 +153,10 @@ class World:
         with engine.connect() as conn:
             for table in Base.metadata.sorted_tables:
                 cols = set(table.c.keys())
+                if table.name == "audit_events":
+                    # The audit trail records every write attempt, including the refused ones
+                    # these tests make (outcome "denied"): appending to it is expected, not a leak.
+                    continue
                 if table.name == "workspaces":
                     where, args = "id = :w", {"w": w}
                 elif table.name == "users":

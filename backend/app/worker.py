@@ -8,11 +8,13 @@ from __future__ import annotations
 import importlib
 import os
 
+from app.core.logging_setup import configure_logging
 from app.features import JOB_MODULES
 from app.infrastructure.observability import setup_observability
 
 
 def main() -> None:
+    configure_logging()
     setup_observability()
     for module in JOB_MODULES:
         importlib.import_module(module)

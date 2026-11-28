@@ -160,3 +160,25 @@ def test_a_successful_call_with_no_tokens_is_not_stored(make_user, make_workspac
     )
 
     assert _rows() == []
+
+
+def test_calls_inside_a_run_are_attributed_to_it_and_summed(fake_azure, make_user, make_workspace):
+    from app.core import log_context
+    from app.features.billing.service import run_usage
+
+    ws = make_workspace(make_user())
+    fake_azure.reply(200, chat_body("ok", prompt_tokens=1000, completion_tokens=100))
+    fake_azure.reply(401, {"error": {"code": "401", "message": "Access denied"}})
+    with log_context.scope(request_id="req-1", job="analysis.run", run_id="run-42"):
+        complete("a", context=UsageContext(task_type="analysis", workspace_id=ws.id))
+        with pytest.raises(LlmError):
+            complete("b", context=UsageContext(task_type="analysis", workspace_id=ws.id))
+
+    ok, failed = _rows()
+    assert (ok.run_id, ok.request_id, ok.error_type) == ("run-42", "req-1", None)
+    assert (failed.run_id, failed.success, failed.error_type) == ("run-42", False, "auth")
+    with session_scope() as s:
+        usage = run_usage(s, "run-42")
+    assert (usage["calls"], usage["failed"], usage["input_tokens"], usage["output_tokens"]) == (2, 1, 1000, 100)
+    assert usage["cost_usd"] == float(ok.total_cost)
+    assert set(usage["by_task"]) == {"analysis"}

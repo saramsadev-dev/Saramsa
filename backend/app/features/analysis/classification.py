@@ -1,6 +1,6 @@
 """Classifying one comment: which product features it is about and the sentiment about each.
 
-One model call per comment (gpt-5-mini, JSON mode). The system prompt is the ``classification``
+One model call per comment (the chat deployment, JSON mode). The system prompt is the ``classification``
 template (admins may override it); the user message lists the features and carries the comment
 text only: context attributes (plan, platform...) are left out, as in legacy, where they were
 noise for classification and only helped narration. Names the model returns that are not in the
@@ -186,7 +186,6 @@ class Classifier:
                 result = complete(
                     self.messages(text),
                     context=self.context,
-                    max_tokens=settings.analysis_classify_max_tokens,
                     json_mode=True,
                     reasoning_effort=settings.analysis_reasoning_effort or None,
                     timeout=settings.analysis_classify_timeout_seconds,

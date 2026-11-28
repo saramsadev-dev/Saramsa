@@ -22,6 +22,7 @@ import threading
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 
+from app.core import log_context
 from app.features.analysis import ExtractionInfo
 from app.features.work_items.generation import analyst
 from app.features.work_items.generation.analyst import JsonLlm
@@ -49,13 +50,13 @@ class JsonModel:
         self._lock = threading.Lock()
 
     def bind(self, context: UsageContext) -> JsonLlm:
-        def call(prompt: str, max_tokens: int) -> dict:
+        def call(prompt: str) -> dict:
             for attempt in range(2):
                 with self._lock:
                     self.calls += 1
                 text = complete(
                     prompt if attempt == 0 else prompt + "\n\nReturn ONLY valid JSON, no prose.",
-                    context=context, max_tokens=max_tokens, json_mode=True,
+                    context=context, json_mode=True,
                 ).text
                 try:
                     parsed = json.loads(_FENCE.sub("", text.strip()))
@@ -120,7 +121,7 @@ def generate(
     outcomes = []
     if jobs:
         with ThreadPoolExecutor(max_workers=min(ANALYST_CONCURRENCY, len(jobs))) as pool:
-            outcomes = list(pool.map(run, jobs))
+            outcomes = list(pool.map(log_context.in_context(run), jobs))
     failures = [o for o in outcomes if isinstance(o, Exception)]
     if any(isinstance(f, CircuitOpenError) for f in failures):
         raise GenerationFailed("Azure OpenAI is unavailable; try again later")

@@ -75,6 +75,9 @@ def _p(model: str, input_: str, output: str, cached: str | None = None) -> Model
 _BASE_PRICING: dict[str, ModelPrice] = {
     p.model: p
     for p in (
+        # gpt-6 prices from OpenAI's model pages (2026-11-21); check Azure's own rate card.
+        _p("gpt-6-luna", "0.0001", "0.0005", "0.00001"),
+        _p("gpt-6.1-sol", "0.002", "0.01", "0.0001"),
         _p("gpt-5", "0.00125", "0.01", "0.000125"),
         _p("gpt-5-mini", "0.00025", "0.002", "0.000025"),
         _p("gpt-5-nano", "0.00005", "0.0004", "0.000005"),

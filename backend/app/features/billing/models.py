@@ -103,3 +103,9 @@ class LlmUsage(TimestampMixin, Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     success: Mapped[bool] = mapped_column(Boolean, default=True)
     error: Mapped[str | None] = mapped_column(Text)
+    #: Fixed failure category (``rate_limited``, ``timeout_or_network``...): group by this, not ``error``.
+    error_type: Mapped[str | None] = mapped_column(String(32))
+    #: The background run the call belonged to (analysis run, discovery or work-item request id).
+    run_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    #: The API request that made the call, or that started its run.
+    request_id: Mapped[str | None] = mapped_column(String(64))
