@@ -37,8 +37,9 @@ from app.features.projects import ProjectContext, get_project
 from app.features.prompts import resolve_prompt
 from app.features.work_items import repository as repo
 from app.features.work_items import rewrite as rewriting
+from app.features.work_items.generation.dedupe import cluster_evidence
 from app.features.work_items.generation.pipeline import GenerationFailed, JsonModel, generate
-from app.features.work_items.generation.schemas import UNMAPPED_KEY, GeneratedItem
+from app.features.work_items.generation.schemas import UNMAPPED_KEY, EvidenceRecord, GeneratedItem
 from app.features.work_items.models import ACTIVE_STORY_STATUSES, UserStory, WorkItem, WorkItemQualityRule
 from app.features.work_items.schemas import (
     BulkApproveOut,
@@ -439,6 +440,42 @@ def bulk_approve(session: Session, ctx: ProjectContext, body: IdsIn) -> BulkAppr
     )
 
 
+def merge_evidence(target: list[dict], source: list[dict]) -> list[dict]:
+    """The target's stored evidence plus the source's, near-identical quotes collapsed by the rule
+    used at generation (``dedupe``), so a ticket both items cited is not counted twice.
+
+    Feedback items the target already holds, as a quote or as a folded-in copy, are not added
+    again; a quote folded into another brings its own folded-in copies along."""
+    known = {str(e.get("feedback_item_id")) for e in target}
+    known |= {str(i) for e in target for i in e.get("duplicate_ids") or []}
+    combined = [*target, *(e for e in source if str(e.get("feedback_item_id")) not in known)]
+    records = [
+        EvidenceRecord(
+            ref=str(index),
+            feedback_item_id=uuid.UUID(str(e["feedback_item_id"])),
+            text=e.get("quote") or "",
+            metadata=dict(e.get("attributes") or {}),
+            author=e.get("author"),
+        )
+        for index, e in enumerate(combined)
+    ]
+    merged = []
+    for cluster in cluster_evidence(records):
+        kept = dict(combined[int(cluster.record.ref)])
+        own = str(kept["feedback_item_id"])
+        duplicates = int(kept.get("duplicates") or 0)
+        ids = [str(i) for i in kept.get("duplicate_ids") or []]
+        for record in cluster.absorbed:
+            folded = combined[int(record.ref)]
+            # A quote of the very same feedback item adds its copies, not itself.
+            duplicates += int(folded.get("duplicates") or 0) + (str(record.feedback_item_id) != own)
+            ids += [str(record.feedback_item_id), *(str(i) for i in folded.get("duplicate_ids") or [])]
+        kept["duplicates"] = duplicates
+        kept["duplicate_ids"] = [i for i in dict.fromkeys(ids) if i != own]
+        merged.append(kept)
+    return merged
+
+
 def merge(session: Session, ctx: ProjectContext, body: MergeIn) -> WorkItemOut:
     """The source is absorbed by the target: its evidence is added to the target's and it is
     marked ``merged``. Both are checked before anything changes."""
@@ -448,8 +485,7 @@ def merge(session: Session, ctx: ProjectContext, body: MergeIn) -> WorkItemOut:
     target = _item_or_404(session, ctx, body.target_id)
     if "merged" in (source.status, target.status):
         raise Conflict("A merged work item cannot be merged again")
-    seen = {e.get("feedback_item_id") for e in target.evidence or []}
-    target.evidence = [*(target.evidence or []), *(e for e in source.evidence or [] if e.get("feedback_item_id") not in seen)]
+    target.evidence = merge_evidence(target.evidence or [], source.evidence or [])
     _set_status(source, ctx, "merged")
     source.merged_into_id = target.id
     session.commit()

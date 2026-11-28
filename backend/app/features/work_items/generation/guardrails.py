@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.features.work_items.generation.dedupe import dedupe_evidence
+from app.features.work_items.generation.dedupe import Cluster, dedupe_evidence
 from app.features.work_items.generation.priority import PLAN_COLUMN, prioritize, rating, score_item
 from app.features.work_items.generation.schemas import (
     CATEGORIES,
@@ -31,21 +31,26 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 
 
 def render_evidence(
-    refs: Sequence[str], records: dict[str, EvidenceRecord], duplicates: dict[str, int] | None = None
+    refs: Sequence[str], records: dict[str, EvidenceRecord], clusters: dict[str, Cluster] | None = None
 ) -> list[dict]:
     """Quotes and attributes come from the comments themselves, never from model text.
-    ``duplicates`` counts, by ref, the near-identical copies a quote stands for."""
-    duplicates = duplicates or {}
-    return [
-        {
-            "feedback_item_id": str(r.feedback_item_id),
-            "quote": r.text[:QUOTE_MAX_CHARS],
-            "attributes": dict(r.metadata),
-            "author": r.author,
-            "duplicates": duplicates.get(r.ref, 0),
-        }
-        for r in (records[ref] for ref in refs if ref in records)
-    ]
+    ``clusters`` holds, by ref, the near-identical copies a quote stands for: their count is
+    ``duplicates`` and the feedback items they came from ``duplicate_ids``."""
+    clusters = clusters or {}
+    rendered = []
+    for r in (records[ref] for ref in refs if ref in records):
+        cluster = clusters.get(r.ref)
+        rendered.append(
+            {
+                "feedback_item_id": str(r.feedback_item_id),
+                "quote": r.text[:QUOTE_MAX_CHARS],
+                "attributes": dict(r.metadata),
+                "author": r.author,
+                "duplicates": len(cluster.absorbed) if cluster else 0,
+                "duplicate_ids": [str(i) for i in cluster.duplicate_ids] if cluster else [],
+            }
+        )
+    return rendered
 
 
 def _count_by(records: list[EvidenceRecord], column: re.Pattern) -> dict[str, int]:

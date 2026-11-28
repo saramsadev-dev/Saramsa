@@ -470,6 +470,8 @@ export type WorkItem = {
     /** Who wrote it, when the source said. */
     author?: string | null;
     duplicates?: number;
+    /** The feedback items those copies came from (absent on evidence saved before it existed). */
+    duplicateIds?: string[];
   }>;
   affectedSegments: {
     plans: Record<string, number>;

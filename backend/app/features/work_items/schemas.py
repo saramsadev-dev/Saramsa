@@ -70,6 +70,8 @@ class Evidence(ApiModel):
     author: str | None = None
     #: Near-identical copies of this comment folded into it (not counted again as evidence).
     duplicates: int = 0
+    #: The feedback items those copies came from (empty on evidence stored before this existed).
+    duplicate_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
 class Segments(ApiModel):
