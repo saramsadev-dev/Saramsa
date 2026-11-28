@@ -12,18 +12,20 @@ the owner sets up once, the release process and the rollback runbook. Everything
    ───────────────────            ─────────────                   ──────────────────────
    test.yml  e2e.yml              deploy-staging.yml               promote.yml
    ai-quality.yml                  ├ test.yml (reusable)            ├ resolve: tag -> sha, needs
-   (+ migration safety,            ├ _build-images.yml                │  deploy/staging + digests
-    N-1 compatibility)             │   :<sha> -> Docker Hub          ├ _deploy.yml  [env production,
+   (+ migration safety,            ├ _build-images.yml [env staging]│  deploy/staging + digests
+    N-1 compatibility)             │   :<sha> -> ACR                ├ _deploy.yml  [env production,
                                    └ _deploy.yml [env staging]       │   required reviewers]
-                                                                     └ tag images :v1.2.3
+                                                                     └  (+ tags :v1.2.3 in ACR)
                                          │                                 │
-            Docker Hub  saramsa/saramsa-api@sha256:…  saramsa/saramsa-worker@sha256:…
-                                         │                                 │
+   ACR saramsaacr.azurecr.io (RG saramsa-shared, Basic)
+       saramsa-backend@sha256:…  (API + worker + migrate)     saramsa-web@sha256:…  (Next.js)
+                                         │  pulled by each environment's apps identity (AcrPull)
    ┌──────────── Azure, resource group per environment (infra/aca/main.bicep) ─────────────┐
    │  Container Apps environment ── Log Analytics                                          │
    │   ├ migrate (job)  python -m app.cli migrate   ← run ONCE per deploy, before rolling │
-   │   ├ api            gunicorn :8000, ingress, probes /health/live (+ startup ?deep=1)   │
-   │   └ worker         python -m app.worker, no ingress, Hatchet health server :8000      │
+   │   ├ api            backend image, gunicorn :8000, ingress, probes /health/live        │
+   │   ├ worker         backend image, command python -m app.worker, Hatchet health :8000  │
+   │   └ web            web image :3000, ingress, API_BASE_URL at runtime  (staging only)  │
    │  Key Vault ← managed identity (secrets as Key Vault references)                       │
    └───────────────────────────────────────────────────────────────────────────────────────┘
         │ DATABASE_URL                        │ HATCHET_CLIENT_TOKEN
@@ -31,9 +33,10 @@ the owner sets up once, the release process and the rollback runbook. Everything
      saramsa-prod     default branch + pre-<version> restore points (newest 3)
      saramsa-staging  default branch, empty schema + demo seed, no restore points
 
-   Vercel (saramsa-ai/): deployed by the pipeline AFTER the API is healthy
-     staging    -> preview deployment + staging alias, NEXT_PUBLIC_API_BASE_URL = staging API
-     production -> vercel deploy --prod,            NEXT_PUBLIC_API_BASE_URL = production API
+   Frontend
+     staging    -> web Container App (saramsa-web image, same digest every environment could run)
+     production -> Vercel (agent.saramsa.ai), vercel deploy --prod by the promote AFTER the API
+                   is healthy, NEXT_PUBLIC_API_BASE_URL = production API
 ```
 
 ## Environments
@@ -50,8 +53,9 @@ the owner sets up once, the release process and the rollback runbook. Everything
 | Data | anything | empty schema + `seed-demo` (synthetic) | real |
 | Restore point | - | - | Neon branch `pre-<version>` before every migration; newest 3 kept |
 | Hatchet | inline jobs | Hatchet Cloud tenant `saramsa-staging` | tenant `saramsa-production` |
-| Frontend | `npm run dev` | Vercel preview + `vars.VERCEL_STAGING_ALIAS` | Vercel production |
-| Images | - | `:<git-sha>` by digest | the same digest, also tagged `:v1.2.3` |
+| Web min replicas | - | 0 (scale to zero) | - (no web app yet; 1 once it moves) |
+| Frontend | `npm run dev` | web Container App `vars.ACA_WEB_APP` (Vercel only if `vars.STAGING_FRONTEND_VERCEL=true`) | Vercel production (`agent.saramsa.ai`) |
+| Images (ACR) | - | `saramsa-backend`/`saramsa-web` `:<git-sha>` by digest | the same backend digest, also tagged `:v1.2.3` (web too) |
 
 Today's production (until the cutover below) is still App Service: `saramsa-api-prod`,
 `saramsa-celery-prod-2` in resource group `saramsa`, deployed from `master` by the legacy
@@ -66,9 +70,9 @@ workflows.
 | `ai-quality.yml` | PRs touching AI code (to `master`/`staging`), nightly, manual | offline AI tests; live benchmark nightly |
 | `deploy-staging.yml` | push to `staging`, manual | tests -> build once -> deploy staging -> `deploy/staging` status |
 | `promote.yml` | tag `v*`, manual (`version`) | deploy the staging-verified digests to production, then tag `:vX.Y.Z` |
-| `rollback.yml` | manual (`version`, `environment`) | redeploy API + worker to an earlier release, no migrations |
-| `_build-images.yml` | reusable | API + worker images `:<sha>`, digests as commit statuses |
-| `_deploy.yml` | reusable | restore point, migrations, roll, health, smoke, auto-revert, Vercel |
+| `rollback.yml` | manual (`version`, `environment`) | redeploy API + worker (+ web app where it runs) to an earlier release from its ACR tag, no migrations |
+| `_build-images.yml` | reusable | `saramsa-backend` + `saramsa-web` `:<sha>` into ACR (registry layer cache), digests as commit statuses `image/backend`, `image/web` |
+| `_deploy.yml` | reusable | restore point, migrations, roll, health, smoke, auto-revert, web app, Vercel, release tags |
 | `ai-autofix.yml` | failed push runs on master/staging | uploads failure context (read-only, see Security) |
 | `legacy-appservice-api.yml`, `legacy-appservice-worker.yml` | push to `master` | **legacy** App Service deploys, until the cutover |
 
@@ -85,25 +89,34 @@ pending run). Every job has `timeout-minutes`.
 One job, so production needs one approval and holds the environment lock throughout:
 
 1. Check configuration (fails early, naming any missing var/secret).
-2. Azure login (OIDC, no stored credentials).
-3. Record the images and `RELEASE` running now (for the revert).
+2. Azure login (OIDC, no stored credentials). With `vercel` (production): Vercel credentials from
+   the environment's Key Vault (`vars.KEY_VAULT_NAME`, secrets `vercel-token`, `vercel-org-id`,
+   `vercel-project-id`), else the GitHub secrets; checked before anything changes.
+3. Resolve the images to `<acr>.azurecr.io/<repo>@sha256:...` (a rollback looks its tag up in ACR),
+   check that the worker app runs `python -m app.worker` (it shares the backend image; without
+   the command override it would start the API), and record the images and `RELEASE` running now
+   (for the revert).
 4. Production only: **Neon restore point**, branch `pre-<version>` of the production branch,
    then **prune**: older `pre-*` branches are deleted, keeping the newest 3
    (`scripts/ci/neon_prune_restore_points.py`; never the default branch or a branch not named
    `pre-*`; an API error is a warning, never a failed deploy). Staging takes no restore points.
-5. **Migrations**: point the `migrate` job at the new API image and start ONE execution; wait for
+5. **Migrations**: point the `migrate` job at the new backend image and start ONE execution; wait for
    `Succeeded`. On failure the workflow stops: nothing was rolled, the old release keeps serving.
-6. Roll the API, then the worker (`az containerapp update --image <repo>@sha256:...`, `RELEASE`
-   env var = version) and wait until each new revision is provisioned and healthy (ACA only moves
-   traffic to a revision that passes its probes).
+6. Roll the API, then the worker, both to the backend image (`az containerapp update --image
+   <repo>@sha256:...`, `RELEASE` env var = version; the worker's command stays) and wait until each
+   new revision is provisioned and healthy (ACA only moves traffic to a revision that passes its
+   probes).
 7. `/health/ready?deep=1` (always queries the database) through the public URL, then
    `scripts/ci/smoke.sh` (health, 401 on an anonymous
    `/api/v1/me`, and with `SMOKE_EMAIL`/`SMOKE_PASSWORD`: login, `/me`, `/workspaces`; read-only).
 8. Any failure in 6-7: **auto-revert** both apps to the images from step 3 and re-check health.
    Code only; the schema is never downgraded.
-9. Frontend to Vercel (only now that the API is healthy). A failed frontend deploy does not revert
+9. Frontend, only now that the API is healthy: the web Container App (`vars.ACA_WEB_APP`, staging)
+   to the web image, checked on `/login/` and `/runtime-config.js`; a failure reverts the web app
+   alone. Then Vercel when `vercel` is set (production). A failed frontend deploy does not revert
    the backend (the backend is backward compatible; the old frontend keeps serving).
-10. Commit status `deploy/<environment>` = success.
+10. Production: tag the deployed backend and web digests `:<version>` in ACR (`tag_release`).
+11. Commit status `deploy/<environment>` = success.
 
 The containers start with `RUN_MIGRATIONS_ON_STARTUP=false` (set by the Bicep), so
 `backend/startup.sh` goes straight to gunicorn. App Service (legacy) keeps the default `true`.
@@ -125,10 +138,10 @@ two reviewers reachable (see Open decisions).
 
 | Variable | Default when unset | Purpose |
 |---|---|---|
-| `DOCKERHUB_NAMESPACE` | `saramsa` | Docker Hub namespace |
-| `API_IMAGE_NAME` | `saramsa-api` | API repository |
-| `WORKER_IMAGE_NAME` | `saramsa-worker` | worker repository |
-| `BASE_IMAGE_NAME` | `saramsa-api-base` | dependency base image repository |
+| `ACR_NAME` | `saramsaacr` | Azure Container Registry (login server `<name>.azurecr.io`, RG `saramsa-shared`) |
+| `BACKEND_IMAGE_NAME` | `saramsa-backend` | backend repository in ACR (API, worker, migrate) |
+| `WEB_IMAGE_NAME` | `saramsa-web` | web repository in ACR |
+| `STAGING_FRONTEND_VERCEL` | (false) | `true` = also deploy staging's frontend to Vercel |
 | `VERCEL_CLI_VERSION` | `39` | Vercel CLI version for `npm i -g vercel@...` (pin an exact version) |
 | `LEGACY_APPSERVICE_DEPLOY` | (enabled) | set to `disabled` to stop the legacy App Service workflows |
 
@@ -136,19 +149,7 @@ two reviewers reachable (see Open decisions).
 
 | Secret | Purpose |
 |---|---|
-| `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | push/re-tag images (already used by the legacy workflows). Use an access token scoped to the `saramsa/*` repositories, read/write. |
-
-
-**Docker Hub (kept for now; ACR is a later, small switch).** The `saramsa/*` repositories hold the
-backend code, so they must be **private**:
-
-- **Pull login for Container Apps:** set `registryUsername` in `infra/aca/staging.bicepparam` and
-  `production.bicepparam` to the Docker Hub account, and store a **read-only** Docker Hub access token
-  in each environment's Key Vault as secret `dockerhub-token` (`main.bicep` wires it as the apps'
-  registry credential). Keep it separate from the read-write `DOCKERHUB_TOKEN` GitHub uses to push.
-- **Retention:** every commit pushes a 1.4-2.3 GB image tagged `:<git-sha>`. Prune old `:<git-sha>`
-  tags periodically, but **never delete `v*` tags**: `rollback.yml` redeploys them.
-- Tags, digests, promote re-tagging and rollback work the same on Docker Hub and ACR.
+| `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | **legacy App Service workflows only** (`saramsa/saramsa-api`, `saramsa-worker`, `saramsa-api-base` on Docker Hub, built from `Dockerfile.api`/`.worker`/`.api-base`). The Container Apps pipeline uses ACR and needs no registry secret. Remove after the cutover. |
 | `AZUREAPPSERVICE_*` (existing) | legacy App Service workflows only |
 | `AZURE_OPENAI_*` (existing) | `ai-quality.yml` live run |
 
@@ -160,8 +161,11 @@ backend code, so they must be **private**:
 | `ACA_API_APP` | `saramsa-api-stg` | API container app |
 | `ACA_WORKER_APP` | `saramsa-worker-stg` | worker container app |
 | `ACA_MIGRATE_JOB` | `saramsa-migrate-stg` | migration job |
-| `API_BASE_URL` | `https://api-staging.saramsa.ai` | health/smoke target, and `NEXT_PUBLIC_API_BASE_URL` of the frontend build |
-| `FRONTEND_URL` | `https://staging.saramsa.ai` | shown as the environment URL |
+| `ACA_WEB_APP` (staging) | `saramsa-web-stg` | web container app; unset = no web app is deployed (production today) |
+| `WEB_BASE_URL` (staging) | `https://saramsa-web-stg.graybay-1bcaaa4a.southeastasia.azurecontainerapps.io` | web app URL (post-deploy check, environment URL); default: the app's FQDN |
+| `API_BASE_URL` | `https://saramsa-api-stg.graybay-1bcaaa4a.southeastasia.azurecontainerapps.io` | health/smoke target, and `NEXT_PUBLIC_API_BASE_URL` of a Vercel build |
+| `FRONTEND_URL` | `https://agent.saramsa.ai` (production) | shown as the environment URL when `WEB_BASE_URL` is unset |
+| `KEY_VAULT_NAME` (production) | `saramsa-kv-prod-...` | vault the Vercel credentials are read from (optional; else GitHub secrets) |
 | `VERCEL_STAGING_ALIAS` (staging only) | `staging.saramsa.ai` | domain aliased to each staging deployment |
 | `NEON_PROJECT_ID` | `divine-surf-07878104` (saramsa-staging) / `divine-salad-36519208` (saramsa-prod) | the environment's own Neon project (production: restore points + pruning; staging: documentation only, no API calls) |
 | `NEON_PARENT_BRANCH_ID` (production, optional) | `br-...` | production branch id; default = the project's default branch. Never pruned |
@@ -171,7 +175,7 @@ backend code, so they must be **private**:
 | Secret | staging | production | Purpose |
 |---|---|---|---|
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | yes | yes | OIDC login (`azure/login@v2`); one app registration per environment recommended |
-| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | yes | yes | Vercel CLI (may also be repository secrets if both environments use the same project) |
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | only with `STAGING_FRONTEND_VERCEL` | fallback | Vercel CLI. Production prefers Key Vault secrets `vercel-token`, `vercel-org-id`, `vercel-project-id` in `vars.KEY_VAULT_NAME` (the deploy identity needs **Key Vault Secrets User** on that vault); these GitHub secrets are the fallback |
 | `NEON_API_KEY` | - | yes | create `pre-<version>` branches and delete older ones. A Neon API key acts on every project of the account; only `production` holds one |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD` | recommended | optional | a dedicated smoke-test account (never a real user) for the signed-in smoke checks |
 
@@ -208,20 +212,118 @@ Do staging end to end first; production is the same with its own names.
    az keyvault secret set --vault-name <kv> -n hatchet-client-token --file <(printf %s "$TOKEN")
    # ...every secretName in the .bicepparam
    ```
-6. First images: run the staging pipeline once (`deploy-staging.yml`, it fails at "Record the
-   running release" because the apps don't exist yet, but the build job has pushed the images),
-   or build locally. Take the digests from the run summary.
+6. ACR access for this environment's identities (once per environment; see "ACR and the web app").
+   First images: run the staging pipeline once (`deploy-staging.yml`; it fails at "Check the
+   worker's command" because the apps don't exist yet, but the build job has pushed the images to
+   ACR). Take the digests from the run summary.
 7. Phase 2:
    ```
-   API_IMAGE=docker.io/saramsa/saramsa-api@sha256:... WORKER_IMAGE=docker.io/saramsa/saramsa-worker@sha256:... \
+   BACKEND_IMAGE=saramsaacr.azurecr.io/saramsa-backend@sha256:... WEB_IMAGE=saramsaacr.azurecr.io/saramsa-web@sha256:... \
      az deployment group create -g saramsa-staging -f infra/aca/main.bicep -p infra/aca/staging.bicepparam
    ```
-   Then run the migration job once by hand
-   (`AZURE_RESOURCE_GROUP=saramsa-staging scripts/ci/aca.sh migrate saramsa-migrate-stg <api image>`).
+   (production: no `WEB_IMAGE`, `deployWeb` is false there). Then run the migration job once by hand
+   (`AZURE_RESOURCE_GROUP=saramsa-staging scripts/ci/aca.sh migrate saramsa-migrate-stg <backend image>`).
 8. Custom domain for the API (`api-staging.saramsa.ai`): `az containerapp hostname add` + `bind`
    with a managed certificate (CNAME to the app's FQDN, TXT `asuid`). Set `API_BASE_URL` to it.
 9. Later re-runs of the Bicep must pass the images that are running (see the header of
    `infra/aca/main.bicep`), or they redeploy the template's images.
+
+### 1b. ACR and the web app
+
+One registry for both environments: **`saramsaacr`** (login server `saramsaacr.azurecr.io`,
+resource group `saramsa-shared`, Southeast Asia, SKU Basic, admin user disabled). Pushes and
+pulls use Entra identities only; there is no registry password anywhere.
+
+| Identity | Role on the registry | Why |
+|---|---|---|
+| `saramsa-deploy-stg` (GitHub OIDC, staging) | AcrPush | build job pushes `:<sha>` + build cache; deploy reads tags (rollback) |
+| `saramsa-id-stg` (staging apps) | AcrPull | Container Apps pull the images (`registries: [{server, identity}]` in the Bicep) |
+| production deploy identity | AcrPush | `:<version>` release tags, rollback tag lookups |
+| production apps identity (`saramsa-id-prod`) | AcrPull | production pulls |
+
+Setup (integrator; staging done 2026-11-28):
+```
+az group create -n saramsa-shared -l southeastasia
+az acr create -g saramsa-shared -n saramsaacr --sku Basic --admin-enabled false -l southeastasia
+ACR_ID=$(az acr show -n saramsaacr --query id -o tsv)
+az role assignment create --assignee-object-id <deploy identity principalId> --assignee-principal-type ServicePrincipal --role AcrPush --scope "$ACR_ID"
+az role assignment create --assignee-object-id <apps identity principalId>   --assignee-principal-type ServicePrincipal --role AcrPull --scope "$ACR_ID"
+gh variable set ACR_NAME --body saramsaacr          # repository variable
+```
+The deploy identities have no ARM role on the registry, so the workflows only use data-plane
+calls (`az acr login --name`, `docker buildx imagetools`). If `az acr login` ever fails with
+"registry not found", give the deploy identity **Reader** on the registry as well.
+
+**Retention** (Basic has no retention policy): a weekly ACR task with `acr purge`, keeping the
+newest 20 `<sha>` tags per repository and never touching `v*` or `buildcache` (the filters only
+match 40-hex tags; a manifest that still has a `v*` tag is not deleted). Try it with `--dry-run`
+first:
+```
+az acr task create -r saramsaacr -n purge-sha-tags --schedule "0 3 * * 0" --context /dev/null \
+  --cmd "acr purge --filter 'saramsa-backend:^[0-9a-f]{40}$' --filter 'saramsa-web:^[0-9a-f]{40}$' --ago 0d --keep 20 --untagged"
+az acr run -r saramsaacr --context /dev/null \
+  --cmd "acr purge --filter 'saramsa-backend:^[0-9a-f]{40}$' --filter 'saramsa-web:^[0-9a-f]{40}$' --ago 0d --keep 20 --untagged --dry-run"
+```
+
+**Images.** `Dockerfile.backend` is the single backend image (multi-stage: compilers only in the
+builder; the final `python:3.11-slim` stage has libpq5, the virtualenv and `backend/`; uid 10001;
+default CMD `startup.sh` = API). The worker app runs it with `command: python`, `args: -m
+app.worker`, the migration job with `python -m app.cli migrate`. `Dockerfile.web` is the Next.js
+standalone server (uid 10001, :3000). It is **built once and runs in any environment**: the API
+URL is not baked in; the server answers `/runtime-config.js` from its `API_BASE_URL` environment
+variable at request time and the root layout loads it `beforeInteractive`
+(`saramsa-ai/src/lib/runtimeConfig.ts`, `apiBase.ts`); without it the client falls back to
+`NEXT_PUBLIC_API_BASE_URL` (local dev, Vercel).
+
+**Moving staging over** (once, in this order):
+1. Before merging the PR that switched the pipeline to ACR, re-run the Bicep (from that PR's branch) with the images that
+   run now. This adds the ACR registry (identity) to the apps, sets the worker's command
+   override and the new worker size; it does not create the web app (no `WEB_IMAGE`):
+   ```
+   API=$(az containerapp show -n saramsa-api-stg -g saramsa-staging --query 'properties.template.containers[0].image' -o tsv)
+   WORKER=$(az containerapp show -n saramsa-worker-stg -g saramsa-staging --query 'properties.template.containers[0].image' -o tsv)
+   BACKEND_IMAGE=$API WORKER_IMAGE=$WORKER \
+     az deployment group create -g saramsa-staging -f infra/aca/main.bicep -p infra/aca/staging.bicepparam
+   ```
+   (the old Docker Hub worker image has `python -m app.worker` too, so the override is harmless).
+2. Merge. The staging pipeline builds both images into ACR and rolls API, worker and migrate job
+   to `saramsa-backend`; the web step is skipped (notice) while `ACA_WEB_APP` is unset.
+3. Create the web app with the digests from that run's summary, then set the variables:
+   ```
+   BACKEND_IMAGE=saramsaacr.azurecr.io/saramsa-backend@sha256:... WEB_IMAGE=saramsaacr.azurecr.io/saramsa-web@sha256:... \
+     az deployment group create -g saramsa-staging -f infra/aca/main.bicep -p infra/aca/staging.bicepparam
+   gh variable set ACA_WEB_APP  --env staging --body saramsa-web-stg
+   gh variable set WEB_BASE_URL --env staging --body "https://$(az containerapp show -n saramsa-web-stg -g saramsa-staging --query properties.configuration.ingress.fqdn -o tsv)"
+   ```
+   From the next push on, every staging deploy also rolls the web app. The backend's
+   `FRONTEND_BASE_URL` is the web app's URL and CORS allows it (Bicep `frontendBaseUrl` /
+   `corsOrigins`).
+
+**Production frontend = Vercel** (`agent.saramsa.ai`, DNS at GoDaddy, CNAME `agent` -> Vercel).
+`production.bicepparam` sets `deployWeb=false` and `frontendBaseUrl=https://agent.saramsa.ai` (so
+`CORS_ORIGINS` contains it); `ACA_WEB_APP` stays unset for `production`. The promote deploys the
+backend image to Container Apps and runs `vercel deploy --prod`. At go-live: set the Vercel
+project's Production env `NEXT_PUBLIC_API_BASE_URL` to the production API URL.
+Later, optional move of `agent.saramsa.ai` to Container Apps: `DEPLOY_WEB=true WEB_IMAGE=...` on
+the production Bicep, `ACA_WEB_APP`/`WEB_BASE_URL` in `production`, drop `vercel: true` from
+promote.yml, then in GoDaddy add `TXT asuid.agent` = the environment's custom domain verification
+id and switch `CNAME agent` to the web app's FQDN, and `az containerapp hostname add` + `hostname
+bind --environment ... --validation-method CNAME` for a managed certificate.
+
+**Replicas, sizes and cost** (Consumption plan, Southeast Asia; paid from the Azure credits; an
+always-on replica that is idle bills at the lower idle rate; estimates, before the monthly free
+grant):
+
+| | API | worker | web | ≈ per month |
+|---|---|---|---|---|
+| production | min 1, 1 vCPU / 2Gi | min 1, 0.5 vCPU / 1Gi | (Vercel; min 1, 0.25 / 0.5Gi when moved) | **$28-35** |
+| staging | min 0, 0.5 / 1Gi | min 1, 0.5 / 1Gi | min 0, 0.25 / 0.5Gi | **~$12** (the worker) |
+| shared | ACR Basic (10 GB included) | | | ~$5 |
+
+The worker was 1 vCPU / 2Gi; 0.5 / 1Gi is right-sized for today's load (it waits on Hatchet most
+of the time). Raise `workerCpu`/`workerMemory` if jobs become CPU-bound or it is OOM-killed.
+Staging's API and web scale to zero (a cold start of a few seconds on the first request); the
+worker cannot (it holds the Hatchet listener).
 
 ### 2. Neon (free plan)
 
@@ -345,7 +447,7 @@ staging can never eat production's compute hours, storage or branch slots.
    (or Actions -> Promote to production -> Run workflow with `version: v1.4.0` for an existing tag).
 4. `promote.yml` checks the commit is on `staging` and has `deploy/staging = success`, then
    waits for a `production` reviewer. On approval: restore point `pre-v1.4.0`, migrations,
-   roll, health + smoke, auto-revert on failure, Vercel `--prod`, then tags `:v1.4.0` in Docker Hub.
+   roll, health + smoke, auto-revert on failure, Vercel `--prod`, then tags `:v1.4.0` in ACR.
 5. Merge `staging` into `master` after the release (master mirrors production once the legacy
    App Service is gone).
 
@@ -390,13 +492,15 @@ Decide by symptom; act in this order.
    (migration) or reverted the apps. Read the run summary, fix forward.
 2. **Bad release in production, schema fine** (the usual case) - roll code back by tag:
    Actions -> **Rollback** -> `version: v1.3.2`, `environment: production` -> approve.
-   It redeploys the API and worker to `:v1.3.2` by digest (no migrations), waits for health and
+   It looks `saramsa-backend:v1.3.2` up in ACR and redeploys the API and worker to that digest
+   (no migrations; the web app too where it runs on Container Apps), waits for health and
    smoke. Then roll the frontend back in Vercel: Deployments -> the previous production
    deployment -> **Instant Rollback** (or `vercel rollback <url> --token ...`). The next promote
    re-enables automatic production assignment.
    Works because of expand/contract: v1.3.2 runs on the newer schema.
 3. **Only the frontend is bad**: Vercel Instant Rollback alone.
-4. **Staging**: the same Rollback workflow with `environment: staging` and a commit sha or tag.
+4. **Staging**: the same Rollback workflow with `environment: staging` and a commit sha or tag
+   (the web app goes back with the backend).
 5. **Data corrupted by a migration or a bug (last resort, manual)** - Neon restore point:
    * Every production deploy created branch `pre-<version>` right before migrating; only the
      newest 3 are kept, and Neon's own point-in-time history on the free plan is ~6 hours.
@@ -429,11 +533,17 @@ Decide by symptom; act in this order.
   (`verify-action-pins.sh --offline`) on every PR, so a new unpinned action fails CI.
   Actions with no pin yet are listed in `UNPINNED_TODO` in the script (currently none: the
   real-AI workflows' `@v4`/`@v5` references now use the same pins as the rest).
-* No docker/build-push or setup-buildx actions: images are built with the runner's `docker` CLI.
-* Containers run as uid 10001 (`USER 10001:10001` in `Dockerfile.api` and `Dockerfile.worker`);
+* No docker/build-push or setup-buildx actions: images are built with the runner's `docker buildx`
+  CLI (a `docker-container` builder, for the registry cache).
+* Registry: ACR with Entra identities only (AcrPush for the GitHub deploy identities, AcrPull for
+  the apps' managed identities); admin user disabled, no registry password in GitHub or Key Vault.
+* Containers run as uid 10001 (`USER 10001:10001` in `Dockerfile.backend` and `Dockerfile.web`);
   the code is root-owned and read-only for that user, bytecode is compiled at build time,
   `NUMBA_CACHE_DIR=/tmp/numba-cache`. Verified locally: API boots, migrates and serves; worker
-  imports and starts (fails only on the missing Hatchet token).
+  imports and starts (fails only on the missing Hatchet token); web serves `/login/` and
+  `/runtime-config.js`.
+* `/runtime-config.js` is public (it is loaded before login): only publishable values go in it
+  (today the API URL, validated as an http(s) URL and escaped).
 * Images are deployed by digest; `:latest` is never deployed by the new pipeline.
 * `ai-autofix.yml` (changed): it ran on `workflow_run` - which executes in the default branch's
   context with secrets, also for runs triggered by fork PRs - with `contents: write` and
@@ -442,12 +552,15 @@ Decide by symptom; act in this order.
   scopes. Now: `contents: read` + `actions: read`, no checkout, and it only runs for failed
   **push** runs of this repository's `master`/`staging` (not PR runs, not forks), or manually.
 * TODO:
-  * pin `python:3.11-slim` by digest in `Dockerfile.api-base` (and have Dependabot `docker` bump it);
+  * pin `python:3.11-slim` / `node:20-alpine` by digest in `Dockerfile.backend` / `Dockerfile.web`
+    (and have Dependabot `docker` bump them);
   * pin `vars.VERCEL_CLI_VERSION` to an exact version;
   * pin `postgres:16-alpine` service images by digest;
   * add Dependabot config for `github-actions`, `docker`, `pip`, `npm`;
-  * image scanning (Trivy/Grype) in `_build-images.yml` and signing (cosign) once ACR is used;
-  * move Docker Hub -> ACR with the managed identity's `AcrPull` (no registry password at all).
+  * image scanning (Trivy/Grype) in `_build-images.yml`, signing (cosign) and SBOM/provenance
+    attestations (the build sets `--provenance=false --sbom=false` until then);
+  * delete `Dockerfile.api`, `Dockerfile.worker`, `Dockerfile.api-base` and the Docker Hub secrets
+    with the legacy workflows after the cutover.
 
 ## Django -> v1 cutover checklist
 
@@ -470,8 +583,9 @@ During (freeze window)
 - [ ] Keep the old database **read-only** and untouched (Neon: protect the branch or revoke
       write grants); it is the fallback.
 - [ ] Promote the first release (`v1.0.0`) onto the empty `saramsa-prod`.
-- [ ] Switch DNS / the frontend's `NEXT_PUBLIC_API_BASE_URL` to the new API; Vercel `--prod` deploy
-      comes from the promote.
+- [ ] Set the Vercel project's Production `NEXT_PUBLIC_API_BASE_URL` to the new production API
+      (`agent.saramsa.ai` stays on Vercel; its origin is in the API's `CORS_ORIGINS` through
+      `frontendBaseUrl`); the Vercel `--prod` deploy comes from the promote.
 - [ ] Smoke test as real users (login, project, upload, analysis, work items, push).
 
 Fallback (until the window closes): point DNS / the frontend back at App Service and the old
@@ -498,8 +612,9 @@ After
    (staging's first release already contains it).
 3. **Approvals for rollbacks**: production rollbacks currently need a `production` reviewer.
    Alternative: a separate `production-rollback` environment with a shorter reviewer list.
-4. **Docker Hub vs ACR**: kept Docker Hub for now (public pulls, no registry secret). ACR would
-   remove the Docker Hub token from GitHub and let the managed identity pull.
+4. **Docker Hub vs ACR** (decided, implemented): ACR `saramsaacr` for the Container Apps
+   pipeline (managed-identity pulls, OIDC pushes, no registry secret); Docker Hub only for the
+   legacy App Service workflows until the cutover.
 5. **Same or separate Azure subscription / OIDC identity per environment** (recommended: separate
    identity, same subscription is fine).
 6. **Who merges `staging` -> `master`** and when, after the cutover.

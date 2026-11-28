@@ -55,8 +55,10 @@ migrating) and the frontend together, using the `Procfile` (Windows syntax).
 ## Deployment
 
 See [`docs/deployment.md`](docs/deployment.md). In short: a push to `staging` tests, builds the
-API and worker images once (`:<git-sha>`) and deploys them to the staging Azure Container Apps
-(`deploy-staging.yml`); a `v*` tag promotes the same image digests to production after approval
+`saramsa-backend` (API + worker + migrations, `Dockerfile.backend`) and `saramsa-web` (Next.js,
+`Dockerfile.web`) images once (`:<git-sha>`, Azure Container Registry `saramsaacr`) and deploys
+them to the staging Azure Container Apps (`deploy-staging.yml`); a `v*` tag promotes the same
+backend digest to production after approval, with the production frontend on Vercel
 (`promote.yml`); `rollback.yml` redeploys an earlier release. Migrations run as a separate
 Container Apps job before the apps roll.
 
