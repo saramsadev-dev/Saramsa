@@ -8,8 +8,7 @@ import type { AppDispatch, RootState } from '@/store/store';
 import { cn } from '@/components/ui/utils';
 import { FloatingPanel } from '@/components/ui/floating-panel';
 import { getApiErrorMessage } from '@/lib/apiRequest';
-import type { WorkProvider } from '@/lib/providers';
-import type { ApiProject, ExternalProject, WorkItemQualityRules } from '@/types/api';
+import type { ApiProject, WorkItemQualityRules } from '@/types/api';
 import { getQualityRules, saveQualityRules } from '@/lib/workItemsApi';
 import {
   createFeedbackSource,
@@ -17,12 +16,11 @@ import {
   fetchFeedbackSources,
   fetchIntegrationAccounts,
   fetchSlackChannels,
-  listExternalProjects,
 } from '@/store/features/integrations/integrationsSlice';
 import { deleteProject, updateProject } from '@/store/features/projects/projectsSlice';
 import { getProject } from '@/components/projects/projectsApi';
-import { TRACKERS, TRACKER_ORDER, isTracker } from '@/components/projects/trackers';
 import { ProjectMembers } from './ProjectMembers';
+import { LinkTrackerForm } from './LinkTrackerForm';
 import { ErrorLine, btn, h2, inputClass, menuItem, panelClass, row } from './projectSettingsUi';
 
 export type SettingsSection = 'general' | 'sources' | 'tool' | 'quality' | 'members' | 'danger';
@@ -51,7 +49,6 @@ const RANK: Record<string, number> = { viewer: 1, editor: 2, admin: 3, owner: 4 
 const atLeast = (role: string | undefined, minimum: string) => (RANK[role ?? ''] ?? 0) >= RANK[minimum];
 
 const SOURCES_HREF = '/settings?tab=sources';
-const TOOLS_HREF = '/settings?tab=tools';
 
 /**
  * Opens on `initialSection` when given, else on the URL's `?section=` (e.g. `?tab=settings&section=sources`),
@@ -344,166 +341,13 @@ function Sources({ projectId, canEdit }: { projectId: string; canEdit: boolean }
   );
 }
 
-type Options = ExternalProject[] | 'loading' | 'error';
-const optionLabel = (p: ExternalProject) => (p.key ? `${p.key} · ${p.name}` : p.name);
-
-function ProjectSelect({
-  provider,
-  options,
-  value,
-  disabled,
-  onChange,
-}: {
-  provider: WorkProvider;
-  options: Options | undefined;
-  value: string;
-  disabled: boolean;
-  onChange: (id: string) => void;
-}) {
-  if (options === 'error') return <span className="text-xs text-red-600 dark:text-red-400">Could not load projects</span>;
-  const list = Array.isArray(options) ? options : [];
-  return (
-    <div className="relative w-full min-w-0 sm:w-64">
-      <select
-        aria-label={`${TRACKERS[provider].name} project`}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(inputClass, 'h-9 appearance-none truncate pr-8 disabled:opacity-60')}
-      >
-        <option value="" disabled>
-          {Array.isArray(options) ? 'Choose a project' : 'Loading…'}
-        </option>
-        {list.map((x) => (
-          <option key={x.id} value={x.id}>
-            {optionLabel(x)}
-          </option>
-        ))}
-      </select>
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-zinc-500">
-        <path d="m2 3.5 3 3 3-3" stroke="currentColor" strokeWidth="1.4" fill="none" />
-      </svg>
-    </div>
-  );
-}
-
 function Tool({ project, canEdit, onSaved }: { project: ApiProject; canEdit: boolean; onSaved: (p: ApiProject) => void }) {
-  const dispatch = useDispatch<AppDispatch>();
-  const accounts = useSelector((s: RootState) => s.integrations.accounts);
-  const link = project.externalLinks.find((l) => isTracker(l.provider)) ?? null;
-  const linkedProvider = link && isTracker(link.provider) ? link.provider : null;
-  const [linking, setLinking] = useState<WorkProvider | null>(null);
-  const [options, setOptions] = useState<Partial<Record<WorkProvider, Options>>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const accountFor = (p: WorkProvider): string | null =>
-    (link?.provider === p ? link.integrationAccountId : null) ?? accounts.find((a) => a.provider === p)?.id ?? null;
-
-  const active = linkedProvider ?? linking;
-  const activeAccount = active ? accountFor(active) : null;
-  useEffect(() => {
-    if (!active || !activeAccount || options[active] !== undefined) return;
-    setOptions((prev) => ({ ...prev, [active]: 'loading' }));
-    listExternalProjects(activeAccount)
-      .then((list) => setOptions((prev) => ({ ...prev, [active]: list })))
-      .catch(() => setOptions((prev) => ({ ...prev, [active]: 'error' })));
-  }, [active, activeAccount, options]);
-
-  /** The tracker's projects, keeping the current link even if the list lacks it. */
-  const choices = (p: WorkProvider): Options | undefined => {
-    const loaded = options[p];
-    if (!link || link.provider !== p || !Array.isArray(loaded) || loaded.some((x) => x.id === link.externalId)) return loaded;
-    const current: ExternalProject = {
-      id: link.externalId,
-      key: link.externalKey ?? null,
-      name: link.externalKey || link.externalId,
-      url: link.url ?? '',
-      description: '',
-    };
-    return [current, ...loaded];
-  };
-
-  const save = async (provider: WorkProvider | null, externalId: string | null) => {
-    const loaded = provider ? choices(provider) : undefined;
-    const picked = Array.isArray(loaded) ? loaded.find((x) => x.id === externalId) : undefined;
-    const accountId = provider ? accountFor(provider) : null;
-    if (provider && (!picked || !accountId)) return;
-    setBusy(true);
-    setError(null);
-    const result = await dispatch(
-      updateProject({
-        id: project.id,
-        externalLinks:
-          provider && picked
-            ? [{ provider, externalId: picked.id, externalKey: picked.key, url: picked.url, integrationAccountId: accountId }]
-            : [],
-      }),
-    );
-    setBusy(false);
-    if (updateProject.fulfilled.match(result)) {
-      onSaved(result.payload);
-      setLinking(null);
-    } else setError(result.payload || 'Could not update the work item tool.');
-  };
-
-  const connected = TRACKER_ORDER.filter((p) => accounts.some((a) => a.provider === p));
-
   return (
     <div>
       <h2 className={h2}>Work item tool</h2>
       <div className="mt-4">
-        {linkedProvider && link ? (
-          <div className={cn(row, 'flex-wrap sm:flex-nowrap')}>
-            <TrackerName provider={linkedProvider} />
-            <ProjectSelect
-              provider={linkedProvider}
-              options={choices(linkedProvider)}
-              value={link.externalId}
-              disabled={!canEdit || busy}
-              onChange={(id) => void save(linkedProvider, id)}
-            />
-            {canEdit && (
-              <button type="button" disabled={busy} onClick={() => void save(null, null)} className={btn}>
-                Unlink
-              </button>
-            )}
-          </div>
-        ) : connected.length === 0 ? (
-          <div className={row}>
-            <Link href={TOOLS_HREF} className={btn}>
-              Connect a work item tool
-            </Link>
-          </div>
-        ) : (
-          connected.map((p) => (
-            <div key={p} className={cn(row, 'flex-wrap sm:flex-nowrap')}>
-              <TrackerName provider={p} />
-              {linking === p ? (
-                <ProjectSelect provider={p} options={choices(p)} value="" disabled={busy} onChange={(id) => void save(p, id)} />
-              ) : (
-                canEdit && (
-                  <button type="button" disabled={busy} onClick={() => setLinking(p)} className={btn}>
-                    Link
-                  </button>
-                )
-              )}
-            </div>
-          ))
-        )}
+        <LinkTrackerForm project={project} canEdit={canEdit} onLinked={onSaved} />
       </div>
-      <ErrorLine error={error} />
-    </div>
-  );
-}
-
-function TrackerName({ provider }: { provider: WorkProvider }) {
-  const tracker = TRACKERS[provider];
-  return (
-    <div className="flex min-w-0 flex-1 items-center gap-4">
-      {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
-      <img src={tracker.logo} alt="" className={cn('h-5 w-5 shrink-0', tracker.logoClass)} />
-      <span className="text-sm text-zinc-900 dark:text-zinc-100">{tracker.name}</span>
     </div>
   );
 }
