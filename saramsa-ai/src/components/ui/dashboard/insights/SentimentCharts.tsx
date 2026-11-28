@@ -202,7 +202,14 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
           {title}
         </h3>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-5 lg:flex-col xl:flex-row">
-          <div className="relative h-[150px] w-[150px] shrink-0">
+          {/* One image for assistive tech: the name carries the count and the mix; the centre text stays its visible content. */}
+          <div
+            role="img"
+            aria-label={`${title}: ${fmt(donut.comments)} ${plural(donut.comments, 'comment')}, ${slices
+              .map((s) => `${s.share}% ${TONE_LABEL[s.tone].toLowerCase()}`)
+              .join(', ')}`}
+            className="relative h-[150px] w-[150px] shrink-0"
+          >
             <PieChart width={150} height={150}>
               <Pie
                 data={sum > 0 ? slices : [{ tone: 'neutral', value: 1, share: 0 }]}

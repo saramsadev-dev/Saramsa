@@ -247,6 +247,16 @@ describe('charts', () => {
     expect(breakdown).toHaveTextContent('Negative66%343')
   })
 
+  test('the donut is one image named after its title, with the count and the mix', async () => {
+    const user = userEvent.setup()
+    renderTab()
+    const donut = screen.getByRole('img', { name: /^Overall sentiment: 519 comments, 11% positive, .*66% negative$/ })
+    expect(donut).toHaveTextContent(/^519\s*comments$/)
+
+    await user.click(screen.getByRole('button', { name: 'Select Delivery & Couriers for the charts' }))
+    expect(screen.getByRole('img', { name: /^Sentiment \(1 feature\): 119 comments, / })).toBeInTheDocument()
+  })
+
   test('selecting features retitles the donut and sums their slices; the selection resets on another run', async () => {
     const user = userEvent.setup()
     const { rerenderRun } = renderTab()
