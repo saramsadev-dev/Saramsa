@@ -224,9 +224,9 @@ const EASE_IN = [0.4, 0, 1, 1] as const;
 const INSTANT = { duration: 0 };
 
 const inputClass =
-  'h-10 short:h-9 shorter:h-8 w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-400 outline-none transition ' +
-  'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] ' +
-  'dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:placeholder-zinc-600 dark:focus:border-zinc-700';
+  'h-10 short:h-9 shorter:h-8 w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-500 outline-none transition ' +
+  'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(255,137,33,.15)] ' +
+  'dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:placeholder-zinc-500 dark:focus:border-zinc-700';
 
 export function IntegrationSetup() {
   const router = useRouter();
@@ -552,7 +552,7 @@ export function IntegrationSetup() {
                     </p>
                   )}
 
-                  <p className="mt-3 text-xs text-zinc-500 short:mt-2 dark:text-zinc-600">Stored encrypted. Only used to create items.</p>
+                  <p className="mt-3 text-xs text-zinc-500 short:mt-2">Stored encrypted. Only used to create items.</p>
 
                   <div className="mt-auto flex flex-col gap-1.5 pt-5 short:pt-3">
                     <button

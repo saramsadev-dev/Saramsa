@@ -127,7 +127,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             <span className="truncate font-mono text-xs">{link.externalKey || tracker.name}</span>
           </>
         ) : (
-          <span className="text-zinc-400 dark:text-zinc-600">—</span>
+          <span className="text-zinc-500">—</span>
         )}
       </div>
 
@@ -140,7 +140,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             </span>
           </div>
         ) : summary ? (
-          <span className="text-xs text-zinc-400 dark:text-zinc-600">
+          <span className="text-xs text-zinc-500">
             <span className="md:hidden">—</span>
             <span className="hidden md:inline">No analysis yet</span>
           </span>
@@ -166,7 +166,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             aria-haspopup="menu"
             aria-expanded={menu === 'menu'}
             onClick={() => setMenu((m) => (m === 'closed' ? 'menu' : 'closed'))}
-            className="grid h-7 w-7 place-items-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
+            className="grid h-7 w-7 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
           >
             <Dots />
           </button>

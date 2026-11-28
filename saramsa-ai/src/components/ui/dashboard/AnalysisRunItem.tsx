@@ -87,7 +87,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
               if (e.key === 'Enter') save();
               if (e.key === 'Escape') setEditing(false);
             }}
-            className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 outline-none focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 outline-none focus:shadow-[0_0_0_3px_rgba(255,137,33,.15)] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
         </div>
       ) : (
@@ -97,7 +97,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
           aria-current={isActive ? 'true' : undefined}
           className="flex w-full flex-col gap-[3px] px-3 py-2.5 pr-9 text-left text-[13px]"
         >
-          <span className={`truncate ${isCancelled ? 'text-zinc-400 dark:text-zinc-500' : 'text-zinc-900 dark:text-zinc-100'}`}>{name}</span>
+          <span className={`truncate ${isCancelled ? 'text-zinc-500' : 'text-zinc-900 dark:text-zinc-100'}`}>{name}</span>
           <span className="flex gap-2 text-xs text-zinc-500">
             <span className="truncate">
               {date}
@@ -105,7 +105,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
               {/* Feedback only, like the overview's Comments tile; skipped lines once known. */}
               <span className="font-mono">{Math.max(0, entry.comments_count - (entry.skipped_count ?? 0)).toLocaleString('en-US')}</span> comments
               {!!entry.skipped_count && (
-                <span className="text-zinc-400 dark:text-zinc-500"> (+{entry.skipped_count.toLocaleString('en-US')} skipped)</span>
+                <span className="text-zinc-500"> (+{entry.skipped_count.toLocaleString('en-US')} skipped)</span>
               )}
             </span>
             {status && <span className={`ml-auto shrink-0 ${status.cls}`}>{status.text}</span>}
@@ -126,7 +126,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
           aria-haspopup="menu"
           aria-expanded={menu === 'menu'}
           onClick={() => setMenu((m) => (m === 'closed' ? 'menu' : 'closed'))}
-          className={`absolute right-1.5 top-2 grid h-6 w-6 place-items-center rounded-md text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 ${
+          className={`absolute right-1.5 top-2 grid h-6 w-6 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 ${
             menu !== 'closed' ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
           }`}
         >

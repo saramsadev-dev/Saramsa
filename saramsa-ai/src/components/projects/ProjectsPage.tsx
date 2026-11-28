@@ -190,14 +190,14 @@ export function ProjectsPage() {
               <h1 className="text-[26px] font-medium tracking-tight text-zinc-900 dark:text-zinc-50">
                 Projects{' '}
                 {workspaceTotal !== null && (
-                  <span className="ml-1 font-mono text-base tabular-nums text-zinc-400 dark:text-zinc-600">{workspaceTotal}</span>
+                  <span className="ml-1 font-mono text-base tabular-nums text-zinc-500">{workspaceTotal}</span>
                 )}
               </h1>
               <div className="flex-1" />
               <button type="button" onClick={() => setPanel({ kind: 'create' })} className={cn(primaryButton, 'h-9 px-4 sm:order-last')}>
                 New project
               </button>
-              <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-400 transition focus-within:border-zinc-300 focus-within:shadow-[0_0_0_3px_rgba(249,115,22,.15)] sm:w-64 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-500 dark:focus-within:border-zinc-700">
+              <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-500 transition focus-within:border-zinc-300 focus-within:shadow-[0_0_0_3px_rgba(255,137,33,.15)] sm:w-64 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-500 dark:focus-within:border-zinc-700">
                 <SearchIcon />
                 <input
                   ref={searchRef}
@@ -206,9 +206,9 @@ export function ProjectsPage() {
                   placeholder="Search projects"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="h-full min-w-0 flex-1 bg-transparent text-zinc-800 placeholder-zinc-400 outline-none [&::-webkit-search-cancel-button]:hidden dark:text-zinc-100 dark:placeholder-zinc-500"
+                  className="h-full min-w-0 flex-1 bg-transparent text-zinc-800 placeholder-zinc-500 outline-none [&::-webkit-search-cancel-button]:hidden dark:text-zinc-100 dark:placeholder-zinc-500"
                 />
-                <kbd className="hidden rounded border border-zinc-200 px-1.5 font-mono text-[11px] text-zinc-400 sm:inline dark:border-zinc-800 dark:text-zinc-600">
+                <kbd className="hidden rounded border border-zinc-200 px-1.5 font-mono text-[11px] text-zinc-500 sm:inline dark:border-zinc-800">
                   /
                 </kbd>
               </label>

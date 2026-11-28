@@ -132,7 +132,7 @@ export function NewAnalysisPanel({
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search channels"
                     aria-label="Search channels"
-                    className="mb-2 h-8 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none placeholder:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                    className="mb-2 h-8 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none placeholder:text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                   />
                 )}
                 <div className="max-h-48 overflow-y-auto">
@@ -152,7 +152,7 @@ export function NewAnalysisPanel({
                         >
                           <Check on={on} />
                           <span className="min-w-0 flex-1 truncate text-zinc-800 dark:text-zinc-200">#{c.name}</span>
-                          <span className="font-mono text-xs text-zinc-400 dark:text-zinc-600">{c.memberCount}</span>
+                          <span className="font-mono text-xs text-zinc-500">{c.memberCount}</span>
                         </button>
                       );
                     })
@@ -219,7 +219,7 @@ export function NewAnalysisPanel({
           disabled={!ready}
           onClick={() => (source === 'slack' ? void slack?.analyse() : onAnalyseFile())}
           className={`flex h-9 items-center rounded-lg px-4 text-sm font-medium transition ${
-            ready ? 'bg-orange-500 text-zinc-950 hover:bg-orange-400' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
+            ready ? 'bg-orange-500 text-zinc-950 hover:bg-orange-400' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-500'
           }`}
         >
           {source === 'slack' && slack?.busy ? 'Analysing…' : 'Start analysis'}

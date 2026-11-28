@@ -14,7 +14,7 @@ export const btnDangerSolid =
   'inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-[13px] font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const input =
-  'h-9 min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-400 outline-none transition focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:placeholder-zinc-600 dark:focus:border-zinc-700';
+  'h-9 min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-500 outline-none transition focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(255,137,33,.15)] dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:placeholder-zinc-500 dark:focus:border-zinc-700';
 
 /** Floating confirm / menu surface, matching the project row's. */
 export const popover =

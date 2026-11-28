@@ -96,7 +96,7 @@ export function WorkspaceSwitcher({ workspaces, activeWorkspace, workspacesError
                     >
                       <span className="truncate">{workspace.name || workspace.id}</span>
                       {switchingId === workspace.id ? (
-                        <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-zinc-400" aria-label="Switching" />
+                        <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-zinc-500" aria-label="Switching" />
                       ) : isActive ? (
                         <Check className="ml-auto h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
                       ) : null}

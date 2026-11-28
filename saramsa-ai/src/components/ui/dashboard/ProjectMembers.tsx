@@ -73,7 +73,7 @@ function RoleSelect({
           </option>
         ))}
       </select>
-      <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" className="pointer-events-none absolute right-0 text-zinc-400 dark:text-zinc-600">
+      <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" className="pointer-events-none absolute right-0 text-zinc-500">
         <path d="m2 3.5 3 3 3-3" stroke="currentColor" strokeWidth="1.6" fill="none" />
       </svg>
     </span>
@@ -92,7 +92,7 @@ function MemberMenu({ member, onRemove, disabled }: { member: ProjectMember; onR
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        className="grid h-7 w-7 place-items-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50 dark:text-zinc-600 dark:hover:bg-zinc-900 dark:hover:text-zinc-300"
+        className="grid h-7 w-7 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50 dark:hover:bg-zinc-900 dark:hover:text-zinc-300"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
           <circle cx="3" cy="7" r="1.1" fill="currentColor" />

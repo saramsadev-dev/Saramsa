@@ -26,9 +26,9 @@ const EASE_IN = [0.4, 0, 1, 1] as const;
 const INSTANT = { duration: 0 };
 
 const inputClass =
-  'w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-400 outline-none transition ' +
-  'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] ' +
-  'dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-600 dark:focus:border-zinc-700';
+  'w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-500 outline-none transition ' +
+  'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(255,137,33,.15)] ' +
+  'dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-700';
 
 type Options = ExternalProject[] | 'loading' | 'error';
 
@@ -166,7 +166,7 @@ export function ProjectPanel({ mode, accounts, onClose, onSaved }: ProjectPanelP
                 type="button"
                 aria-label="Close"
                 onClick={onClose}
-                className="ml-auto grid h-8 w-8 place-items-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="ml-auto grid h-8 w-8 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                   <path d="m3 3 8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" />
@@ -193,7 +193,7 @@ export function ProjectPanel({ mode, accounts, onClose, onSaved }: ProjectPanelP
 
             <div className="mt-4 grid gap-1.5 short:mt-3">
               <label htmlFor="project-description" className="text-xs text-zinc-500">
-                Description <span className="text-zinc-400 dark:text-zinc-600">· optional</span>
+                Description <span className="text-zinc-500">· optional</span>
               </label>
               <textarea
                 id="project-description"
@@ -238,7 +238,7 @@ export function ProjectPanel({ mode, accounts, onClose, onSaved }: ProjectPanelP
                       <img src={tracker.logo} alt="" className={cn('h-4 w-4', tracker.logoClass)} />
                       {tracker.name}
                       {!checked && (
-                        <span aria-hidden="true" className="ml-auto text-xs text-zinc-400 dark:text-zinc-600">
+                        <span aria-hidden="true" className="ml-auto text-xs text-zinc-500">
                           Choose a project
                         </span>
                       )}

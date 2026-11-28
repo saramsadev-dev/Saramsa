@@ -337,7 +337,7 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
                   }`}
                 >
                   {t.label}{' '}
-                  <span className={`font-mono text-[11px] ${on ? 'text-zinc-500 dark:text-zinc-300' : 'text-zinc-400 dark:text-zinc-600'}`}>
+                  <span className={`font-mono text-[11px] ${on ? 'text-zinc-500 dark:text-zinc-300' : 'text-zinc-500'}`}>
                     {buckets[t.key].length}
                   </span>
                 </button>
@@ -406,7 +406,7 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
                             ? 'text-zinc-950 dark:text-zinc-50'
                             : filter !== 'todo' || isTicked || !canEdit
                               ? 'text-zinc-800 dark:text-zinc-200'
-                              : 'text-zinc-400 dark:text-zinc-500'
+                              : 'text-zinc-500'
                         }`}
                       >
                         {item.title}

@@ -340,7 +340,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
         placeholder={readOnly ? '' : 'Add a description'}
         onChange={setDescription}
         onBlur={saveDescription}
-        className="-mx-2 mt-1 px-2 py-1 text-[15px] leading-relaxed text-zinc-700 placeholder:text-zinc-400 dark:text-zinc-300 dark:placeholder:text-zinc-600"
+        className="-mx-2 mt-1 px-2 py-1 text-[15px] leading-relaxed text-zinc-700 placeholder:text-zinc-500 dark:text-zinc-300 dark:placeholder:text-zinc-500"
       />
 
       {rewrite && (
@@ -391,7 +391,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
                     if (e.key === 'Escape') onRewriteOpenChange(false);
                   }}
                   placeholder="Or say what to change"
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-zinc-600"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none placeholder:text-zinc-500 focus:border-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600"
                 />
                 <button type="submit" disabled={rewrite.stage === 'loading' || !instruction.trim()} className={actionBtn}>
                   {rewrite.stage === 'loading' ? 'Rewriting…' : 'Rewrite'}
@@ -414,7 +414,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
         ) : (
           shownCriteria.map((line, i) => (
             <li key={i} className="flex gap-2">
-              <span className="pt-0.5 text-zinc-400 dark:text-zinc-600">–</span>
+              <span className="pt-0.5 text-zinc-500">–</span>
               <AutoText
                 label={`Acceptance criterion ${i + 1}`}
                 inputRef={(el) => {
@@ -432,7 +432,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
                 }
                 onBlur={saveCriteria}
                 onKeyDown={criteriaKey(i)}
-                className="flex-1 px-1 placeholder:text-zinc-400 dark:placeholder:text-zinc-600"
+                className="flex-1 px-1 placeholder:text-zinc-500 dark:placeholder:text-zinc-500"
               />
             </li>
           ))

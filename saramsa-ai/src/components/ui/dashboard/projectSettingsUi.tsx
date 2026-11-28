@@ -7,9 +7,9 @@ export const btn =
   'hover:bg-zinc-100 disabled:opacity-50 disabled:hover:bg-transparent dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
 
 export const inputClass =
-  'w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-400 outline-none transition ' +
-  'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] read-only:focus:shadow-none ' +
-  'dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-600 dark:focus:border-zinc-700';
+  'w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-800 placeholder-zinc-500 outline-none transition ' +
+  'focus:border-zinc-300 focus:shadow-[0_0_0_3px_rgba(255,137,33,.15)] read-only:focus:shadow-none ' +
+  'dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-zinc-700';
 
 export const panelClass =
   'z-50 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,.8)]';

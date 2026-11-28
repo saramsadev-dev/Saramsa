@@ -45,6 +45,7 @@
   --color-card: var(--card);
   --color-saramsa-brand: var(--saramsa-brand);
   --color-saramsa-brand-hover: var(--saramsa-brand-hover);
+  --color-saramsa-brand-text: var(--saramsa-brand-text);
   --color-saramsa-gradient-from: var(--saramsa-gradient-from);
   --color-saramsa-gradient-to: var(--saramsa-gradient-to);
   --radius-sm: calc(var(--radius) - 4px);
@@ -61,19 +62,19 @@
   --card-foreground: hsl(20 12% 10%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(20 12% 10%);
-  --primary: hsl(22 97% 62%);
+  --primary: #ff8921;
   --primary-foreground: hsl(20 12% 8%);
   --secondary: hsl(25 14% 91%);
   --secondary-foreground: hsl(20 10% 15%);
   --muted: hsl(25 14% 85%);
   --muted-foreground: hsl(20 8% 32%);
-  --accent: hsl(22 97% 62%);
+  --accent: #ff8921;
   --accent-foreground: hsl(20 12% 8%);
   --destructive: hsl(0 84% 60%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(25 14% 72%);
   --input: hsl(25 14% 70%);
-  --ring: hsl(22 97% 62%);
+  --ring: #ff8921;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -81,14 +82,16 @@
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: hsl(28 15% 95%);
   --sidebar-foreground: hsl(20 12% 10%);
-  --sidebar-primary: hsl(22 97% 62%);
+  --sidebar-primary: #ff8921;
   --sidebar-primary-foreground: hsl(20 12% 8%);
   --sidebar-accent: hsl(25 14% 91%);
   --sidebar-accent-foreground: hsl(20 10% 15%);
   --sidebar-border: hsl(25 14% 72%);
-  --sidebar-ring: hsl(22 97% 62%);
+  --sidebar-ring: #ff8921;
   --saramsa-brand: #ff8921;
   --saramsa-brand-hover: #ff9c47;
+  /* Brand orange for text (links) on light surfaces: #ff8921 is 2.4:1 on white, this is 5.3:1. */
+  --saramsa-brand-text: hsl(22 85% 38%);
   --saramsa-gradient-from: #ff8921;
   --saramsa-gradient-to: #ff2f4b;
   --sentiment-positive: #ff8921;
@@ -104,19 +107,19 @@
   --card-foreground: hsl(0 0% 98%);
   --popover: hsl(0 0% 6%);
   --popover-foreground: hsl(0 0% 98%);
-  --primary: hsl(22 97% 62%);
+  --primary: #ff8921;
   --primary-foreground: hsl(20 12% 8%);
   --secondary: hsl(0 0% 12%);
   --secondary-foreground: hsl(0 0% 98%);
   --muted: hsl(0 0% 15%);
   --muted-foreground: hsl(0 0% 70%);
-  --accent: hsl(22 97% 62%);
+  --accent: #ff8921;
   --accent-foreground: hsl(20 12% 8%);
   --destructive: hsl(0 84% 60%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(0 0% 18%);
   --input: hsl(0 0% 18%);
-  --ring: hsl(22 97% 62%);
+  --ring: #ff8921;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -124,14 +127,16 @@
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: hsl(0 0% 6%);
   --sidebar-foreground: hsl(0 0% 98%);
-  --sidebar-primary: hsl(22 97% 62%);
+  --sidebar-primary: #ff8921;
   --sidebar-primary-foreground: hsl(20 12% 8%);
   --sidebar-accent: hsl(0 0% 12%);
   --sidebar-accent-foreground: hsl(0 0% 98%);
   --sidebar-border: hsl(0 0% 18%);
-  --sidebar-ring: hsl(22 97% 62%);
+  --sidebar-ring: #ff8921;
   --saramsa-brand: #ff8921;
   --saramsa-brand-hover: #ff9c47;
+  /* On dark surfaces the brand orange itself reads at 8:1. */
+  --saramsa-brand-text: #ff8921;
   --saramsa-gradient-from: #ff8921;
   --saramsa-gradient-to: #ff2f4b;
   --sentiment-positive: #ff8921;
@@ -393,8 +398,11 @@ body::before {
  * Components use Tailwind's zinc greys directly (bg-zinc-50, text-zinc-500, dark:bg-zinc-900, ...).
  * Stock zinc is a cool, slightly blue grey; the Saramsa tokens above are warm greys in light mode
  * and pure neutral greys in dark mode. Re-tinting the scale here keeps every component on the
- * brand palette without touching class names. Each step keeps stock zinc's lightness, so the
- * contrast the components were designed with is unchanged; only the tint moves.
+ * brand palette without touching class names. Each step keeps stock zinc's lightness except
+ * 500, the muted-text step: it is darker in light mode (41%) and lighter in dark mode (56%) so
+ * text-zinc-500 meets WCAG AA (4.5:1) on every app surface it sits on (white, the page
+ * background, zinc-50/100 rows; dark background, card, zinc-900/800). Use zinc-500 or stronger
+ * for any text that carries meaning; 400 (light) and 600 (dark) are for borders and decoration.
  * Unlayered, so it overrides Tailwind's theme-layer zinc variables.
  */
 :root {
@@ -403,7 +411,7 @@ body::before {
   --color-zinc-200: hsl(25 14% 90%);
   --color-zinc-300: hsl(25 12% 83.5%);
   --color-zinc-400: hsl(22 8% 64%);
-  --color-zinc-500: hsl(20 7% 45%);
+  --color-zinc-500: hsl(20 7% 41%);
   --color-zinc-600: hsl(20 8% 33.5%);
   --color-zinc-700: hsl(20 9% 25.5%);
   --color-zinc-800: hsl(20 10% 15.5%);
@@ -417,7 +425,7 @@ body::before {
   --color-zinc-200: hsl(0 0% 90%);
   --color-zinc-300: hsl(0 0% 83.5%);
   --color-zinc-400: hsl(0 0% 64%);
-  --color-zinc-500: hsl(0 0% 45%);
+  --color-zinc-500: hsl(0 0% 56%);
   --color-zinc-600: hsl(0 0% 33.5%);
   --color-zinc-700: hsl(0 0% 25.5%);
   --color-zinc-800: hsl(0 0% 15.5%);

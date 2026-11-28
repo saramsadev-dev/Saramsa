@@ -70,7 +70,7 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="ml-auto grid h-8 w-8 place-items-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="ml-auto grid h-8 w-8 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <path d="m3 3 8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" />
@@ -88,7 +88,7 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
 
         <div className="mt-6 text-xs text-zinc-500">What people say</div>
         {quotes.length === 0 ? (
-          <div className="mt-2 text-sm text-zinc-400 dark:text-zinc-600">No comments</div>
+          <div className="mt-2 text-sm text-zinc-500">No comments</div>
         ) : (
           <div className="mt-2 space-y-2 text-sm">
             {quotes.map((q, i) => (
@@ -115,7 +115,7 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
 
         <div className="mt-6 text-xs text-zinc-500">Work items from this feature</div>
         {items.length === 0 ? (
-          <div className="mt-2 text-sm text-zinc-400 dark:text-zinc-600">None yet</div>
+          <div className="mt-2 text-sm text-zinc-500">None yet</div>
         ) : (
           items.map((w) => (
             <div key={w.id} className="mt-2 flex items-baseline gap-2 rounded-lg p-3 text-sm text-zinc-800 ring-1 ring-zinc-200 dark:text-zinc-200 dark:ring-zinc-800">
@@ -125,7 +125,7 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
                   {w.external?.key || w.external?.id || 'Sent'}
                 </span>
               ) : (
-                <span className="shrink-0 text-xs text-zinc-400 dark:text-zinc-600">Not sent</span>
+                <span className="shrink-0 text-xs text-zinc-500">Not sent</span>
               )}
             </div>
           ))

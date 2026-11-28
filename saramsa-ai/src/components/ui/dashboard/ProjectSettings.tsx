@@ -242,7 +242,7 @@ function Sources({ projectId, canEdit }: { projectId: string; canEdit: boolean }
                         aria-label={`Remove #${s.channelName}`}
                         disabled={busy}
                         onClick={() => void remove(s.id)}
-                        className="text-zinc-400 hover:text-zinc-800 disabled:opacity-50 dark:text-zinc-500 dark:hover:text-zinc-200"
+                        className="text-zinc-500 hover:text-zinc-800 disabled:opacity-50 dark:text-zinc-500 dark:hover:text-zinc-200"
                       >
                         <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
                           <path d="m1 1 6 6M7 1 1 7" stroke="currentColor" strokeWidth="1.3" />

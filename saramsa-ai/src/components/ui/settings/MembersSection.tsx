@@ -145,7 +145,7 @@ export function MembersSection() {
           placeholder="Search members"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="mt-5 h-9 w-full rounded-lg bg-white px-3 ring-1 ring-inset ring-zinc-200 dark:ring-0 text-sm text-zinc-800 placeholder-zinc-500 outline-none focus:shadow-[0_0_0_3px_rgba(249,115,22,.15)] dark:bg-zinc-900/60 dark:text-zinc-200"
+          className="mt-5 h-9 w-full rounded-lg bg-white px-3 ring-1 ring-inset ring-zinc-200 dark:ring-0 text-sm text-zinc-800 placeholder-zinc-500 outline-none focus:shadow-[0_0_0_3px_rgba(255,137,33,.15)] dark:bg-zinc-900/60 dark:text-zinc-200"
         />
         {error && (
           <p role="alert" className={cn(errorText, 'mt-3')}>
@@ -184,7 +184,7 @@ export function MembersSection() {
                   <button type="button" onClick={() => resend(inv)} className="text-sm text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
                     Resend
                   </button>
-                  <button type="button" onClick={() => revoke(inv)} className="text-sm text-zinc-400 transition hover:text-red-600 dark:text-zinc-500 dark:hover:text-red-400">
+                  <button type="button" onClick={() => revoke(inv)} className="text-sm text-zinc-500 transition hover:text-red-600 dark:text-zinc-500 dark:hover:text-red-400">
                     Revoke
                   </button>
                 </div>
@@ -383,7 +383,7 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
       <div className="text-[15px] font-medium text-zinc-900 dark:text-zinc-50">Invite people</div>
       <div
         onClick={() => inputRef.current?.focus()}
-        className="mt-3 flex min-h-[72px] cursor-text flex-wrap content-start gap-1.5 rounded-lg border border-zinc-200 bg-white p-2 focus-within:border-zinc-300 focus-within:shadow-[0_0_0_3px_rgba(249,115,22,.15)] dark:border-zinc-800 dark:bg-zinc-950 dark:focus-within:border-zinc-700"
+        className="mt-3 flex min-h-[72px] cursor-text flex-wrap content-start gap-1.5 rounded-lg border border-zinc-200 bg-white p-2 focus-within:border-zinc-300 focus-within:shadow-[0_0_0_3px_rgba(255,137,33,.15)] dark:border-zinc-800 dark:bg-zinc-950 dark:focus-within:border-zinc-700"
       >
         {emails.map((email) => (
           <span
@@ -420,7 +420,7 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
           onPaste={onPaste}
           onBlur={commitDraft}
           placeholder={emails.length ? '' : 'Add emails, separated by commas'}
-          className="min-w-[8rem] flex-1 bg-transparent px-1 py-1 text-xs text-zinc-800 placeholder-zinc-400 outline-none dark:text-zinc-200 dark:placeholder-zinc-600"
+          className="min-w-[8rem] flex-1 bg-transparent px-1 py-1 text-xs text-zinc-800 placeholder-zinc-500 outline-none dark:text-zinc-200 dark:placeholder-zinc-500"
         />
       </div>
 

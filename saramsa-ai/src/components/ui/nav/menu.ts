@@ -5,7 +5,7 @@ export const menuPanel =
 export const menuItem =
   'flex w-full items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left text-zinc-700 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100 disabled:opacity-60 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:focus-visible:bg-zinc-800/70';
 
-export const menuLabel = 'px-2.5 pb-1 pt-1.5 text-[11px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500';
+export const menuLabel = 'px-2.5 pb-1 pt-1.5 text-[11px] uppercase tracking-wider text-zinc-500';
 
 export const menuDivider = 'my-1 border-t border-zinc-200 dark:border-zinc-800';
 
