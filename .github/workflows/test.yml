@@ -176,10 +176,32 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://saramsa:saramsa@localhost:5432/saramsa_test
         # --parallel-mode writes .coverage.<host>.<pid>.<random>; the gate job combines them.
+        # --store-durations updates .test_durations with this runner's timings of the tests this
+        # shard ran (uploaded below; the gate merges both shards into one refreshed file).
         run: >-
           coverage run --parallel-mode --source=. -m pytest -q -p no:cacheprovider -m ""
           --splits 2 --group ${{ matrix.shard }}
           --splitting-algorithm duration_based_chunks --durations-path .test_durations
+          --store-durations
+
+      - name: API route snapshot is current
+        # The frontend's contract test reads saramsa-ai/src/lib/api-contract/backend-routes.json.
+        # Needs the app's dependencies, so it runs here (once, in shard 2) and not in the gate.
+        if: matrix.shard == 2
+        run: python scripts/dump_api_routes.py --check
+
+      - name: Keep the measured durations
+        if: always()
+        run: cp .test_durations "test-durations-${{ matrix.shard }}.json"
+
+      - name: Upload the measured durations
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: backend-test-durations-${{ matrix.shard }}
+          path: backend/test-durations-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload coverage data
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
@@ -197,8 +219,9 @@ jobs:
   # Runs after both shards, and also when one failed: it then fails itself,
   # so this check is never "skipped" (which counts as passing) while tests
   # are red. Combines the shards' coverage, then runs changed-lines coverage
-  # (diff-cover) and the checks that only need to run once: the API route
-  # snapshot and pip-audit.
+  # (diff-cover) and pip-audit, and publishes the shards' measured durations
+  # (artifact backend-test-durations). It installs only coverage: nothing here
+  # imports the app (the route snapshot check runs in shard 2).
   # ──────────────────────────────────────────────────────────────────
   backend-coverage:
     name: Backend coverage gate
@@ -236,15 +259,9 @@ jobs:
             backend/requirements.txt
             backend/requirements.test.txt
 
-      - name: Install dependencies
-        # The route snapshot check imports the app, so it needs the full set.
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.test.txt
-
-      - name: API route snapshot is current
-        # The frontend's contract test reads saramsa-ai/src/lib/api-contract/backend-routes.json.
-        run: python scripts/dump_api_routes.py --check
+      - name: Install coverage
+        # The version pinned in requirements.test.txt (the one the shards measured with).
+        run: pip install "$(grep -E '^coverage==' requirements.test.txt)"
 
       - name: Download the shards' coverage data
         uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
@@ -259,6 +276,25 @@ jobs:
           coverage report
           coverage html
           coverage xml -o coverage.xml
+
+      - name: Download the shards' measured durations
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: backend-test-durations-*
+          path: backend/test-durations
+          merge-multiple: true
+
+      - name: Publish the refreshed .test_durations
+        run: >-
+          python ../scripts/ci/merge_test_durations.py --out merged-test-durations.json
+          .test_durations test-durations/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the refreshed .test_durations
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: backend-test-durations
+          path: backend/merged-test-durations.json
+          retention-days: 14
 
       - name: Changed-lines coverage (diff-cover, 85% of the PR's changed backend lines)
         # Only lines this PR adds or changes count, so untested legacy code

@@ -73,18 +73,21 @@ Run one shard locally (from `backend/`):
 python -m pytest -q -p no:cacheprovider -m "" --splits 2 --group 1 --splitting-algorithm duration_based_chunks --durations-path .test_durations
 ```
 
-**Refresh `.test_durations`** when a shard gets more than ~20% slower than the other (compare the
-two jobs' "Run backend tests" step times), or after adding or removing a large slow test module:
+**Refresh `.test_durations`** when a shard gets more than ~20% slower than the other (the gate's job
+summary has a "Backend shard durations" table; or compare the two jobs' "Run backend tests" step
+times), or after adding or removing a large slow test module. Use the CI runner's timings, not a
+local run (a Windows laptop's relative timings differ: UMAP/numba and the migration tests are much
+slower on the runner). Every shard runs with `--store-durations`, and the gate merges them into the
+artifact **`backend-test-durations`** (`scripts/ci/merge_test_durations.py`):
 
 ```powershell
-python -m pytest -q -p no:cacheprovider -m "" --store-durations --durations-path .test_durations
+gh run download <run id> -n backend-test-durations -D $env:TEMP\durations
+Copy-Item $env:TEMP\durations\merged-test-durations.json backend\.test_durations
+git add backend/.test_durations; git commit -m "Tests: refresh shard durations"
 ```
 
-and commit the file. Measured 2026-11-28 (948 tests, 176 s in total locally under coverage): shard 1
-= 495 tests / 88 s (`app/features/analysis` ... `work_items/tests/test_run_generation.py`, including
-`test_cluster_discovery.py` and `test_analysis_runs.py`), shard 2 = 453 tests / 88 s (the rest of
-`test_run_generation.py`, `workspaces`, `app/infrastructure`, `app/tests`: `test_route_roles.py`, `test_migrations.py`,
-`test_workspace_isolation.py`).
+A local refresh also works (`python -m pytest -q -p no:cacheprovider -m "" --store-durations
+--durations-path .test_durations` from `backend/`), but it balances for your machine.
 
 ## E2E only on relevant changes
 
