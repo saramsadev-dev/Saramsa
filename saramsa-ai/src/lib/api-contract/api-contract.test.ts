@@ -67,15 +67,15 @@ describe('API contract (frontend ↔ backend routes)', () => {
   });
 
   test('every frontend call exists on the backend', () => {
-    const missing = [...called.entries()]
+    const missing = Array.from(called.entries())
       .filter(([route]) => !backend.has(route))
-      .map(([route, files]) => `${route}  (called from ${[...new Set(files)].join(', ')})`);
+      .map(([route, files]) => `${route}  (called from ${Array.from(new Set(files)).join(', ')})`);
     expect(missing).toEqual([]);
   });
 
   test('every backend route is called by the frontend or allowlisted as internal', () => {
     const allowlisted = new Set(Object.keys(INTERNAL_ROUTES).map(normaliseRoute));
-    const orphaned = [...backend].filter((route) => !called.has(route) && !allowlisted.has(route));
+    const orphaned = Array.from(backend).filter((route) => !called.has(route) && !allowlisted.has(route));
     expect(orphaned).toEqual([]);
   });
 

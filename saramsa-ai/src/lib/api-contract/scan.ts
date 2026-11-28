@@ -67,13 +67,13 @@ export function scanSource(source: string, file: string): { calls: EndpointCall[
     return key;
   };
 
-  for (const m of source.matchAll(API_REQUEST)) {
+  for (const m of Array.from(source.matchAll(API_REQUEST))) {
     calls.push({ method: m[1].toUpperCase(), key: claim(m, 2), file });
   }
-  for (const m of source.matchAll(AXIOS)) {
+  for (const m of Array.from(source.matchAll(AXIOS))) {
     calls.push({ method: m[1].toUpperCase(), key: claim(m, 2), file });
   }
-  for (const m of source.matchAll(FETCH)) {
+  for (const m of Array.from(source.matchAll(FETCH))) {
     const key = claim(m, 1);
     const rest = source.slice(m.index + m[0].length);
     const next = rest.search(/\bfetch\(/);
@@ -83,7 +83,7 @@ export function scanSource(source: string, file: string): { calls: EndpointCall[
   }
 
   const unrecognised: string[] = [];
-  for (const m of source.matchAll(ANY_USE)) {
+  for (const m of Array.from(source.matchAll(ANY_USE))) {
     if (!claimed.has(m.index)) {
       const line = source.slice(0, m.index).split('\n').length;
       unrecognised.push(`${file}:${line} endpoints.${m[1]}(`);
@@ -96,7 +96,7 @@ export function scanSource(source: string, file: string): { calls: EndpointCall[
 export function rawApiRequests(source: string, file: string): string[] {
   const out: string[] = [];
   const call = new RegExp(`apiRequest\\s*(?:<[^>]*>)?\\(\\s*${METHOD}\\s*,\\s*(?!\\s|endpoints\\.)`, 'gi');
-  for (const m of source.matchAll(call)) {
+  for (const m of Array.from(source.matchAll(call))) {
     const line = source.slice(0, m.index).split('\n').length;
     out.push(`${file}:${line}`);
   }
