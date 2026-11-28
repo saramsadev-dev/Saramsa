@@ -151,7 +151,7 @@ two reviewers reachable (see Open decisions).
 | `API_BASE_URL` | `https://api-staging.saramsa.ai` | health/smoke target, and `NEXT_PUBLIC_API_BASE_URL` of the frontend build |
 | `FRONTEND_URL` | `https://staging.saramsa.ai` | shown as the environment URL |
 | `VERCEL_STAGING_ALIAS` (staging only) | `staging.saramsa.ai` | domain aliased to each staging deployment |
-| `NEON_PROJECT_ID` | `<id of saramsa-staging>` / `<id of saramsa-prod>` | the environment's own Neon project (production: restore points + pruning; staging: documentation only, no API calls) |
+| `NEON_PROJECT_ID` | `divine-surf-07878104` (saramsa-staging) / `divine-salad-36519208` (saramsa-prod) | the environment's own Neon project (production: restore points + pruning; staging: documentation only, no API calls) |
 | `NEON_PARENT_BRANCH_ID` (production, optional) | `br-...` | production branch id; default = the project's default branch. Never pruned |
 
 ### Environment secrets
@@ -173,7 +173,7 @@ Do staging end to end first; production is the same with its own names.
 
 ### 1. Azure
 
-1. Resource groups: `az group create -n saramsa-staging -l <region>` (and `saramsa-production`).
+1. Resource groups: `az group create -n saramsa-staging -l southeastasia` (and `saramsa-production`, same region). Southeast Asia (Singapore) sits next to the Neon projects (AWS `ap-southeast-1`), so every query stays in-region.
    Keep them separate from the legacy `saramsa` group.
 2. OIDC identity for GitHub (per environment): an Entra app registration (or user-assigned
    identity) with a **federated credential**: issuer `https://token.actions.githubusercontent.com`,
@@ -223,7 +223,7 @@ staging can never eat production's compute hours, storage or branch slots.
 | `saramsa-prod` | default branch (production) + `pre-<version>` | real | before every production migration; the newest 3 are kept |
 | `saramsa-staging` | default branch only | empty schema (migrations) + anonymised demo seed | none |
 
-1. Create both projects in the same region as the Container Apps. In each, copy the **pooled**
+1. Both projects exist (created 2026-11-28 in the Neon org **Saramsa**, `org-lively-tooth-99508927`, region **AWS ap-southeast-1 (Singapore)**, Postgres 18): `saramsa-staging` = `divine-surf-07878104`, `saramsa-prod` = `divine-salad-36519208`, each with default branch `main`. The existing project `saramsa-ai-agent` (`weathered-mountain-53417460`) is left untouched until the Django → v1 data migration. To recreate: `neon projects create --org-id org-lively-tooth-99508927 --name <name> --region-id aws-ap-southeast-1 --pg-version 18`. Keep the Container Apps in the same region. In each, copy the **pooled**
    connection string of the default branch (host `...-pooler...neon.tech`) into that
    environment's vault as `database-url`. The app derives the direct endpoint for migrations
    itself (`app.core.db.direct_database_url`).
