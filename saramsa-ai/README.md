@@ -33,8 +33,7 @@ npm install
 
 3. Set up environment variables:
 ```bash
-# Create .env.local file (backend server root; requests go to <root>/api/v1)
-NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+cp .env.example .env.local   # NEXT_PUBLIC_API_BASE_URL: the backend server root (requests go to <root>/api/v1)
 ```
 
 4. Run the development server:
@@ -42,7 +41,7 @@ NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 npm run dev
 ```
 
-5. Open [http://localhost:3000](http://localhost:3000) in your browser.
+5. Open [http://localhost:3001](http://localhost:3001) in your browser.
 
 ## Authentication System
 
