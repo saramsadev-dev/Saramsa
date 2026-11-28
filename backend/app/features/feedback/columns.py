@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 
 TASK_TYPE = "column_classification"
 SAMPLE_ROWS = 10
+#: Longer sample values are cut in the prompt: the model only needs to see what a column holds, and
+#: one huge cell (a pasted log, a 1 MB comment) must not blow the context window or the bill.
+SAMPLE_VALUE_CHARS = 500
 
 # A taxonomy seed column names the part of the product each row is about. Columns that segment
 # feedback instead (who sent it, how urgent it is, which plan, where it came from) make useless
@@ -168,11 +171,20 @@ def _names(value: Any) -> list[str]:
     return [str(v) for v in value if v is not None and str(v).strip()]
 
 
+def _clipped(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def clip(value: Any) -> Any:
+        if isinstance(value, str) and len(value) > SAMPLE_VALUE_CHARS:
+            return value[:SAMPLE_VALUE_CHARS] + "..."
+        return value
+
+    return [{k: clip(v) for k, v in row.items()} for row in rows]
+
+
 def classify_columns(headers: list[str], rows: list[dict[str, Any]], *, context: UsageContext) -> Classification:
     """Ask the model which columns hold the feedback. Empty ``text_columns`` = none found."""
     sample = rows[:SAMPLE_ROWS]
     result = complete(
-        [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": _prompt(headers, sample)}],
+        [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": _prompt(headers, _clipped(sample))}],
         context=context,
         json_mode=True,
     )

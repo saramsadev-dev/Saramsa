@@ -230,7 +230,12 @@ def upload_file(
 def create_dataset(session: Session, ctx: ProjectContext, body: DatasetCreate) -> DatasetOut:
     """A dataset from feedback sent in the request body."""
     drafts = [
-        ItemDraft(text=i.text, author=i.author or None, posted_at=i.posted_at, attributes=dict(i.attributes))
+        ItemDraft(
+            text=parsing.strip_nul(i.text),
+            author=parsing.strip_nul(i.author) or None,
+            posted_at=i.posted_at,
+            attributes=parsing.strip_nul(dict(i.attributes)),
+        )
         for i in body.items
     ]
     masked = _check_and_mask(drafts)

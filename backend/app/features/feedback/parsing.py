@@ -101,15 +101,30 @@ def parse(fmt: str, content: bytes) -> ParsedFile:
 # --- Text -----------------------------------------------------------------------------------
 
 
+def strip_nul(value: Any) -> Any:
+    """``value`` without U+0000 in any string (dict keys too). Postgres text and JSONB can't store
+    it, so one stray NUL made the whole import fail with a 500; it never carries meaning."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [strip_nul(v) for v in value]
+    if isinstance(value, dict):
+        return {strip_nul(k): strip_nul(v) for k, v in value.items()}
+    return value
+
+
 def decode_text(raw: bytes) -> str:
-    """UTF-8 (BOM-aware), then CP-1252 and Latin-1: Excel and Windows exports are often not UTF-8,
-    and their smart quotes, dashes and non-breaking spaces should survive."""
-    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+    """UTF-16 when it starts with its BOM (Excel's "Unicode text"), else UTF-8 (BOM-aware), then
+    CP-1252 and Latin-1: Excel and Windows exports are often not UTF-8, and their smart quotes,
+    dashes and non-breaking spaces should survive. NULs are dropped (see ``strip_nul``)."""
+    encodings = ("utf-16", "utf-8-sig", "cp1252", "latin-1") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else (
+        "utf-8-sig", "cp1252", "latin-1")
+    for encoding in encodings:
         try:
-            return raw.decode(encoding)
+            return strip_nul(raw.decode(encoding))
         except UnicodeDecodeError:
             continue
-    return raw.decode("utf-8", errors="replace")  # pragma: no cover - latin-1 decodes any bytes
+    return strip_nul(raw.decode("utf-8", errors="replace"))  # pragma: no cover - latin-1 decodes any bytes
 
 
 def split_lines(text: str) -> list[str]:
@@ -228,9 +243,11 @@ def _parse_csv(content: bytes) -> ParsedFile:
 
 def _parse_json(content: bytes) -> ParsedFile:
     try:
-        data = json.loads(decode_text(content))
+        data = strip_nul(json.loads(decode_text(content)))  # "\u0000" escapes decode to NULs
     except ValueError as exc:
         raise FileUnreadable("The file is not valid JSON") from exc
+    except RecursionError as exc:  # thousands of nested [ or {: the parser runs out of stack
+        raise FileUnreadable("The JSON is nested too deeply to read") from exc
     if isinstance(data, dict):
         # {"comments": [...]}, {"reviews": [...]}...: the first non-empty list.
         data = next((v for v in data.values() if isinstance(v, list) and v), None)
