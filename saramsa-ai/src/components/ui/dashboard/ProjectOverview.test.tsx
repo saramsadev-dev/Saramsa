@@ -38,6 +38,8 @@ const feature = (featureId: string, name: string, negative: number) => ({
   comment_count: 2,
 })
 
+type Analysis = Parameters<typeof ProjectOverview>[0]['analysis']
+
 describe('ProjectOverview feature table and word cloud', () => {
   const withFeatures = {
     ...analysis(0),
@@ -47,10 +49,10 @@ describe('ProjectOverview feature table and word cloud', () => {
       negative_keywords: ['slow', 'crash'],
       positive_keywords: ['fast'],
     },
-  }
+  } as unknown as Analysis
 
   test('a 0% negative share is muted, a real one is red', () => {
-    render(<ProjectOverview analysis={withFeatures as any} workItems={[]} comments={['slow slow crash fast']} onFeatureClick={vi.fn()} />)
+    render(<ProjectOverview analysis={withFeatures} workItems={[]} comments={['slow slow crash fast']} onFeatureClick={vi.fn()} />)
     const zero = screen.getByRole('button', { name: /Search/ }).querySelector(':scope > span:last-child')!
     expect(zero).toHaveTextContent('0%')
     expect(zero.className).toContain('text-zinc-500')
@@ -60,7 +62,7 @@ describe('ProjectOverview feature table and word cloud', () => {
   })
 
   test('the smallest word-cloud words are at least 13px and 85% opaque', () => {
-    render(<ProjectOverview analysis={withFeatures as any} workItems={[]} comments={['slow slow crash fast']} onFeatureClick={vi.fn()} />)
+    render(<ProjectOverview analysis={withFeatures} workItems={[]} comments={['slow slow crash fast']} onFeatureClick={vi.fn()} />)
     for (const word of ['slow', 'crash', 'fast']) {
       const el = screen.getByTitle(new RegExp(`^${word}`))
       expect(parseFloat(el.style.fontSize)).toBeGreaterThanOrEqual(13)
