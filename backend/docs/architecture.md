@@ -142,6 +142,15 @@ backend/app/
   dump in CI), re-export `components["schemas"]["RunOut"]` etc. from `api.ts`, and replace the
   field-name test with a CI step that regenerates the file and fails on `git diff --exit-code`.
 
+### Isolation and roles
+
+- `app/tests/test_workspace_isolation.py` and `test_route_roles.py` enumerate every route scoped to a
+  project, a workspace or an integration account from `app.routes` (`app/tests/tenants.py`). A new
+  route is covered automatically. A mutating project route is expected to need the editor role
+  unless it is listed in `VIEWER_MAY` or `ADMIN_ONLY` (`test_route_roles.py`); a workspace-level
+  mutation must be added to `WORKSPACE_MINIMUM` with its lowest allowed role. A new path parameter or
+  request body may need an entry in `tenants.py` (`build_world` ids, `body`).
+
 ### Test helpers
 
 `app/conftest.py` loads these fixtures for every test, so any slice can use them
