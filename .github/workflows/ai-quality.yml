@@ -7,7 +7,7 @@
 #     pr-live      preflight + LIVE prompt regression (60 calls, ~51k tokens, ~$0.023 on
 #                  gpt-4.1-mini). Skipped with a notice when the secrets are not available (forks).
 #
-#   nightly (02:17 UTC)  preflight + live prompt regression + the benchmark SUBSET
+#   nightly (Mon-Sat 02:17 UTC)  preflight + live prompt regression + the benchmark SUBSET
 #                        (app_reviews_csv, support_tickets_json, survey_xlsx: the three that have
 #                        collapsed before; ~1,750 comments, ~$1.10) + quality gate.
 #   weekly (Sun 04:17)   preflight + live prompt regression + the FULL benchmark (10 datasets,
@@ -36,7 +36,7 @@ on:
       - backend/eval/**
       - .github/workflows/ai-quality.yml
   schedule:
-    - cron: "17 2 * * *" # nightly: subset
+    - cron: "17 2 * * 1-6" # nightly, Monday-Saturday: subset (Sunday runs the full set instead)
     - cron: "17 4 * * 0" # weekly (Sunday): all datasets
   workflow_dispatch:
     inputs:
