@@ -229,7 +229,7 @@ export function ProjectsPage() {
                   <div
                     className={cn(
                       ROW_GRID,
-                      'shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-500 sm:px-5 dark:border-zinc-800 dark:bg-[#0e0e0e]',
+                      'shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-500 sm:px-5 dark:border-zinc-800 dark:bg-card',
                     )}
                   >
                     <div>Project</div>

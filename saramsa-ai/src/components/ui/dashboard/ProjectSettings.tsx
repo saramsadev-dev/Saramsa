@@ -79,7 +79,7 @@ export function ProjectSettings({ projectId, initialSection = 'general' }: { pro
     <div className="flex h-full min-h-0 flex-col md:flex-row">
       <nav
         aria-label="Project settings"
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-3 py-2 md:w-[220px] md:flex-col md:overflow-visible md:border-r md:border-b-0 md:py-5 dark:border-zinc-800 dark:bg-[#0e0e0e]"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-3 py-2 md:w-[220px] md:flex-col md:overflow-visible md:border-r md:border-b-0 md:py-5 dark:border-zinc-800 dark:bg-card"
       >
         {nav.map((n) => {
           const on = n.key === section;
@@ -220,7 +220,7 @@ function Sources({ projectId, canEdit }: { projectId: string; canEdit: boolean }
   const linkedIds = new Set(linked.map((s) => s.channelId));
   const q = query.trim().toLowerCase();
   const options = slackChannels.filter((c) => !linkedIds.has(c.id) && (!q || c.name.toLowerCase().includes(q)));
-  const chip = 'inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2 py-[3px] text-xs dark:bg-[#1c1c1f]';
+  const chip = 'inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2 py-[3px] text-xs dark:bg-zinc-800';
 
   return (
     <div>

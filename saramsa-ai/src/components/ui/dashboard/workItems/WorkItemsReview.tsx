@@ -318,7 +318,7 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-      <aside className="flex h-[45%] w-full shrink-0 flex-col border-b border-zinc-200 bg-zinc-50 md:h-auto md:w-[380px] md:border-b-0 md:border-r dark:border-zinc-800 dark:bg-[#0e0e0e]">
+      <aside className="flex h-[45%] w-full shrink-0 flex-col border-b border-zinc-200 bg-zinc-50 md:h-auto md:w-[380px] md:border-b-0 md:border-r dark:border-zinc-800 dark:bg-card">
         <div className="p-3">
           <div role="tablist" className="grid grid-cols-3 rounded-lg bg-zinc-200/70 p-1 text-[13px] dark:bg-zinc-900">
             {TABS.map((t) => {
@@ -647,7 +647,7 @@ function SendDialog({
         aria-modal="true"
         aria-label={`Send ${items.length} work items to ${tool.name}`}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[460px] rounded-2xl bg-white p-6 shadow-xl ring-1 ring-zinc-200 dark:bg-[#121212] dark:ring-zinc-800"
+        className="w-full max-w-[460px] rounded-2xl bg-white p-6 shadow-xl ring-1 ring-zinc-200 dark:bg-card dark:ring-zinc-800"
       >
         <div className="text-lg text-zinc-950 dark:text-zinc-50">
           Send {items.length} work {items.length === 1 ? 'item' : 'items'} to {tool.name}
@@ -662,8 +662,8 @@ function SendDialog({
                 <span className={`w-14 shrink-0 text-xs ${PRIORITY_TEXT[i.priority]}`}>{cap(i.priority)}</span>
                 <span className="truncate text-zinc-800 dark:text-zinc-200">{i.title}</span>
               </div>
-              {issuesById.get(i.id)?.map((issue) => (
-                <div key={issue.code} className="pl-16 text-xs text-amber-700 dark:text-amber-400">
+              {issuesById.get(i.id)?.map((issue, n) => (
+                <div key={`${issue.code}-${n}`} className="pl-16 text-xs text-amber-700 dark:text-amber-400">
                   {issue.message}
                 </div>
               ))}

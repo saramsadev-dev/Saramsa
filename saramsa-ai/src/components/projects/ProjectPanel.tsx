@@ -154,7 +154,7 @@ export function ProjectPanel({ mode, accounts, onClose, onSaved }: ProjectPanelP
         initial={{ x: '100%' }}
         animate={{ x: 0, transition: reduceMotion ? INSTANT : { duration: 0.45, ease: EASE_OUT } }}
         exit={{ x: '100%', transition: reduceMotion ? INSTANT : { duration: 0.28, ease: EASE_IN } }}
-        className="absolute inset-y-0 right-0 z-40 flex w-full flex-col border-l border-zinc-200 bg-white shadow-[-30px_0_80px_-20px_rgba(0,0,0,.18)] sm:w-[440px] dark:border-zinc-800 dark:bg-[#101010] dark:shadow-[-30px_0_80px_-20px_rgba(0,0,0,.8)]"
+        className="absolute inset-y-0 right-0 z-40 flex w-full flex-col border-l border-zinc-200 bg-white shadow-[-30px_0_80px_-20px_rgba(0,0,0,.18)] sm:w-[440px] dark:border-zinc-800 dark:bg-card dark:shadow-[-30px_0_80px_-20px_rgba(0,0,0,.8)]"
       >
         <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 sm:p-6 short:sm:p-5">

@@ -76,7 +76,7 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
     <div>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-zinc-200 ring-1 ring-zinc-200 md:grid-cols-4 dark:bg-zinc-800 dark:ring-zinc-800">
         {stats.map((s) => (
-          <div key={s.label} className="bg-white p-4 dark:bg-[#0b0b0d]">
+          <div key={s.label} className="bg-white p-4 dark:bg-zinc-950">
             <div className="text-xs text-zinc-500">{s.label}</div>
             <div className={`${mono} mt-1 text-2xl ${s.tone ?? 'text-zinc-900 dark:text-zinc-50'}`}>{s.value}</div>
             {s.note && <div className="mt-1 text-xs text-zinc-500">{s.note}</div>}
@@ -85,7 +85,7 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
       </div>
 
       <div className={`mt-4 overflow-hidden ${card}`}>
-        <div className="grid grid-cols-[1fr_70px_56px] gap-4 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-500 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:bg-[#0e0e0e]">
+        <div className="grid grid-cols-[1fr_70px_56px] gap-4 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-500 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:bg-card">
           <div>Feature</div>
           <div className="text-right">Mentions</div>
           <div className="hidden md:block">Sentiment</div>
@@ -101,7 +101,7 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
               type="button"
               key={f.featureId}
               onClick={() => onFeatureClick(f)}
-              className="grid w-full grid-cols-[1fr_70px_56px] items-center gap-4 border-t border-zinc-200 px-4 py-3 text-left transition hover:bg-zinc-50 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:border-zinc-800/70 dark:hover:bg-[#121212]"
+              className="grid w-full grid-cols-[1fr_70px_56px] items-center gap-4 border-t border-zinc-200 px-4 py-3 text-left transition hover:bg-zinc-50 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:border-zinc-800/70 dark:hover:bg-zinc-900"
             >
               <span className="truncate text-sm text-zinc-900 dark:text-zinc-100">{f.name}</span>
               <span className={`${mono} text-right text-sm text-zinc-600 dark:text-zinc-300`}>{fmt(f.comment_count)}</span>

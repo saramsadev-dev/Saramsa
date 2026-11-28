@@ -54,7 +54,7 @@ export default function RootLayout({
                   toast: 'bg-background border-border',
                   title: 'text-foreground',
                   description: 'text-muted-foreground',
-                  actionButton: 'bg-saramsa-brand text-white hover:bg-saramsa-brand-hover',
+                  actionButton: 'bg-saramsa-brand text-zinc-950 hover:bg-saramsa-brand-hover',
                   cancelButton: 'bg-muted text-muted-foreground',
                   closeButton: 'bg-background border-border text-foreground',
                 },

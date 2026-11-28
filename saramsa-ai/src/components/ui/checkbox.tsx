@@ -78,7 +78,7 @@ function Checkbox({
       {checked && (
         <CheckIcon 
           data-slot="checkbox-indicator"
-          className="absolute inset-0 w-4 h-4 text-white transition-all duration-200" 
+          className="absolute inset-0 w-4 h-4 text-zinc-950 transition-all duration-200" 
         />
       )}
     </div>

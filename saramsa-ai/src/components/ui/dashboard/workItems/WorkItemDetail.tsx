@@ -313,7 +313,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
         />
         {feature && <span className="ml-1">{feature}</span>}
         {!edited && !readOnly && (
-          <span className="ml-auto rounded bg-violet-500/10 px-1.5 py-0.5 text-violet-700 dark:text-violet-300">AI draft</span>
+          <span className="ml-auto rounded bg-orange-500/10 px-1.5 py-0.5 text-orange-700 dark:text-orange-300">AI draft</span>
         )}
       </div>
 

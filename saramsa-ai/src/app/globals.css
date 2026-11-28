@@ -62,13 +62,13 @@
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(20 12% 10%);
   --primary: hsl(22 97% 62%);
-  --primary-foreground: hsl(0 0% 100%);
+  --primary-foreground: hsl(20 12% 8%);
   --secondary: hsl(25 14% 91%);
   --secondary-foreground: hsl(20 10% 15%);
   --muted: hsl(25 14% 85%);
   --muted-foreground: hsl(20 8% 32%);
   --accent: hsl(22 97% 62%);
-  --accent-foreground: hsl(0 0% 100%);
+  --accent-foreground: hsl(20 12% 8%);
   --destructive: hsl(0 84% 60%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(25 14% 72%);
@@ -82,7 +82,7 @@
   --sidebar: hsl(28 15% 95%);
   --sidebar-foreground: hsl(20 12% 10%);
   --sidebar-primary: hsl(22 97% 62%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-primary-foreground: hsl(20 12% 8%);
   --sidebar-accent: hsl(25 14% 91%);
   --sidebar-accent-foreground: hsl(20 10% 15%);
   --sidebar-border: hsl(25 14% 72%);
@@ -105,13 +105,13 @@
   --popover: hsl(0 0% 6%);
   --popover-foreground: hsl(0 0% 98%);
   --primary: hsl(22 97% 62%);
-  --primary-foreground: hsl(0 0% 100%);
+  --primary-foreground: hsl(20 12% 8%);
   --secondary: hsl(0 0% 12%);
   --secondary-foreground: hsl(0 0% 98%);
   --muted: hsl(0 0% 15%);
   --muted-foreground: hsl(0 0% 70%);
   --accent: hsl(22 97% 62%);
-  --accent-foreground: hsl(0 0% 100%);
+  --accent-foreground: hsl(20 12% 8%);
   --destructive: hsl(0 84% 60%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(0 0% 18%);
@@ -125,7 +125,7 @@
   --sidebar: hsl(0 0% 6%);
   --sidebar-foreground: hsl(0 0% 98%);
   --sidebar-primary: hsl(22 97% 62%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-primary-foreground: hsl(20 12% 8%);
   --sidebar-accent: hsl(0 0% 12%);
   --sidebar-accent-foreground: hsl(0 0% 98%);
   --sidebar-border: hsl(0 0% 18%);
@@ -423,4 +423,28 @@ body::before {
   --color-zinc-800: hsl(0 0% 15.5%);
   --color-zinc-900: hsl(0 0% 9.5%);
   --color-zinc-950: hsl(0 0% 4.5%);
+}
+
+/*
+ * Saramsa palette for the orange scale.
+ *
+ * Newer screens use Tailwind's orange classes (bg-orange-500, hover:bg-orange-400,
+ * ring-orange-500/40, ...); the auth pages and the shared Button use the brand token. Mapping the
+ * scale onto the brand keeps one orange everywhere: 500 is the brand colour and 400 its hover; the
+ * other steps follow stock orange's lightness, so text-orange-600/700 keep their contrast.
+ * Text on an orange fill is dark (zinc-950): white on #ff8921 is about 2.3:1, below WCAG AA,
+ * dark text about 8:1. Unlayered, so it overrides Tailwind's theme-layer orange variables.
+ */
+:root {
+  --color-orange-50: hsl(30 100% 97%);
+  --color-orange-100: hsl(30 100% 93%);
+  --color-orange-200: hsl(29 100% 85%);
+  --color-orange-300: hsl(28 100% 75%);
+  --color-orange-400: #ff9c47; /* --saramsa-brand-hover */
+  --color-orange-500: #ff8921; /* --saramsa-brand */
+  --color-orange-600: hsl(24 90% 46%);
+  --color-orange-700: hsl(22 85% 38%);
+  --color-orange-800: hsl(20 75% 31%);
+  --color-orange-900: hsl(20 70% 25%);
+  --color-orange-950: hsl(18 75% 14%);
 }

@@ -604,10 +604,11 @@ const analysisSlice = createSlice({
       console.log(`[fetchHistory.fulfilled] Loaded ${action.payload.length} items`);
     });
 
+    // Rejections are stored and shown by the dashboard rather than logged with
+    // console.error: in dev each console.error becomes a Next.js overlay "Issue".
     builder.addCase(fetchAnalysisHistory.rejected, (state, action) => {
       state.historyLoading = false;
       state.historyError = action.payload || 'Failed to load history';
-      console.error(`[fetchHistory.rejected]`, action.payload);
     });
 
     // ========================================
@@ -640,7 +641,6 @@ const analysisSlice = createSlice({
         return;
       }
       state.selectedAnalysisError = action.payload || 'Failed to load analysis';
-      console.error(`[fetchById.rejected]`, action.payload);
     });
 
     // ========================================
@@ -694,7 +694,6 @@ const analysisSlice = createSlice({
     builder.addCase(ingestFile.rejected, (state, action) => {
       state.currentTaskStatus = 'failed';
       state.currentTaskError = action.payload || 'Upload failed';
-      console.error(`[ingestFile.rejected]`, action.payload);
     });
   },
 });

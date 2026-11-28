@@ -296,9 +296,9 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
         const result = await dispatch(fetchAnalysisById({ analysisId: selectedAnalysisId, projectId })).unwrap();
         if (controller.signal.aborted) return;
         if (result) dispatch(setAnalysisData(result));
-      } catch (err) {
+      } catch {
+        // The slice keeps the error (selectedAnalysisError) and the page shows it.
         if (controller.signal.aborted) return;
-        console.error('Failed to load analysis:', err);
         dispatch(setAnalysisData(null));
       } finally {
         if (!controller.signal.aborted) setIsSwitchingAnalysis(false);
@@ -329,7 +329,8 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
       .then((comments) => {
         if (!cancelled) dispatch(setLoadedComments(comments));
       })
-      .catch((err) => console.error('Error loading comments:', getApiErrorMessage(err)));
+      // Only the word-cloud counts need the texts; the overview works without them.
+      .catch((err) => console.warn('Could not load the comment texts:', getApiErrorMessage(err)));
     return () => {
       cancelled = true;
     };
@@ -363,9 +364,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
       setWorkItemsQuotaHit({ quotaKind: action.meta.quotaKind });
       return;
     }
-    const message = action.payload ?? getApiErrorMessage(action.error, 'Work item generation failed.');
-    console.error('Work item generation failed:', message);
-    toast.error(message);
+    toast.error(action.payload ?? getApiErrorMessage(action.error, 'Work item generation failed.'));
   }
 
   async function handleAnalyseFile() {
@@ -446,7 +445,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     try {
       await dispatch(cancelAnalysisTask({ taskId, tempId })).unwrap();
     } catch (err: any) {
-      console.error('Failed to cancel task:', err);
+      toast.error(typeof err === 'string' ? err : 'Failed to cancel the analysis.');
     }
   };
 
@@ -457,7 +456,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
       if (!retriggerAnalysis.rejected.match(action)) return;
       const message = action.payload ?? 'Failed to re-run the analysis.';
       if (action.meta.apiCode === QUOTA_EXCEEDED) {
-        toast(message, { action: { label: 'Billing', onClick: () => router.push(BILLING_HREF) } });
+        toast(message, { duration: 8000, action: { label: 'Billing', onClick: () => router.push(BILLING_HREF) } });
       } else {
         toast.error(message);
       }
@@ -586,7 +585,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const tabClass = (on: boolean) =>
     `flex h-12 items-center text-sm transition ${
       on
-        ? 'text-zinc-900 shadow-[inset_0_-2px_0_#181818] dark:text-zinc-50 dark:shadow-[inset_0_-2px_0_#fafafa]'
+        ? 'text-zinc-900 shadow-[inset_0_-2px_0_var(--color-zinc-900)] dark:text-zinc-50 dark:shadow-[inset_0_-2px_0_#fafafa]'
         : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
     }`;
 

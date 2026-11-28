@@ -19,7 +19,15 @@ function TrackerMark({ project }: { project: ApiProject }) {
     const tracker = TRACKERS[provider];
     return <img src={tracker.logo} alt="" className={cn('h-3.5 w-3.5 shrink-0', tracker.logoClass)} />;
   }
-  return <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 rounded-[3px] bg-zinc-200 dark:bg-zinc-800" />;
+  // No linked tool: the project's initial, styled like the workspace switcher's mark.
+  return (
+    <span
+      aria-hidden="true"
+      className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-[3px] bg-zinc-200 text-[9px] font-semibold leading-none text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+    >
+      {project.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
 }
 
 export function ProjectSwitcher({ projectId }: { projectId: string }) {

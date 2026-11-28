@@ -36,8 +36,19 @@ describe('navbar', () => {
     render(<UsageRing usage={usage(415_000, 500_000)} />)
     const ring = screen.getByTestId('usage-ring')
     expect(ring).toHaveAttribute('data-level', 'warning')
-    expect(ring.className).toContain('text-orange-500')
+    expect(ring.className).toContain('text-orange-700')
     expect(ring).toHaveTextContent('83%')
+    expect(ring).toHaveTextContent('415K / 500K')
+  })
+
+  test('over the limit the ring reads "Over limit", explains in the tooltip and links to Billing', () => {
+    render(<UsageRing usage={usage(9_575_000, 500_000)} />)
+    const ring = screen.getByTestId('usage-ring')
+    expect(ring).toHaveAttribute('data-level', 'over')
+    expect(ring).toHaveTextContent('Over limit')
+    expect(ring).not.toHaveTextContent('%')
+    expect(ring).toHaveAttribute('title', 'Over limit: 9,575,000 / 500,000 tokens this month')
+    expect(ring).toHaveAttribute('href', '/settings?tab=billing')
   })
 
   test('the avatar menu shows the email and logs out', async () => {

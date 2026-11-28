@@ -382,7 +382,7 @@ export function IntegrationSetup() {
           role="radiogroup"
           aria-label="Destination"
           onKeyDown={onRadioKeyDown}
-          className="grid w-full grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 ring-1 ring-zinc-200 sm:flex sm:w-auto dark:bg-[#121212] dark:ring-zinc-800/80"
+          className="grid w-full grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 ring-1 ring-zinc-200 sm:flex sm:w-auto dark:bg-zinc-900 dark:ring-zinc-800/80"
         >
           {ORDER.map((provider) => {
             const checked = provider === current;
@@ -400,7 +400,7 @@ export function IntegrationSetup() {
                 className={cn(
                   'flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm transition sm:justify-start',
                   checked
-                    ? 'bg-white text-zinc-900 shadow-[inset_0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.06)] dark:bg-[#181818] dark:text-zinc-50 dark:shadow-[inset_0_0_0_1px_#2e2e33,0_1px_2px_rgba(0,0,0,.4)]'
+                    ? 'bg-white text-zinc-900 shadow-[inset_0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.06)] dark:bg-zinc-800 dark:text-zinc-50 dark:shadow-[inset_0_0_0_1px_#2e2e33,0_1px_2px_rgba(0,0,0,.4)]'
                     : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200',
                 )}
               >
@@ -425,7 +425,7 @@ export function IntegrationSetup() {
                 className={cn(styles.stage, 'w-full')}
                 style={{ '--glow': tool.glow } as CSSProperties}
               >
-                <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#101010] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800">
+                <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-card dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800">
                   <div className="flex items-center gap-2 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800/80">
                     {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
                     <img src={tool.logo} alt="" className={cn('h-4 w-4', tool.logoClass)} />
@@ -487,7 +487,7 @@ export function IntegrationSetup() {
                   initial={{ opacity: 0, x: 48 }}
                   animate={{ opacity: 1, x: 0, transition: enterTransition }}
                   exit={{ opacity: 0, x: 48, transition: exitTransition }}
-                  className="flex w-full flex-col rounded-2xl bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 lg:w-[440px] lg:shrink-0 short:p-4 dark:bg-[#101010] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800"
+                  className="flex w-full flex-col rounded-2xl bg-white p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 lg:w-[440px] lg:shrink-0 short:p-4 dark:bg-card dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)] dark:ring-zinc-800"
                 >
                   <div className="mb-4 flex items-center gap-3 short:mb-3">
                     {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
