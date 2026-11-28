@@ -13,6 +13,7 @@
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
+import { apiErrorMeta, type ApiErrorMeta } from '@/lib/quota';
 import * as workItemsApi from '@/lib/workItemsApi';
 import { setRunWorkItems } from '@/store/features/userStories/userStoriesSlice';
 import type { AnalysisData, FeatureSentiment } from '@/types/analysis';
@@ -37,7 +38,13 @@ import { notifyAnalysisStarted } from '@/lib/analysisActivity';
 export interface AnalysisHistoryEntry {
   id: string;
   analysis_date: string;
+  /** Every line the run read (`progress.itemsTotal`), including those skipped as not feedback. */
   comments_count: number;
+  /**
+   * Lines the run skipped as not customer feedback. Only the full run carries
+   * it (the runs list doesn't), so it is unknown until the run was opened.
+   */
+  skipped_count?: number;
   positive_pct: number;
   status: string;
   display_number?: number;
@@ -128,6 +135,7 @@ export function runToHistoryEntry(run: AnalysisRunSummary | AnalysisRun): Analys
     id: run.id,
     analysis_date: run.createdAt,
     comments_count: run.progress?.itemsTotal ?? 0,
+    ...(results ? { skipped_count: results.totals.notFeedback ?? 0 } : {}),
     positive_pct: results ? Math.round(results.overall.positive) : 0,
     status: runHistoryStatus(run.status),
     display_number: run.displayNumber,
@@ -281,6 +289,24 @@ function dedupeHistory(entries: AnalysisHistoryEntry[]): AnalysisHistoryEntry[] 
     if (seen.has(entry.id)) return false;
     seen.add(entry.id);
     return true;
+  });
+}
+
+/**
+ * Carry each row's known skipped count over a history refetch (the runs list
+ * doesn't include it), as long as the run hasn't changed since: same status
+ * and line count. A retried run comes back with a new status and drops it.
+ */
+export function keepSkippedCounts(
+  next: AnalysisHistoryEntry[],
+  prev: AnalysisHistoryEntry[],
+): AnalysisHistoryEntry[] {
+  const known = new Map(prev.filter((e) => e.skipped_count !== undefined).map((e) => [e.id, e]));
+  return next.map((entry) => {
+    const before = known.get(entry.id);
+    if (entry.skipped_count !== undefined || !before) return entry;
+    if (before.status !== entry.status || before.comments_count !== entry.comments_count) return entry;
+    return { ...entry, skipped_count: before.skipped_count };
   });
 }
 
@@ -574,7 +600,7 @@ const analysisSlice = createSlice({
 
     builder.addCase(fetchAnalysisHistory.fulfilled, (state, action) => {
       state.historyLoading = false;
-      state.analysisHistory = dedupeHistory(action.payload);
+      state.analysisHistory = keepSkippedCounts(dedupeHistory(action.payload), state.analysisHistory);
       console.log(`[fetchHistory.fulfilled] Loaded ${action.payload.length} items`);
     });
 
@@ -597,6 +623,11 @@ const analysisSlice = createSlice({
 
       state.selectedAnalysisData = action.payload;
       state.analysisData = action.payload;
+      // The runs list has no skipped count; record it from the full run so the
+      // sidebar row matches the overview's feedback-only "Comments" tile.
+      const entry = state.analysisHistory.find((e) => e.id === action.payload.id);
+      const finished = action.payload.status === 'completed' || action.payload.status === 'partial';
+      if (entry && finished && action.payload.analysisData) entry.skipped_count = action.payload.analysisData.counts.notFeedback;
     });
 
     builder.addCase(fetchAnalysisById.rejected, (state, action) => {
@@ -800,7 +831,7 @@ export const startAnalysisRun = createAsyncThunk<
 export const ingestFile = createAsyncThunk<
   AnalysisRunOutcome,
   { file: File; projectId?: string; placeholderId?: string },
-  { rejectValue: string }
+  { rejectValue: string; rejectedMeta: ApiErrorMeta }
 >('analysis/ingestFile', async ({ file, projectId, placeholderId }, { dispatch, rejectWithValue, getState, signal }) => {
   try {
     const pid = projectIdFrom(getState, projectId);
@@ -814,7 +845,7 @@ export const ingestFile = createAsyncThunk<
     await refreshAndSelect(run, dispatch, getState);
     return toOutcome(run);
   } catch (err: any) {
-    return rejectWithValue(runErrorMessage(err, 'File ingestion failed. Please try again.'));
+    return rejectWithValue(runErrorMessage(err, 'File ingestion failed. Please try again.'), apiErrorMeta(err));
   }
 });
 
@@ -825,7 +856,7 @@ export const ingestFile = createAsyncThunk<
 export const retriggerAnalysis = createAsyncThunk<
   AnalysisRunOutcome,
   { analysisId: string; projectId?: string },
-  { rejectValue: string }
+  { rejectValue: string; rejectedMeta: ApiErrorMeta }
 >('analysis/retrigger', async ({ analysisId, projectId }, { dispatch, rejectWithValue, getState, signal }) => {
   try {
     const pid = projectIdFrom(getState, projectId);
@@ -836,8 +867,9 @@ export const retriggerAnalysis = createAsyncThunk<
     await refreshAndSelect(run, dispatch, getState);
     return toOutcome(run);
   } catch (err: any) {
-    if (err?.response?.status === 404) return rejectWithValue('Analysis not found.');
-    return rejectWithValue(getApiErrorMessage(err, 'Re-run failed. Please try again.'));
+    const meta = apiErrorMeta(err);
+    if (err?.response?.status === 404) return rejectWithValue('Analysis not found.', meta);
+    return rejectWithValue(getApiErrorMessage(err, 'Re-run failed. Please try again.'), meta);
   }
 });
 
@@ -878,7 +910,7 @@ export const analyzeComments = createAsyncThunk<
 export const generateUserStories = createAsyncThunk<
   { story: UserStory; workItems: WorkItem[] },
   { projectId: string; analysisRunId: string },
-  { rejectValue: string }
+  { rejectValue: string; rejectedMeta: ApiErrorMeta }
 >('analysis/generateUserStories', async ({ projectId, analysisRunId }, { rejectWithValue, dispatch, signal }) => {
   dispatch(setGeneratingWorkItemsAction(true));
   try {
@@ -888,7 +920,7 @@ export const generateUserStories = createAsyncThunk<
     dispatch(setRunWorkItems({ runId: analysisRunId, story, workItems }));
     return { story, workItems };
   } catch (err: any) {
-    return rejectWithValue(getApiErrorMessage(err, 'Work item generation failed. Please try again.'));
+    return rejectWithValue(getApiErrorMessage(err, 'Work item generation failed. Please try again.'), apiErrorMeta(err));
   } finally {
     dispatch(setGeneratingWorkItemsAction(false));
   }

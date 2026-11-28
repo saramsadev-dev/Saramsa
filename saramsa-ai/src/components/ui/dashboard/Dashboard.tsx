@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { AnimatePresence } from 'framer-motion';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
 import {
@@ -60,6 +61,8 @@ import { WorkItemsReview } from './workItems/WorkItemsReview';
 import { useProjectWorkItems } from './workItems/useProjectWorkItems';
 import { ProjectSettings, type SettingsSection } from './ProjectSettings';
 import { useSlackFeedback } from './useSlackFeedback';
+import { QuotaNotice } from '@/components/ui/QuotaNotice';
+import { BILLING_HREF, QUOTA_EXCEEDED } from '@/lib/quota';
 
 interface DashboardProps {
   initialProjectId: string;
@@ -114,6 +117,26 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const [openFeature, setOpenFeature] = useState<FeatureSentiment | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general');
+  const [topErrorIsQuota, setTopErrorIsQuota] = useState(false);
+  /** Auto-generation after an analysis was refused: the monthly AI token budget is used up. */
+  const [workItemsQuotaHit, setWorkItemsQuotaHit] = useState<{ quotaKind?: string } | null>(null);
+
+  // Keep the tab in the URL (`?tab=`), replacing rather than pushing so tab
+  // switches don't pile up in history; refresh and back then keep the tab.
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const want = tab === 'overview' ? null : tab;
+    if ((searchParams.get('tab') ?? null) === want) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (want) params.set('tab', want);
+    else params.delete('tab');
+    const qs = params.toString();
+    router.replace(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
+    // Only a tab change writes the URL; searchParams/router are read, not watched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   const {
     analysisData,
@@ -329,14 +352,20 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   // Generate work items from a finished run (charges one work-item generation).
   async function generateWorkItemsForRun(runId: string) {
     if (!projectId) return;
-    try {
-      await dispatch(generateUserStories({ projectId, analysisRunId: runId })).unwrap();
+    const action = await dispatch(generateUserStories({ projectId, analysisRunId: runId }));
+    if (generateUserStories.fulfilled.match(action)) {
+      setWorkItemsQuotaHit(null);
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('usage-updated'));
-    } catch (e: any) {
-      const message = typeof e === 'string' ? e : getApiErrorMessage(e, 'Work item generation failed.');
-      console.error('Work item generation failed:', message);
-      toast.error(message);
+      return;
     }
+    if (action.meta.apiCode === QUOTA_EXCEEDED) {
+      // Not something the user did wrong: say so calmly, inline, with a way to Billing.
+      setWorkItemsQuotaHit({ quotaKind: action.meta.quotaKind });
+      return;
+    }
+    const message = action.payload ?? getApiErrorMessage(action.error, 'Work item generation failed.');
+    console.error('Work item generation failed:', message);
+    toast.error(message);
   }
 
   async function handleAnalyseFile() {
@@ -357,6 +386,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     const fileToSubmit = topFile;
     try {
       setTopError(null);
+      setTopErrorIsQuota(false);
       dispatch(clearError());
       setTopFile(null);
       dispatch(prependToHistory({
@@ -370,13 +400,21 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
       dispatch(setSelectedAnalysisId(tempId));
       setTab('overview');
 
-      const result = await dispatch(ingestFile({ file: fileToSubmit, projectId, placeholderId: tempId })).unwrap();
-      await applyAnalysisResult(result, tempId);
+      const action = await dispatch(ingestFile({ file: fileToSubmit, projectId, placeholderId: tempId }));
+      if (!ingestFile.fulfilled.match(action)) {
+        dispatch(removeFromHistory(tempId));
+        dispatch(setSelectedAnalysisId(null));
+        setTab('new');
+        setTopError(action.payload ?? getApiErrorMessage(action.error, 'File ingestion failed. Please try again.'));
+        setTopErrorIsQuota(action.meta.apiCode === QUOTA_EXCEEDED);
+        return;
+      }
+      await applyAnalysisResult(action.payload, tempId);
     } catch (e: any) {
       dispatch(removeFromHistory(tempId));
       dispatch(setSelectedAnalysisId(null));
       setTab('new');
-      setTopError(typeof e === 'string' ? e : getApiErrorMessage(e, 'File ingestion failed. Please try again.'));
+      setTopError(getApiErrorMessage(e, 'File ingestion failed. Please try again.'));
     }
   }
 
@@ -415,9 +453,14 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const handleRetry = async (id: string) => {
     setRetrying(true);
     try {
-      await dispatch(retriggerAnalysis({ analysisId: id, projectId })).unwrap();
-    } catch (err: any) {
-      toast.error(typeof err === 'string' ? err : 'Failed to re-run the analysis.');
+      const action = await dispatch(retriggerAnalysis({ analysisId: id, projectId }));
+      if (!retriggerAnalysis.rejected.match(action)) return;
+      const message = action.payload ?? 'Failed to re-run the analysis.';
+      if (action.meta.apiCode === QUOTA_EXCEEDED) {
+        toast(message, { action: { label: 'Billing', onClick: () => router.push(BILLING_HREF) } });
+      } else {
+        toast.error(message);
+      }
     } finally {
       setRetrying(false);
     }
@@ -438,6 +481,8 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     !!analysisData?.analysisData &&
     (analysisData.analysisData.counts.total > 0 || analysisData.analysisData.features.length > 0);
   const fetchError = error || topError;
+  /** Lines skipped as not feedback, when that was every line of the run. */
+  const skippedAll = !hasResults ? analysisData?.analysisData?.counts.notFeedback ?? 0 : 0;
 
   const renderOverview = () => {
     if (!selectedEntry && !analysisData) {
@@ -522,6 +567,14 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
               comments={loadedComments}
               onFeatureClick={setOpenFeature}
             />
+          ) : skippedAll > 0 ? (
+            <div className={`p-5 text-sm ${card}`}>
+              <div className="text-zinc-900 dark:text-zinc-100">Nothing to analyse in this file.</div>
+              <div className="mt-1 text-zinc-500">
+                All {skippedAll.toLocaleString('en-US')} {skippedAll === 1 ? 'line was' : 'lines were'} skipped as not
+                customer feedback (bot messages, auto-replies, bare thanks and the like).
+              </div>
+            </div>
           ) : (
             <div className={`p-5 text-sm text-zinc-500 ${card}`}>No comment in this analysis could be analysed.</div>
           )}
@@ -580,6 +633,12 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
           <ProjectSettings key={settingsSection} projectId={projectId} initialSection={settingsSection} />
         </div>
       ) : tab === 'work' ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+        {workItemsQuotaHit && (
+          <div className="shrink-0 px-4 pt-4 sm:px-6">
+            <QuotaNotice what="Work items" quotaKind={workItemsQuotaHit.quotaKind} onDismiss={() => setWorkItemsQuotaHit(null)} />
+          </div>
+        )}
         <WorkItemsReview
           projectId={projectId}
           items={projectWorkItems.items}
@@ -594,6 +653,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
           onGenerate={generateWorkItemsForRun}
           featureNames={featureNames}
         />
+        </div>
       ) : (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <AnalysisRunList
@@ -606,6 +666,11 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
           onCancel={handleCancelTask}
         />
         <div className="min-w-0 flex-1 px-4 pt-6 pb-16 sm:px-8 md:overflow-y-auto">
+          {workItemsQuotaHit && tab !== 'new' && (
+            <div className="mb-4">
+              <QuotaNotice what="Work items" quotaKind={workItemsQuotaHit.quotaKind} onDismiss={() => setWorkItemsQuotaHit(null)} />
+            </div>
+          )}
           {fetchError && tab !== 'new' && (
             <div className="mb-4 flex items-start gap-3 text-sm text-red-600 dark:text-red-400">
               <span className="flex-1">{fetchError}</span>
@@ -628,8 +693,10 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
               onFileChange={(f) => {
                 setTopFile(f);
                 setTopError(null);
+                setTopErrorIsQuota(false);
               }}
               error={topError}
+              errorIsQuota={topErrorIsQuota}
               isAnalysing={isProjectAnalyzing}
               onAnalyseFile={handleAnalyseFile}
               onOpenSettings={() => openSettings()}

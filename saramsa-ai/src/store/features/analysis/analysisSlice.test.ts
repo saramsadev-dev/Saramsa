@@ -25,6 +25,7 @@ import analysisReducer, {
   selectAnalysisLifecycleState,
   runToAnalysisData,
   runToHistoryEntry,
+  keepSkippedCounts,
 } from './analysisSlice'
 import { AnalysisLifecycleState } from '@/lib/analysisConstants'
 
@@ -156,6 +157,14 @@ describe('analysisSlice thunks (restored)', () => {
     const res: any = await invoke(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1' }))
     expect(res.type).toContain('/rejected')
     expect(res.payload).toBe('Work item generation quota used up')
+    expect(res.meta.apiCode).toBe('quota_exceeded')
+  })
+
+  test('generateUserStories rejections without an API code carry none', async () => {
+    ;(apiRequest as any).mockRejectedValue(new Error('network down'))
+    const res: any = await invoke(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1' }))
+    expect(res.type).toContain('/rejected')
+    expect(res.meta.apiCode).toBeUndefined()
   })
 })
 
@@ -230,6 +239,33 @@ describe('run adapters', () => {
     expect(done.status).toBe('completed')
     expect(done.task_id).toBeUndefined()
     expect(done.comments_count).toBe(2)
+    expect(done.skipped_count).toBe(3)
+    expect(e.skipped_count).toBeUndefined()
+  })
+
+  test('keepSkippedCounts carries known skipped counts over a history refetch while the run is unchanged', () => {
+    const prev = [
+      entry({ id: 'a', status: 'completed', comments_count: 517, skipped_count: 17 }),
+      entry({ id: 'b', status: 'partial', comments_count: 10, skipped_count: 2 }),
+    ]
+    const next = keepSkippedCounts(
+      [
+        entry({ id: 'a', status: 'completed', comments_count: 517 }),
+        entry({ id: 'b', status: 'completed', comments_count: 10 }), // retried since
+        entry({ id: 'c', status: 'completed', comments_count: 5 }),
+      ],
+      prev,
+    )
+    expect(next.map((e) => e.skipped_count)).toEqual([17, undefined, undefined])
+  })
+
+  test('loading a finished run records its skipped count on the sidebar row', () => {
+    const start = { ...baseState(), analysisHistory: [entry({ id: 'run-1', status: 'completed', comments_count: 5 })] }
+    const next = analysisReducer(start, {
+      type: 'analysis/fetchById/fulfilled',
+      payload: runToAnalysisData(run() as any),
+    } as any)
+    expect(next.analysisHistory[0].skipped_count).toBe(3)
   })
 })
 

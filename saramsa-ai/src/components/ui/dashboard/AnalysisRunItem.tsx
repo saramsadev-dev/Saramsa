@@ -102,7 +102,11 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
             <span className="truncate">
               {date}
               {date && ' · '}
-              <span className="font-mono">{entry.comments_count.toLocaleString('en-US')}</span> comments
+              {/* Feedback only, like the overview's Comments tile; skipped lines once known. */}
+              <span className="font-mono">{Math.max(0, entry.comments_count - (entry.skipped_count ?? 0)).toLocaleString('en-US')}</span> comments
+              {!!entry.skipped_count && (
+                <span className="text-zinc-400 dark:text-zinc-500"> (+{entry.skipped_count.toLocaleString('en-US')} skipped)</span>
+              )}
             </span>
             {status && <span className={`ml-auto shrink-0 ${status.cls}`}>{status.text}</span>}
           </span>

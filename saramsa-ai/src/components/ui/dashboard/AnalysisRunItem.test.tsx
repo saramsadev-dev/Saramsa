@@ -18,6 +18,12 @@ describe('AnalysisRunItem', () => {
     expect(screen.getByText('1,284')).toBeTruthy()
   })
 
+  test('with a known skipped count, shows the feedback count like the overview tile', () => {
+    render(<AnalysisRunItem {...props({ entry: entry({ comments_count: 517, skipped_count: 17 }) })} />)
+    expect(screen.getByText('500')).toBeTruthy()
+    expect(screen.getByText(/\(\+17 skipped\)/)).toBeTruthy()
+  })
+
   test('a failed run says Failed', () => {
     render(<AnalysisRunItem {...props({ entry: entry({ status: 'failed' }) })} />)
     expect(screen.getByText(/^failed$/i)).toBeTruthy()

@@ -25,9 +25,6 @@ export default function ProjectDashboardPage() {
   const { projects, loading: projectsLoading } = useSelector(
     (state: RootState) => state.projects
   );
-  const { historyLoading: analysisLoading } = useSelector(
-    (state: RootState) => state.analysis
-  );
 
   const [projectId, setProjectId] = useState<string | null>(null);
   const [project, setProject] = useState<Project | null>(null);
@@ -135,7 +132,9 @@ export default function ProjectDashboardPage() {
     if (!project || !isInitialized) return null;
     const selectedAnalysisId = searchParams.get("analysisId");
     const tabParam = searchParams.get("tab");
-    const initialTab = tabParam === "settings" || tabParam === "work" ? tabParam : undefined;
+    // Read once, on mount: the dashboard keeps `?tab=` in sync from then on.
+    const initialTab =
+      tabParam === "settings" || tabParam === "work" || tabParam === "new" ? tabParam : undefined;
 
     return (
       <DashboardComponent
@@ -144,7 +143,7 @@ export default function ProjectDashboardPage() {
         initialTab={initialTab}
       />
     );
-  }, [project?.id, isInitialized, searchParams]);
+  }, [project, isInitialized, searchParams]);
 
   // Error state. Checked before the loader: a link that can't be resolved
   // never initializes, so the loader would spin forever.

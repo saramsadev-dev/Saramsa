@@ -14,6 +14,7 @@ import { fetchAnalysisHistory, setSelectedAnalysisId } from '@/store/features/an
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
 import { notifyAnalysisStarted } from '@/lib/analysisActivity';
+import { isQuotaExceeded } from '@/lib/quota';
 import type { AnalysisRun, FeedbackSource } from '@/types/api';
 
 const SYNC_POLL_INTERVAL_MS = 2000;
@@ -32,6 +33,8 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
   const [selected, setSelected] = useState<Map<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  /** An analysis couldn't start because the monthly AI token budget is used up. */
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const sources = useMemo(
     () => feedbackSources.filter((s) => s.provider === 'slack' && s.integrationAccountId === slackAccountId),
@@ -89,6 +92,7 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
 
   const syncAndAnalyse = async (targets: FeedbackSource[]) => {
     if (targets.length === 0) return;
+    setQuotaExceeded(false);
     setStatus('Syncing Slack messages…');
     const synced: FeedbackSource[] = [];
     const errors: string[] = [];
@@ -119,6 +123,7 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
         lastRunId = (res.data as AnalysisRun).id;
         notifyAnalysisStarted();
       } catch (error) {
+        if (isQuotaExceeded(error)) setQuotaExceeded(true);
         errors.push(`#${source.channelName}: ${getApiErrorMessage(error, 'analysis failed to start')}`);
       }
     }
@@ -166,6 +171,7 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
     loading: fetchingChannels || fetchingSources,
     busy: busy || creatingSource,
     status,
+    quotaExceeded,
     analyse,
   };
 }

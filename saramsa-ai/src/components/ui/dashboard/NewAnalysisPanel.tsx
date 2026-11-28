@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SlackFeedback } from './useSlackFeedback';
 import { countCsvRows } from './fileRows';
 import { shortDate } from './ProjectOverview';
+import { BillingLink } from '@/components/ui/QuotaNotice';
 
 const ACCEPT = '.csv,.xlsx,.json,.pdf,.txt,.docx';
 
@@ -16,12 +17,23 @@ interface NewAnalysisPanelProps {
   file: File | null;
   onFileChange: (file: File | null) => void;
   error: string | null;
+  /** `error` is the "monthly AI token budget used up" refusal: shown calmly with a Billing link. */
+  errorIsQuota?: boolean;
   isAnalysing: boolean;
   onAnalyseFile: () => void;
   onOpenSettings: () => void;
 }
 
-export function NewAnalysisPanel({ slack, file, onFileChange, error, isAnalysing, onAnalyseFile, onOpenSettings }: NewAnalysisPanelProps) {
+export function NewAnalysisPanel({
+  slack,
+  file,
+  onFileChange,
+  error,
+  errorIsQuota = false,
+  isAnalysing,
+  onAnalyseFile,
+  onOpenSettings,
+}: NewAnalysisPanelProps) {
   const [source, setSource] = useState<'slack' | 'file'>(slack?.sources.length ? 'slack' : 'file');
   const [rows, setRows] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -212,8 +224,28 @@ export function NewAnalysisPanel({ slack, file, onFileChange, error, isAnalysing
         >
           {source === 'slack' && slack?.busy ? 'Analysing…' : 'Start analysis'}
         </button>
-        {source === 'slack' && slack?.status && <span className="text-sm text-zinc-500">{slack.status}</span>}
-        {source === 'file' && error && <span className="text-sm text-red-600 dark:text-red-400">{error}</span>}
+        {source === 'slack' && slack?.status && (
+          <span className="text-sm text-zinc-500">
+            {slack.status}
+            {slack.quotaExceeded && (
+              <>
+                {' '}
+                <BillingLink />
+              </>
+            )}
+          </span>
+        )}
+        {source === 'file' && error && (
+          <span className={`text-sm ${errorIsQuota ? 'text-zinc-600 dark:text-zinc-400' : 'text-red-600 dark:text-red-400'}`}>
+            {error}
+            {errorIsQuota && (
+              <>
+                {' '}
+                <BillingLink />
+              </>
+            )}
+          </span>
+        )}
       </div>
     </div>
   );
