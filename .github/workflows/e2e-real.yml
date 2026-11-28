@@ -4,7 +4,8 @@
 # stories generated without asking -> edit a title -> Configure & Push opens the link dialog (stop).
 # ~29k tokens, ~$0.015 per run on gpt-4.1-mini (measured).
 #
-#   pull requests into staging / master  ->  against staging (the PR's spec, staging's deployed code)
+#   pull requests into staging / master  ->  against staging (the PR's spec, staging's deployed code),
+#                                            only when the PR changes relevant files (`changes` job)
 #   workflow_call                        ->  from real-ai-release.yml (before a production release)
 #   workflow_dispatch                    ->  on demand, any environment
 #
@@ -67,8 +68,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pull requests run the smoke only when they touch the app, the API, the dependencies, the eval
+  # tooling or this workflow (scripts/ci/relevant-changes.sh); a skipped job counts as passing.
+  # Manual runs and release calls (workflow_call) always run it.
+  changes:
+    name: E2E (real) relevant changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          # The merge commit and its base-branch parent.
+          fetch-depth: 2
+      - name: Changed files
+        id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: >-
+          bash scripts/ci/relevant-changes.sh
+          '^saramsa-ai/'
+          '^backend/app/'
+          '^backend/alembic/' '^backend/alembic\.ini$'
+          '^backend/requirements[^/]*\.txt$'
+          '^backend/eval/'
+          '(^|/)Dockerfile[^/]*$'
+          '^\.github/workflows/e2e-real\.yml$'
+          '^scripts/ci/relevant-changes\.sh$'
+
   smoke:
     name: Real browser smoke (@real)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -125,12 +158,33 @@ jobs:
           cache: npm
           cache-dependency-path: saramsa-ai/package-lock.json
 
-      - name: Install the frontend's dependencies and Chromium
+      - name: Install the frontend's dependencies
         if: steps.config.outputs.configured == 'true'
         working-directory: saramsa-ai
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          echo "PW_VERSION=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PW_VERSION }}-chromium
+
+      - name: Install Chromium
+        if: steps.config.outputs.configured == 'true'
+        working-directory: saramsa-ai
+        env:
+          CACHED: ${{ steps.pw-cache.outputs.cache-hit }}
+        # The browser comes from the cache when it hits; the system libraries (apt) always install.
+        run: |
+          if [ "$CACHED" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
 
       - name: Run the real browser smoke
         if: steps.config.outputs.configured == 'true'

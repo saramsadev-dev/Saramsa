@@ -4,6 +4,8 @@
 # the same features and work items every run) and inline jobs (JOB_RUNNER=inline: no worker).
 # The database is a fresh Postgres service, migrated and seeded with the two e2e accounts.
 # On failure the HTML report, the traces and the API log are uploaded as artifacts.
+# Pull requests that change none of the app / API / migrations / dependencies / images skip the
+# job (the `changes` job). Caches: npm, pip, the Playwright browser and saramsa-ai/.next/cache.
 # The same flow against the REAL model runs in e2e-real.yml (PRs into staging / master) and
 # real-ai-release.yml (before a production release).
 name: E2E
@@ -23,8 +25,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pull requests run the browser suite only when they touch the app, the API, migrations, the
+  # dependencies, the images or this workflow (scripts/ci/relevant-changes.sh). Not a workflow
+  # `paths:` filter: a required check that never starts blocks the merge, a skipped job passes.
+  # Pushes and manual runs always run it.
+  changes:
+    name: E2E relevant changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          # The merge commit and its base-branch parent.
+          fetch-depth: 2
+      - name: Changed files
+        id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: >-
+          bash scripts/ci/relevant-changes.sh
+          '^saramsa-ai/'
+          '^backend/app/'
+          '^backend/alembic/' '^backend/alembic\.ini$'
+          '^backend/requirements[^/]*\.txt$'
+          '(^|/)Dockerfile[^/]*$'
+          '^\.github/workflows/e2e\.yml$'
+          '^scripts/ci/relevant-changes\.sh$'
+
   e2e:
     name: Playwright (chromium)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -108,9 +142,39 @@ jobs:
         working-directory: saramsa-ai
         run: npm ci
 
+      - name: Playwright version
+        id: pw
+        working-directory: saramsa-ai
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+
       - name: Install Playwright Chromium
         working-directory: saramsa-ai
-        run: npx playwright install --with-deps chromium
+        env:
+          CACHED: ${{ steps.pw-cache.outputs.cache-hit }}
+        # The browser comes from the cache when it hits; the system libraries (apt) always install.
+        run: |
+          if [ "$CACHED" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Cache the Next.js build
+        # .next/cache (webpack/SWC caches) lets `next build` rebuild only what changed. Exact key:
+        # same lockfile and sources; otherwise the newest cache for the same lockfile.
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: saramsa-ai/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('saramsa-ai/package-lock.json') }}-${{ hashFiles('saramsa-ai/src/**', 'saramsa-ai/public/**', 'saramsa-ai/next.config.*', 'saramsa-ai/tailwind.config.*', 'saramsa-ai/postcss.config.*', 'saramsa-ai/tsconfig.json') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('saramsa-ai/package-lock.json') }}-
 
       - name: Build and start the app
         working-directory: saramsa-ai

@@ -14,7 +14,7 @@ Saramsa has two kinds of risk, and two families of tests:
 
 | Suite | Family | Model | What it covers | Where | When | Cost / run |
 |---|---|---|---|---|---|---|
-| Backend tests (`backend/app/**/tests`) | SDLC | scripted Azure (`fake_azure`) | API, services, jobs, parsing, permissions, isolation, LLM robustness, the `/health/*` probes | `test.yml` `backend` | every PR + push to master | $0 |
+| Backend tests (`backend/app/**/tests`) | SDLC | scripted Azure (`fake_azure`) | API, services, jobs, parsing, permissions, isolation, LLM robustness, the `/health/*` probes | `test.yml` `backend` (2 shards) + `backend-coverage` | every PR + push to master | $0 |
 | Frontend tests (Vitest + RTL) | SDLC | - | components, hooks, API contract vs `backend-routes.json` | `test.yml` `frontend` | every PR + push to master | $0 |
 | Secret scan (gitleaks) | SDLC | - | new commits | `test.yml` | every PR + push | $0 |
 | E2E, fake LLM (`saramsa-ai/e2e`, Playwright `chromium`) | SDLC | `LLM_PROVIDER=fake` | the whole app in a browser, deterministic features and work items | `e2e.yml` | PRs into master + push | $0 |
@@ -54,6 +54,58 @@ benchmarks ~$23, everything else ~$2.50). A release gate run is ~$3.07. Breakdow
    real browser smoke, all against staging.
 5. **After the deploy**: `usage_report.py` for cost, failure rate and the not-feedback / unmapped
    shares.
+
+## Backend test shards
+
+`test.yml` runs the backend suite as two parallel jobs, **Backend tests (1/2)** and **(2/2)**, each
+with its own Postgres, using [pytest-split](https://pypi.org/project/pytest-split/) and the
+measured per-test durations committed in `backend/.test_durations`. The `duration_based_chunks`
+algorithm cuts the collection order into two contiguous chunks of about equal time, so test modules
+stay together (at most the one module at the cut is split; a module-scoped fixture would then just
+be built once per shard). Tests missing from the file count as the average duration. Each shard
+writes coverage data (`coverage run --parallel-mode`); **Backend coverage gate** combines both, runs
+diff-cover (85% of changed lines), the API route snapshot check and pip-audit, and fails if a shard
+failed. Every shard must pass on its own: a test may not rely on another test's side effects.
+
+Run one shard locally (from `backend/`):
+
+```powershell
+python -m pytest -q -p no:cacheprovider -m "" --splits 2 --group 1 --splitting-algorithm duration_based_chunks --durations-path .test_durations
+```
+
+**Refresh `.test_durations`** when a shard gets more than ~20% slower than the other (the gate's job
+summary has a "Backend shard durations" table; or compare the two jobs' "Run backend tests" step
+times), or after adding or removing a large slow test module. Use the CI runner's timings, not a
+local run (a Windows laptop's relative timings differ: UMAP/numba and the migration tests are much
+slower on the runner). Every shard runs with `--store-durations`, and the gate merges them into the
+artifact **`backend-test-durations`** (`scripts/ci/merge_test_durations.py`):
+
+```powershell
+gh run download <run id> -n backend-test-durations -D $env:TEMP\durations
+Copy-Item $env:TEMP\durations\merged-test-durations.json backend\.test_durations
+git add backend/.test_durations; git commit -m "Tests: refresh shard durations"
+```
+
+A local refresh also works (`python -m pytest -q -p no:cacheprovider -m "" --store-durations
+--durations-path .test_durations` from `backend/`), but it balances for your machine.
+
+Current split (durations from CI run 46142037864, 2026-11-28; 948 tests, 118 s of test time under
+coverage): shard 1 = 467 tests / 59 s (`app/features/analysis` ... part of
+`work_items/tests/test_push_idempotency.py`, incl. `test_cluster_discovery.py` 24 s), shard 2 = 481
+tests / 59 s (the rest of `work_items`, `workspaces`, `app/infrastructure`, `app/tests`:
+`test_route_roles.py` 19 s, `test_migrations.py` 9 s, `test_workspace_isolation.py` 5 s). The two
+modules with module-scoped fixtures (`test_api_contract.py`, `test_workspace_isolation.py`) are in
+shard 2.
+
+## E2E only on relevant changes
+
+`e2e.yml` and `e2e-real.yml` start with a `changes` job (`scripts/ci/relevant-changes.sh`, plain
+`git diff` of the PR's merge commit against its base). On a pull request the browser job runs only
+when it changes `saramsa-ai/**`, `backend/app/**`, `backend/alembic/**`, `backend/requirements*.txt`,
+a `Dockerfile*`, the workflow or the script (`e2e-real` also `backend/eval/**`); `*.md` never counts.
+Otherwise the job is skipped, which a required check treats as passing. Pushes, manual runs and
+release calls always run. There is no workflow-level `paths:` filter on purpose: a required check
+whose workflow never starts blocks the merge.
 
 ## Running the real suites by hand
 
