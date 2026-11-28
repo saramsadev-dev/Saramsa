@@ -1,0 +1,279 @@
+# Reusable: deploy one release (API + worker images by digest, optionally the frontend) to one
+# environment on Azure Container Apps. Called by deploy-staging.yml, promote.yml and rollback.yml.
+#
+# Order (docs/deployment.md):
+#   1. record what runs now (for the automatic revert)
+#   2. production only: Neon restore point (branch pre-<version>)
+#   3. migrations: ONE execution of the migration Container Apps job with the new API image.
+#      If it fails the workflow stops here: nothing was rolled, the old release keeps serving.
+#   4. roll the API and the worker to the new images (new revisions; ACA shifts traffic once a
+#      revision passes its probes)
+#   5. health (/health/ready through the public URL, both revisions ready) + smoke test
+#   6. any failure in 4-5: revert both apps to the images recorded in 1, never the schema
+#   7. frontend on Vercel, only once the API is healthy
+#
+# Everything runs in ONE job so a production deploy needs ONE approval (GitHub Environment
+# `production` with required reviewers) and holds the environment's deploy lock throughout.
+name: Deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment (staging | production)
+        type: string
+        required: true
+      version:
+        description: Release label stored as RELEASE on the apps (git sha or v1.2.3)
+        type: string
+        required: true
+      api_image:
+        description: API image by digest (docker.io/ns/repo@sha256:...)
+        type: string
+        required: true
+      worker_image:
+        description: Worker image by digest
+        type: string
+        required: true
+      git_ref:
+        description: Commit whose frontend is deployed (the release's commit)
+        type: string
+        required: true
+      run_migrations:
+        type: boolean
+        default: true
+      restore_point:
+        description: Create a Neon restore-point branch before migrating
+        type: boolean
+        default: false
+      smoke:
+        type: boolean
+        default: true
+      frontend:
+        description: Deploy the frontend to Vercel after the API is healthy
+        type: boolean
+        default: true
+      vercel_prod:
+        description: vercel deploy --prod (production) instead of a preview + staging alias
+        type: boolean
+        default: false
+      mark_verified:
+        description: Set the commit status deploy/<environment> on success (promote.yml requires deploy/staging)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.FRONTEND_URL || vars.API_BASE_URL }}
+    # One deploy per environment at a time; never cancel one half-way (a cancelled
+    # migration or roll is worse than waiting).
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write   # Azure OIDC
+      statuses: write   # deploy/<environment> commit status
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      API_APP: ${{ vars.ACA_API_APP }}
+      WORKER_APP: ${{ vars.ACA_WORKER_APP }}
+      MIGRATE_JOB: ${{ vars.ACA_MIGRATE_JOB }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      API_IMAGE: ${{ inputs.api_image }}
+      WORKER_IMAGE: ${{ inputs.worker_image }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      # The deploy scripts come from the workflow's own commit (a rollback to an old tag still
+      # uses today's scripts); the frontend is checked out from inputs.git_ref further down.
+      - name: Checkout deploy scripts
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check configuration
+        env:
+          AZ_CLIENT: ${{ secrets.AZURE_CLIENT_ID }}
+          NEED_FRONTEND: ${{ inputs.frontend }}
+          NEED_NEON: ${{ inputs.restore_point }}
+          HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
+          HAS_NEON: ${{ secrets.NEON_API_KEY != '' && vars.NEON_PROJECT_ID != '' }}
+        run: |
+          missing=()
+          for name in AZURE_RESOURCE_GROUP API_APP WORKER_APP MIGRATE_JOB API_BASE_URL; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          [ -n "$AZ_CLIENT" ] || missing+=("secret AZURE_CLIENT_ID")
+          [ "$NEED_FRONTEND" != true ] || [ "$HAS_VERCEL" = true ] || missing+=("secrets VERCEL_TOKEN/VERCEL_ORG_ID/VERCEL_PROJECT_ID")
+          [ "$NEED_NEON" != true ] || [ "$HAS_NEON" = true ] || missing+=("secret NEON_API_KEY / var NEON_PROJECT_ID")
+          case "$API_IMAGE$WORKER_IMAGE" in *@sha256:*@sha256:*) ;; *) missing+=("images must be pinned by digest") ;; esac
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error title=Environment %s not configured::missing %s\n' "${{ inputs.environment }}" "${missing[*]}"
+            echo "See docs/deployment.md, 'GitHub configuration'."
+            exit 1
+          fi
+          echo "Deploying $VERSION"; echo "  API    $API_IMAGE"; echo "  worker $WORKER_IMAGE"
+
+      - name: Azure login (OIDC)
+        uses: azure/login@a65d910e8af852a8061c627c456678983e180302 # v2.2.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Azure CLI containerapp extension
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
+          az extension add --name containerapp --upgrade --only-show-errors
+
+      - name: Record the running release
+        id: prev
+        run: |
+          api=$(bash scripts/ci/aca.sh current-image "$API_APP")
+          worker=$(bash scripts/ci/aca.sh current-image "$WORKER_APP")
+          release=$(bash scripts/ci/aca.sh current-release "$API_APP")
+          { echo "api_image=$api"; echo "worker_image=$worker"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+          echo "Running now: release '${release}'"; echo "  API    $api"; echo "  worker $worker"
+
+      - name: Neon restore point (pre-${{ inputs.version }})
+        if: inputs.restore_point
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_PARENT_BRANCH_ID: ${{ vars.NEON_PARENT_BRANCH_ID }}
+        run: bash scripts/ci/neon-restore-point.sh "pre-$VERSION"
+
+      - name: Run migrations (one job execution, before rolling)
+        if: inputs.run_migrations
+        run: bash scripts/ci/aca.sh migrate "$MIGRATE_JOB" "$API_IMAGE"
+
+      - name: Roll the API
+        id: roll_api
+        run: bash scripts/ci/aca.sh deploy "$API_APP" "$API_IMAGE" "$VERSION"
+
+      - name: Roll the worker
+        id: roll_worker
+        run: bash scripts/ci/aca.sh deploy "$WORKER_APP" "$WORKER_IMAGE" "$VERSION"
+
+      - name: Health check (/health/ready)
+        run: bash scripts/ci/wait-http.sh "${API_BASE_URL%/}/health/ready" 20 15
+
+      - name: Smoke test
+        if: inputs.smoke
+        env:
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: bash scripts/ci/smoke.sh "$API_BASE_URL"
+
+      - name: Backend healthy
+        id: backend_ok
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      # Any failure after the roll started (and before the backend was declared healthy):
+      # put back the images recorded above. Only code is reverted, never the schema: the
+      # migration that ran is expand-only (Migration safety check), so the old code runs on it.
+      - name: Revert API + worker to the previous release
+        id: revert
+        if: failure() && steps.roll_api.outcome != 'skipped' && steps.backend_ok.outcome != 'success'
+        env:
+          PREV_API: ${{ steps.prev.outputs.api_image }}
+          PREV_WORKER: ${{ steps.prev.outputs.worker_image }}
+          PREV_RELEASE: ${{ steps.prev.outputs.release }}
+        run: |
+          echo "::warning title=Auto-revert::deploy of $VERSION failed; reverting to '${PREV_RELEASE}'"
+          status=0
+          bash scripts/ci/aca.sh deploy "$API_APP" "$PREV_API" "${PREV_RELEASE:-reverted}" || status=1
+          bash scripts/ci/aca.sh deploy "$WORKER_APP" "$PREV_WORKER" "${PREV_RELEASE:-reverted}" || status=1
+          bash scripts/ci/wait-http.sh "${API_BASE_URL%/}/health/ready" 12 15 || status=1
+          if [ "$status" != 0 ]; then
+            echo "::error title=Revert failed::the previous release is NOT healthy. Follow the rollback runbook in docs/deployment.md now."
+          fi
+          {
+            echo "## Deploy of \`$VERSION\` to ${{ inputs.environment }} FAILED and was reverted"
+            echo "- API back on \`$PREV_API\`"
+            echo "- Worker back on \`$PREV_WORKER\`"
+            echo "- Migrations that already ran stay applied (expand-only); the schema is not downgraded."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      # ── Frontend (Vercel), only after the API is healthy ──────────────────────────
+      - name: Checkout the release's frontend
+        if: inputs.frontend
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.git_ref }}
+          path: release
+          persist-credentials: false
+
+      - name: Set up Node 20
+        if: inputs.frontend
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: '20'
+
+      - name: Deploy the frontend to Vercel
+        id: frontend
+        if: inputs.frontend
+        working-directory: release
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_CLI_VERSION: ${{ vars.VERCEL_CLI_VERSION || '39' }}
+          VERCEL_PROD: ${{ inputs.vercel_prod }}
+          STAGING_ALIAS: ${{ vars.VERCEL_STAGING_ALIAS }}
+          # Baked into the build: this environment's API.
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          npm install --global --no-fund --no-audit "vercel@$VERCEL_CLI_VERSION"
+          if [ "$VERCEL_PROD" = true ]; then
+            vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+            vercel build --prod --token "$VERCEL_TOKEN"
+            url=$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")
+          else
+            vercel pull --yes --environment=preview --git-branch=staging --token "$VERCEL_TOKEN"
+            vercel build --token "$VERCEL_TOKEN"
+            url=$(vercel deploy --prebuilt --token "$VERCEL_TOKEN")
+            if [ -n "$STAGING_ALIAS" ]; then
+              vercel alias set "$url" "$STAGING_ALIAS" --token "$VERCEL_TOKEN"
+            fi
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Frontend deployed: $url"
+
+      - name: Mark the commit as deployed to ${{ inputs.environment }}
+        if: inputs.mark_verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.git_ref }}
+          ENV_NAME: ${{ inputs.environment }}
+        run: |
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state=success -f context="deploy/$ENV_NAME" \
+            -f description="$VERSION healthy and smoke-tested on $ENV_NAME" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Summary
+        if: success()
+        env:
+          FRONTEND_URL: ${{ steps.frontend.outputs.url }}
+          PREV_RELEASE: ${{ steps.prev.outputs.release }}
+        run: |
+          {
+            echo "## Deployed \`$VERSION\` to ${{ inputs.environment }}"
+            echo "| | |"; echo "|---|---|"
+            echo "| API | \`$API_IMAGE\` |"
+            echo "| Worker | \`$WORKER_IMAGE\` |"
+            echo "| Migrations | ${{ inputs.run_migrations && 'applied' || 'not run' }} |"
+            echo "| Frontend | ${FRONTEND_URL:-not deployed} |"
+            echo "| Previous release | \`${PREV_RELEASE:-unknown}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

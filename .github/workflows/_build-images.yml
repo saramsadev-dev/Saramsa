@@ -1,0 +1,120 @@
+# Reusable: build the API and worker images ONCE per commit and push them to Docker Hub.
+#
+# Tags: :<git-sha> only (never :latest). Release tags (:v1.2.3) are added later by
+# promote.yml to the very same digest, without rebuilding.
+# Outputs are digest references (docker.io/<ns>/<repo>@sha256:...), which is what the deploy
+# workflows run, so what reaches production is byte-for-byte what passed staging.
+# The digests are also recorded as commit statuses (image/api, image/worker) so promote.yml
+# can find them from the release tag's commit.
+#
+# Called by deploy-staging.yml. Needs repo secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN and
+# (optional) repo vars DOCKERHUB_NAMESPACE, API_IMAGE_NAME, WORKER_IMAGE_NAME, BASE_IMAGE_NAME.
+name: Build images (reusable)
+
+on:
+  workflow_call:
+    outputs:
+      api_image:
+        description: API image by digest
+        value: ${{ jobs.build.outputs.api_image }}
+      worker_image:
+        description: Worker image by digest
+        value: ${{ jobs.build.outputs.worker_image }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build API + worker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # A newer push to the same ref makes this build pointless: cancel it.
+    concurrency:
+      group: build-images-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      statuses: write  # record the image digests on the commit
+    env:
+      NS: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}
+      API_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.API_IMAGE_NAME || 'saramsa-api' }}
+      WORKER_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.WORKER_IMAGE_NAME || 'saramsa-worker' }}
+      BASE_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.BASE_IMAGE_NAME || 'saramsa-api-base' }}
+    outputs:
+      api_image: ${{ steps.digests.outputs.api_image }}
+      worker_image: ${{ steps.digests.outputs.worker_image }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Same hash as the legacy App Service workflows: the dependency layer is rebuilt only
+      # when backend/requirements.txt or Dockerfile.api-base change.
+      - name: Base image (reuse or build)
+        id: base
+        run: |
+          hash=$(sha256sum backend/requirements.txt Dockerfile.api-base | sha256sum | cut -d' ' -f1)
+          base="$BASE_REPO:$hash"
+          echo "image=$base" >> "$GITHUB_OUTPUT"
+          if docker buildx imagetools inspect "$base" > /dev/null 2>&1; then
+            echo "Reusing $base"
+          else
+            docker build --pull -t "$base" -f Dockerfile.api-base .
+            docker push "$base"
+          fi
+
+      # Re-running the pipeline for the same commit must not produce a second, different image
+      # under the same :<sha> tag (statuses and staging would point at different digests).
+      - name: Build and push API + worker (:${{ github.sha }})
+        env:
+          BASE_IMAGE: ${{ steps.base.outputs.image }}
+        run: |
+          for kind in api worker; do
+            if [ "$kind" = api ]; then repo="$API_REPO"; file=Dockerfile.api; else repo="$WORKER_REPO"; file=Dockerfile.worker; fi
+            ref="$repo:$GITHUB_SHA"
+            if docker buildx imagetools inspect "$ref" > /dev/null 2>&1; then
+              echo "$ref already exists: not rebuilding"
+              continue
+            fi
+            docker build \
+              --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              -t "$ref" -f "$file" .
+            docker push "$ref"
+          done
+
+      - name: Resolve digests
+        id: digests
+        run: |
+          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest; }
+          api="docker.io/$API_REPO@$(digest "$API_REPO:$GITHUB_SHA")"
+          worker="docker.io/$WORKER_REPO@$(digest "$WORKER_REPO:$GITHUB_SHA")"
+          case "$api$worker" in *@sha256:*@sha256:*) ;; *) echo "::error::could not resolve digests ($api, $worker)"; exit 1 ;; esac
+          { echo "api_image=$api"; echo "worker_image=$worker"; } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Images for \`$GITHUB_SHA\`"
+            echo "- API: \`$api\`"
+            echo "- Worker: \`$worker\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record digests on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_IMAGE: ${{ steps.digests.outputs.api_image }}
+          WORKER_IMAGE: ${{ steps.digests.outputs.worker_image }}
+        run: |
+          for pair in "image/api=$API_IMAGE" "image/worker=$WORKER_IMAGE"; do
+            context="${pair%%=*}"; image="${pair#*=}"
+            gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+              -f state=success -f context="$context" -f description="${image##*@}" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          done
