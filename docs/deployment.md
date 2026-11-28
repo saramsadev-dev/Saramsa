@@ -222,8 +222,9 @@ staging can never eat production's compute hours, storage or branch slots.
 |---|---|---|---|
 | `saramsa-prod` | default branch (production) + `pre-<version>` | real | before every production migration; the newest 3 are kept |
 | `saramsa-staging` | default branch only | empty schema (migrations) + anonymised demo seed | none |
+| `saramsa-dev` (`weathered-mountain-53417460`) | `main` (default, empty) + per-developer branches (e.g. `dev`) | developers' own test data | none; not used by the pipeline |
 
-1. Both projects exist (created 2026-11-28 in the Neon org **Saramsa**, `org-lively-tooth-99508927`, region **AWS ap-southeast-1 (Singapore)**, Postgres 18): `saramsa-staging` = `divine-surf-07878104`, `saramsa-prod` = `divine-salad-36519208`, each with default branch `main`. The existing project `saramsa-ai-agent` (`weathered-mountain-53417460`) is left untouched until the Django → v1 data migration. To recreate: `neon projects create --org-id org-lively-tooth-99508927 --name <name> --region-id aws-ap-southeast-1 --pg-version 18`. Keep the Container Apps in the same region. In each, copy the **pooled**
+1. Both projects exist (created 2026-11-28 in the Neon org **Saramsa**, `org-lively-tooth-99508927`, region **AWS ap-southeast-1 (Singapore)**, Postgres 18): `saramsa-staging` = `divine-surf-07878104`, `saramsa-prod` = `divine-salad-36519208`, each with default branch `main`. To recreate: `neon projects create --org-id org-lively-tooth-99508927 --name <name> --region-id aws-ap-southeast-1 --pg-version 18`. Keep the Container Apps in the same region. In each, copy the **pooled**
    connection string of the default branch (host `...-pooler...neon.tech`) into that
    environment's vault as `database-url`. The app derives the direct endpoint for migrations
    itself (`app.core.db.direct_database_url`).
@@ -435,16 +436,15 @@ Decide by symptom; act in this order.
 
 ## Django -> v1 cutover checklist
 
-The v1 backend replaces the Django backend that `master` deploys to App Service today.
+The v1 backend replaces the Django backend that `master` deploys to App Service today. Saramsa
+is not live yet, so this is a go-live, not a data migration: no user data moves across.
 
 Before
 - [ ] Staging on Container Apps green for at least a week of normal use; e2e and smoke green.
 - [ ] Production Container Apps environment created (phases 1-2), Key Vault filled, custom domain
       `api.saramsa.ai` (or a new host) bound, Hatchet production tenant, Neon production branch.
-- [ ] **Data migration plan: TBD.** The v1 schema is designed fresh (`backend/docs/revamp-naming.md`)
-      and is not compatible with the Django database. Decide: fresh start with re-onboarding, or an
-      ETL from the Django DB (users, workspaces/organizations, projects, integrations, feedback)
-      written, rehearsed on a copy and timed.
+- [x] **No data migration.** Saramsa is not live yet (decided 2026-11-28), so production starts
+      empty on `saramsa-prod`; the first production deploy builds the schema with migrations.
 - [ ] Stripe webhook endpoint, Slack OAuth redirect URI, email sender, OAuth callback URLs updated
       for the new API host (`backend/docs/api-migration.md`).
 - [ ] Rehearse the whole cutover on staging, including the rollback.
@@ -454,7 +454,7 @@ During (freeze window)
 - [ ] Put the Django app in maintenance / read-only mode (stop the Celery worker, block writes).
 - [ ] Keep the old database **read-only** and untouched (Neon: protect the branch or revoke
       write grants); it is the fallback.
-- [ ] Run the data migration (if any), then promote the first release (`v1.0.0`).
+- [ ] Promote the first release (`v1.0.0`) onto the empty `saramsa-prod`.
 - [ ] Switch DNS / the frontend's `NEXT_PUBLIC_API_BASE_URL` to the new API; Vercel `--prod` deploy
       comes from the promote.
 - [ ] Smoke test as real users (login, project, upload, analysis, work items, push).
