@@ -10,6 +10,9 @@
 # (a re-run of the same release) a suffix is added. Prints the branch id and name; writes
 # `branch_id` and `branch_name` to $GITHUB_OUTPUT when set. The API key is never echoed.
 #
+# _deploy.yml then runs neon_prune_restore_points.py (keep the newest 3 pre-* branches; the
+# Neon free plan allows 10 branches per project).
+#
 # Recovery from this branch is manual and a last resort: docs/deployment.md, "Neon restore".
 set -euo pipefail
 

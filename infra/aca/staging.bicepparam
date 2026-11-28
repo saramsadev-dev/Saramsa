@@ -37,7 +37,7 @@ param appEnv = [
 // Key Vault secret names -> environment variables. Every secret listed must exist in the vault
 // before deployApps=true (a missing one fails the revision).
 param secretEnv = [
-  { envName: 'DATABASE_URL', secretName: 'database-url' } // Neon branch "staging"
+  { envName: 'DATABASE_URL', secretName: 'database-url' } // Neon project saramsa-staging, default branch, pooled URL
   { envName: 'SECRET_KEY', secretName: 'secret-key' }
   { envName: 'HATCHET_CLIENT_TOKEN', secretName: 'hatchet-client-token' } // Hatchet Cloud tenant saramsa-staging
   { envName: 'AZURE_OPENAI_API_KEY', secretName: 'azure-openai-api-key' }

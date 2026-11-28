@@ -39,7 +39,7 @@ param appEnv = [
 ]
 
 param secretEnv = [
-  { envName: 'DATABASE_URL', secretName: 'database-url' } // Neon production branch
+  { envName: 'DATABASE_URL', secretName: 'database-url' } // Neon project saramsa-prod, default branch, pooled URL
   { envName: 'SECRET_KEY', secretName: 'secret-key' } // rotating it disconnects every integration
   { envName: 'HATCHET_CLIENT_TOKEN', secretName: 'hatchet-client-token' } // Hatchet Cloud tenant saramsa-production
   { envName: 'AZURE_OPENAI_API_KEY', secretName: 'azure-openai-api-key' }
