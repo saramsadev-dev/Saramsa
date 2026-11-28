@@ -293,6 +293,7 @@ jobs:
           {
             echo "## AI quality ($TAG: $DATASETS, repeat $REPEAT)"
             [ -f prompt_regression.json ] && python -c "import json; u = json.load(open('prompt_regression.json'))['usage']; print(f\"Prompt regression: {u['calls']} calls, {u['total_tokens']} tokens, \${u['cost_usd']}\")"
+            [ -f prompt_regression.json ] && python -c "import json; i = json.load(open('prompt_regression.json')).get('injection') or {}; print(f\"Injection: {i.get('resisted')}/{i.get('n')} resisted = {i.get('resisted_by_model')} by the model + {i.get('content_filtered')} refused by the Azure content filter {i.get('content_filtered_cases') or ''}\")"
             [ -f gate.md ] && { echo "### Quality gate (non-ok rows and means)"; cat gate.md; }
             [ -f eval/results/$TAG/report.md ] && cat eval/results/$TAG/report.md
             [ -f eval/results/$TAG/variance.md ] && cat eval/results/$TAG/variance.md
