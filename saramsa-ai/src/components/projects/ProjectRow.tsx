@@ -188,7 +188,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
                   setMenu('closed');
                   onEdit();
                 }}
-                className="block w-full px-3 py-1.5 text-left text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/80"
+                className="block w-full px-3 py-1.5 text-left text-zinc-700 outline-none transition hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:focus-visible:bg-zinc-800/80"
               >
                 Edit
               </button>
@@ -198,7 +198,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
                 type="button"
                 role="menuitem"
                 onClick={() => setMenu('confirm')}
-                className="block w-full px-3 py-1.5 text-left text-red-600 transition hover:bg-zinc-100 dark:text-red-400 dark:hover:bg-zinc-800/80"
+                className="block w-full px-3 py-1.5 text-left text-red-600 outline-none transition hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:text-red-400 dark:hover:bg-zinc-800/80 dark:focus-visible:bg-zinc-800/80"
               >
                 Delete
               </button>

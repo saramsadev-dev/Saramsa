@@ -38,7 +38,7 @@ const rowList = 'divide-y divide-zinc-200 dark:divide-zinc-700';
 
 function RunningRow({ run, now, onOpen }: { run: RunActivity; now: number; onOpen: () => void }) {
   return (
-    <Link href={runHref(run)} onClick={onOpen} className={row}>
+    <Link href={runHref(run)} role="menuitem" onClick={onOpen} className={row}>
       <span className="mt-1">
         <Spinner />
       </span>
@@ -62,7 +62,7 @@ function RecentRow({ run, now, onOpen }: { run: RunActivity; now: number; onOpen
   else if (run.status === 'cancelled') detail = <>{runName(run.name, run.displayNumber)}, cancelled</>;
   else detail = runName(run.name, run.displayNumber);
   return (
-    <Link href={runHref(run)} onClick={onOpen} className={row}>
+    <Link href={runHref(run)} role="menuitem" onClick={onOpen} className={row}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">{run.projectName}</span>
         <span className="mt-0.5 block truncate text-xs text-zinc-600 dark:text-zinc-400">{detail}</span>
