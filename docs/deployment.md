@@ -52,7 +52,7 @@ the owner sets up once, the release process and the rollback runbook. Everything
 | Database | local Postgres | Neon project `saramsa-staging` (default branch) | Neon project `saramsa-prod` (default branch) |
 | Data | anything | empty schema + `seed-demo` (synthetic) | real |
 | Restore point | - | - | Neon branch `pre-<version>` before every migration; newest 3 kept |
-| Hatchet | inline jobs | Hatchet Cloud tenant `saramsa-staging` | tenant `saramsa-production` |
+| Hatchet | inline jobs | Hatchet Cloud, shared tenant, no namespace | the same tenant for now, namespace `prod_` (`HATCHET_CLIENT_NAMESPACE`); target: its own tenant `saramsa-production` |
 | Web min replicas | - | 0 (scale to zero) | - (no web app yet; 1 once it moves) |
 | Frontend | `npm run dev` | web Container App `vars.ACA_WEB_APP` (Vercel only if `vars.STAGING_FRONTEND_VERCEL=true`) | Vercel production (`agent.saramsa.ai`) |
 | Images (ACR) | - | `saramsa-backend`/`saramsa-web` `:<git-sha>` by digest | the same backend digest, also tagged `:v1.2.3` (web too) |
@@ -109,8 +109,9 @@ One job, so production needs one approval and holds the environment lock through
 7. `/health/ready?deep=1` (always queries the database) through the public URL, then
    `scripts/ci/smoke.sh` (health, 401 on an anonymous
    `/api/v1/me`, and with `SMOKE_EMAIL`/`SMOKE_PASSWORD`: login, `/me`, `/workspaces`; read-only).
-8. Any failure in 6-7: **auto-revert** both apps to the images from step 3 and re-check health.
-   Code only; the schema is never downgraded.
+8. Any failure in 6-7, and a cancelled run or job timeout during them: **auto-revert** both apps
+   to the images from step 3 and re-check health. Code only; the schema is never downgraded.
+   (After a cancel GitHub gives the remaining steps about 5 minutes: check the apps afterwards.)
 9. Frontend, only now that the API is healthy: the web Container App (`vars.ACA_WEB_APP`, staging)
    to the web image, checked on `/login/` and `/runtime-config.js`; a failure reverts the web app
    alone. Then Vercel when `vercel` is set (production). A failed frontend deploy does not revert
@@ -129,6 +130,12 @@ The containers start with `RUN_MIGRATIONS_ON_STARTUP=false` (set by the Bicep), 
 |---|---|---|
 | `staging` | none | branch `staging` |
 | `production` | **Required reviewers** (at least 1, e.g. the product owner + a tech lead); "Prevent self-review" on; optional wait timer | tags `v*` (and branch `staging` for manual promote/rollback dispatches) |
+
+State on 2026-11-29 (to be brought in line with the table): `production` has one reviewer, "Prevent
+self-review" is **off** and only tags `v*` are allowed, so a rollback or manual promote must be
+dispatched from a `v*` tag (`gh workflow run rollback.yml --ref v1.2.3 ...`), not from a branch.
+`rollback.yml` and `promote.yml` can only be dispatched once they exist on the default branch
+(`master`).
 
 Reviewers are configured in the GitHub UI only; the workflows simply reference the environment.
 Rollbacks of production use the same environment, so they need the same approval: keep at least
@@ -316,7 +323,7 @@ grant):
 
 | | API | worker | web | ≈ per month |
 |---|---|---|---|---|
-| production | min 1, 1 vCPU / 2Gi | min 1, 0.5 vCPU / 1Gi | (Vercel; min 1, 0.25 / 0.5Gi when moved) | **$28-35** |
+| production | min 1, 0.5 vCPU / 1Gi | min 1, 0.5 vCPU / 1Gi | (Vercel; min 1, 0.25 / 0.5Gi when moved) | **$28-35** |
 | staging | min 0, 0.5 / 1Gi | min 1, 0.5 / 1Gi | min 0, 0.25 / 0.5Gi | **~$12** (the worker) |
 | shared | ACR Basic (10 GB included) | | | ~$5 |
 
@@ -401,12 +408,18 @@ staging can never eat production's compute hours, storage or branch slots.
 
 ### 3. Hatchet Cloud
 
-1. One tenant per environment (`saramsa-staging`, `saramsa-production`) so staging jobs never
-   reach production workers.
+1. Target: one tenant per environment (`saramsa-staging`, `saramsa-production`) so staging jobs
+   never reach production workers. **Today both environments share one tenant**; production is
+   separated only by `HATCHET_CLIENT_NAMESPACE=prod_` (`infra/aca/production.bicepparam`). A
+   tenant token is not limited to a namespace: move production to its own tenant before go-live.
 2. In each tenant create an API token; store it as `hatchet-client-token` in that environment's
    vault. The worker registers itself; there is no workflow config to deploy.
 3. Worker health: `HATCHET_CLIENT_WORKER_HEALTHCHECK_ENABLED=true` on port 8000 (image default
    and Bicep); the Container Apps startup and liveness probes call `/health`.
+4. Deploys and running jobs: a deploy replaces the worker replica. The Bicep gives it
+   `workerTerminationGraceSeconds` (600 s, the Container Apps maximum) between SIGTERM and
+   SIGKILL; a job that runs longer is killed and only comes back if it has retries. Applies after
+   the next run of `infra/aca/main.bicep` for the environment.
 
 ### 4. Vercel
 
@@ -482,6 +495,10 @@ Migrations run before the new code and the previous release keeps running on the
   the previous tag's tests, run `python -m app.cli migrate` with the new migrations and run
   `pytest` with `TEST_SCHEMA=migrated`. Cost: one extra backend test run (~10 min) per PR that
   touches migrations.
+* `app.cli migrate` sets `lock_timeout` (`MIGRATION_DDL_LOCK_TIMEOUT`, default `10s`) for the
+  migration session: DDL that cannot get its lock in time fails the migration (nothing applied,
+  nothing rolled; re-run the deploy) instead of queueing behind a long transaction and blocking
+  every query of the release that is still serving.
 * Never downgrade automatically. `alembic downgrade` is not part of any workflow.
 
 ## Rollback runbook
@@ -523,7 +540,8 @@ Decide by symptom; act in this order.
 * Azure login is OIDC (`azure/login@v2` with federated credentials); no client secrets.
 * Third-party actions are pinned to full commit SHAs with the version as a comment:
   `actions/checkout` v4.2.2, `actions/setup-python` v5.3.0, `actions/setup-node` v4.1.0,
-  `actions/upload-artifact` v4.4.3, `actions/cache` v4.1.2, `actions/github-script` v7.0.1,
+  `actions/upload-artifact` v4.4.3, `actions/download-artifact` v4.1.8, `actions/cache` v4.3.0,
+  `actions/github-script` v7.0.1,
   `azure/login` v2.2.0, `docker/login-action` v3.3.0. The SHAs were filled in from the known
   release commits without network access: **run `scripts/ci/verify-action-pins.sh` before
   merging** and let Dependabot (`github-actions` ecosystem) keep them current.
@@ -551,12 +569,13 @@ Decide by symptom; act in this order.
   commit) with that token persisted in `.git/config`. Nothing used the checkout or the write
   scopes. Now: `contents: read` + `actions: read`, no checkout, and it only runs for failed
   **push** runs of this repository's `master`/`staging` (not PR runs, not forks), or manually.
+* Dependabot (`.github/dependabot.yml`): weekly pull requests into `staging` for `github-actions`,
+  `docker` (base images), `pip` (`backend/`) and `npm` (`saramsa-ai/`).
 * TODO:
   * pin `python:3.11-slim` / `node:20-alpine` by digest in `Dockerfile.backend` / `Dockerfile.web`
     (and have Dependabot `docker` bump them);
   * pin `vars.VERCEL_CLI_VERSION` to an exact version;
   * pin `postgres:16-alpine` service images by digest;
-  * add Dependabot config for `github-actions`, `docker`, `pip`, `npm`;
   * image scanning (Trivy/Grype) in `_build-images.yml`, signing (cosign) and SBOM/provenance
     attestations (the build sets `--provenance=false --sbom=false` until then);
   * delete `Dockerfile.api`, `Dockerfile.worker`, `Dockerfile.api-base` and the Docker Hub secrets
