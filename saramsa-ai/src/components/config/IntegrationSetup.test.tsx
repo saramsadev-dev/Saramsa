@@ -1,4 +1,4 @@
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -313,5 +313,52 @@ describe('IntegrationSetup', () => {
     await waitFor(() => expect(screen.queryByText('Checking…')).not.toBeInTheDocument())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByLabelText('API key')).toBeInTheDocument()
+  })
+
+  describe('?returnTo=', () => {
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    const connectLinear = async () => {
+      serve((m, p) => {
+        if (m === 'get' && p === '/integrations') return page([])
+        if (m === 'post' && p === '/integrations') return account('linear', 'Acme (Linear)')
+      })
+      const user = userEvent.setup()
+      render(<IntegrationSetup />)
+      await user.click(await screen.findByRole('button', { name: 'Connect Linear' }))
+      await user.type(screen.getByLabelText('API key'), 'lin_api_x')
+      await user.click(screen.getByRole('button', { name: 'Connect' }))
+      return user
+    }
+
+    test('after connecting, it goes straight back to returnTo', async () => {
+      const back = '/projects/p1/dashboard?tab=user-stories&push=1'
+      window.history.replaceState(null, '', `/config?tool=linear&returnTo=${encodeURIComponent(back)}`)
+      await connectLinear()
+      await waitFor(() => expect(pushMock).toHaveBeenCalledWith(back))
+      expect(pushMock).toHaveBeenCalledTimes(1)
+    })
+
+    test('Skip also returns to returnTo', async () => {
+      window.history.replaceState(null, '', '/config?returnTo=%2Fprojects%2Fp1%2Fdashboard')
+      serve((m, p) => (m === 'get' && p === '/integrations' ? page([]) : undefined))
+      const user = userEvent.setup()
+      render(<IntegrationSetup />)
+      await screen.findByRole('button', { name: 'Connect Jira' })
+      await user.click(screen.getByRole('button', { name: 'Skip' }))
+      expect(pushMock).toHaveBeenCalledWith('/projects/p1/dashboard')
+    })
+
+    test.each(['https://evil.example/x', '//evil.example/x', '/\\evil.example', 'javascript:alert(1)'])(
+      'an off-site returnTo (%s) is ignored',
+      async (bad) => {
+        window.history.replaceState(null, '', `/config?tool=linear&returnTo=${encodeURIComponent(bad)}`)
+        const user = await connectLinear()
+        expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+        expect(pushMock).not.toHaveBeenCalled()
+        await user.click(screen.getByRole('button', { name: 'Continue' }))
+        expect(pushMock).toHaveBeenCalledWith('/')
+      },
+    )
   })
 })

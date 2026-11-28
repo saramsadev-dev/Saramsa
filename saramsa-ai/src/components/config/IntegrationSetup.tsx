@@ -7,6 +7,7 @@ import { cn } from '@/components/ui/utils';
 import { getApiErrorMessage } from '@/lib/apiRequest';
 import { forceUnlockBodyScroll } from '@/lib/bodyScrollLock';
 import type { WorkProvider } from '@/lib/providers';
+import { safeReturnTo } from '@/lib/safeReturnTo';
 import {
   connectIntegration,
   listAsanaWorkspaces,
@@ -16,7 +17,7 @@ import {
 } from '@/store/features/integrations/integrationsSlice';
 import styles from './IntegrationSetup.module.css';
 
-/** Where Skip and Continue lead. */
+/** Where Skip and Continue lead when no `?returnTo=` was given. */
 const NEXT_ROUTE = '/';
 
 type FieldName = 'domain' | 'email' | 'organization' | 'token';
@@ -242,6 +243,8 @@ export function IntegrationSetup() {
   const [workspaceGid, setWorkspaceGid] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // ?returnTo=<same-origin path> (e.g. from Configure & Push): where to go once a tool is connected.
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const radioRefs = useRef<Partial<Record<WorkProvider, HTMLButtonElement | null>>>({});
   const firstInputRef = useRef<HTMLInputElement | null>(null);
   // The tool on screen right now, so a reply to an earlier tool's request can't
@@ -255,7 +258,9 @@ export function IntegrationSetup() {
   useEffect(() => {
     forceUnlockBodyScroll();
     // ?tool=<provider> (from Settings > Work item tools) picks the tool to show.
-    const requested = new URLSearchParams(window.location.search).get('tool');
+    const query = new URLSearchParams(window.location.search);
+    const requested = query.get('tool');
+    setReturnTo(safeReturnTo(query.get('returnTo')));
     const preselected = (ORDER as string[]).includes(requested ?? '') ? (requested as WorkProvider) : null;
     if (preselected) setCurrent(preselected);
     let cancelled = false;
@@ -346,6 +351,7 @@ export function IntegrationSetup() {
       if (currentRef.current !== provider) return;
       setOpen(false);
       resetForm();
+      if (returnTo) router.push(returnTo);
     } catch (err) {
       if (currentRef.current === provider) setError(getApiErrorMessage(err, 'Could not connect.'));
     } finally {
@@ -363,7 +369,7 @@ export function IntegrationSetup() {
       <header className="absolute right-4 top-4 z-10 sm:right-6">
         <button
           type="button"
-          onClick={() => router.push(NEXT_ROUTE)}
+          onClick={() => router.push(returnTo ?? NEXT_ROUTE)}
           className="text-sm text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-300"
         >
           Skip
@@ -457,7 +463,7 @@ export function IntegrationSetup() {
                     (account ? (
                       <button
                         type="button"
-                        onClick={() => router.push(NEXT_ROUTE)}
+                        onClick={() => router.push(returnTo ?? NEXT_ROUTE)}
                         className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]"
                       >
                         Continue
