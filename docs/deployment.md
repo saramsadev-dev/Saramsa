@@ -327,7 +327,10 @@ staging can never eat production's compute hours, storage or branch slots.
 1. Environments `staging` and `production` with the variables/secrets above; required reviewers
    on `production`.
 2. Branch protection on `staging` and `master`: require the checks of `Tests` (Frontend tests,
-   Backend tests, Secret scan, Migration safety, Previous release compatibility) and `E2E`.
+   Backend coverage gate, Secret scan, Migration safety, Previous release compatibility) and `E2E`
+   (Playwright (chromium); skipped, i.e. passing, when a PR changes nothing it tests). The backend
+   runs as `Backend tests (1/2)` / `(2/2)`; the coverage gate fails when either shard fails, so
+   requiring the gate is enough (requiring the shards too is fine).
 3. Tag protection (rulesets): only maintainers may create `v*` tags.
 4. Run `scripts/ci/verify-action-pins.sh` once to confirm the pinned action SHAs (see Security).
 

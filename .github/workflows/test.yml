@@ -9,7 +9,8 @@
 # (admin merge bypassing review, branch-rule misconfiguration, etc.).
 #
 # Jobs run in parallel — frontend (lint, API contract, vitest), backend
-# (pytest, FastAPI, changed-lines coverage), a secret scan, migration safety
+# (pytest in 2 shards, then one coverage gate: combined coverage,
+# changed-lines coverage, route snapshot), a secret scan, migration safety
 # (contract operations in new Alembic migrations) and previous-release
 # compatibility (the last v* release against the new schema). Any failure
 # marks the PR red. Once branch protection is configured to require these
@@ -110,17 +111,28 @@ jobs:
           exit $status
 
   # ──────────────────────────────────────────────────────────────────
-  # Backend tests (pytest)
+  # Backend tests (pytest), in 2 parallel shards
   #
   # Runs against a PostgreSQL service container (app/conftest.py creates the
   # test database and the schema from the SQLAlchemy models, and empties
   # every table after each test). Jobs run inline (JOB_RUNNER=inline), so no
   # other services are needed. -m "" includes the tests marked slow.
+  #
+  # pytest-split divides the suite by the measured per-test durations in
+  # backend/.test_durations. duration_based_chunks cuts the collection order
+  # into contiguous chunks, so modules stay together (at most one module per
+  # boundary is split). Each shard uploads its coverage data; the "Backend
+  # coverage gate" job combines them. Refreshing the durations:
+  # docs/testing.md -> Backend test shards.
   # ──────────────────────────────────────────────────────────────────
   backend:
-    name: Backend tests
+    name: Backend tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     # Tests run against a real PostgreSQL (JSONB, partial unique indexes);
     # app/conftest.py creates the test database and the schema from the models.
     services:
@@ -143,9 +155,6 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          # Full history so diff-cover can diff against the PR's base branch.
-          fetch-depth: 0
 
       - name: Set up Python 3.11
         uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
@@ -158,7 +167,77 @@ jobs:
             backend/requirements.test.txt
 
       - name: Install dependencies
-        # requirements.test.txt = requirements.txt (the prod set) + pytest and coverage.
+        # requirements.test.txt = requirements.txt (the prod set) + pytest, coverage, pytest-split.
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.test.txt
+
+      - name: Run backend tests with coverage (shard ${{ matrix.shard }} of 2)
+        env:
+          TEST_DATABASE_URL: postgresql://saramsa:saramsa@localhost:5432/saramsa_test
+        # --parallel-mode writes .coverage.<host>.<pid>.<random>; the gate job combines them.
+        run: >-
+          coverage run --parallel-mode --source=. -m pytest -q -p no:cacheprovider -m ""
+          --splits 2 --group ${{ matrix.shard }}
+          --splitting-algorithm duration_based_chunks --durations-path .test_durations
+
+      - name: Upload coverage data
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: backend-coverage-data-${{ matrix.shard }}
+          path: backend/.coverage.*
+          # The data files are dot files, which upload-artifact skips unless told otherwise.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  # ──────────────────────────────────────────────────────────────────
+  # Backend coverage gate
+  #
+  # Runs after both shards, and also when one failed: it then fails itself,
+  # so this check is never "skipped" (which counts as passing) while tests
+  # are red. Combines the shards' coverage, then runs changed-lines coverage
+  # (diff-cover) and the checks that only need to run once: the API route
+  # snapshot and pip-audit.
+  # ──────────────────────────────────────────────────────────────────
+  backend-coverage:
+    name: Backend coverage gate
+    needs: backend
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Both test shards passed
+        working-directory: .
+        env:
+          SHARDS: ${{ needs.backend.result }}
+        run: |
+          echo "Backend test shards: $SHARDS"
+          if [ "$SHARDS" != "success" ]; then
+            echo "::error::A backend test shard did not pass ($SHARDS)"
+            exit 1
+          fi
+
+      - name: Checkout repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          # Full history so diff-cover can diff against the PR's base branch.
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements.test.txt
+
+      - name: Install dependencies
+        # The route snapshot check imports the app, so it needs the full set.
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.test.txt
@@ -167,11 +246,16 @@ jobs:
         # The frontend's contract test reads saramsa-ai/src/lib/api-contract/backend-routes.json.
         run: python scripts/dump_api_routes.py --check
 
-      - name: Run backend tests with coverage
-        env:
-          TEST_DATABASE_URL: postgresql://saramsa:saramsa@localhost:5432/saramsa_test
+      - name: Download the shards' coverage data
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: backend-coverage-data-*
+          path: backend/coverage-data
+          merge-multiple: true
+
+      - name: Combine coverage
         run: |
-          coverage run --source=. -m pytest -q -p no:cacheprovider -m ""
+          coverage combine coverage-data
           coverage report
           coverage html
           coverage xml -o coverage.xml
@@ -193,7 +277,7 @@ jobs:
 
       - name: pip-audit (reported, not blocking)
         # Orange (failed, continued) when a requirement has a known vulnerability.
-        if: always()
+        if: always() && needs.backend.result == 'success'
         continue-on-error: true
         run: |
           pip install pip-audit==2.7.3
@@ -209,12 +293,13 @@ jobs:
           exit $status
 
       - name: Upload coverage HTML as artifact
-        if: always()
+        if: always() && needs.backend.result == 'success'
         uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
         with:
           name: backend-coverage-html
           path: backend/htmlcov/
           retention-days: 14
+          if-no-files-found: ignore
 
   # ──────────────────────────────────────────────────────────────────
   # Secret scan (gitleaks)
