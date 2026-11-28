@@ -341,6 +341,12 @@ Decide by symptom; act in this order.
   `azure/login` v2.2.0, `docker/login-action` v3.3.0. The SHAs were filled in from the known
   release commits without network access: **run `scripts/ci/verify-action-pins.sh` before
   merging** and let Dependabot (`github-actions` ecosystem) keep them current.
+  The script covers every file in `.github/workflows/` (and `.github/actions/`, if added): it fails
+  on any third-party `uses:` that is not SHA-pinned, then checks each SHA against its tag with
+  `git ls-remote`. The `Secret scan` job of `test.yml` runs the offline half
+  (`verify-action-pins.sh --offline`) on every PR, so a new unpinned action fails CI.
+  Actions with no pin yet are listed in `UNPINNED_TODO` in the script (currently none: the
+  real-AI workflows' `@v4`/`@v5` references now use the same pins as the rest).
 * No docker/build-push or setup-buildx actions: images are built with the runner's `docker` CLI.
 * Containers run as uid 10001 (`USER 10001:10001` in `Dockerfile.api` and `Dockerfile.worker`);
   the code is root-owned and read-only for that user, bytecode is compiled at build time,

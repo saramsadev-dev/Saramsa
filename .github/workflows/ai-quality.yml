@@ -161,10 +161,10 @@ jobs:
             echo "::notice title=Live prompt regression skipped::AZURE_OPENAI_* secrets are not available (not configured, or a fork). The offline job still ran."
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         if: steps.config.outputs.configured == 'true'
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         if: steps.config.outputs.configured == 'true'
         with:
           python-version: "3.11"
@@ -185,7 +185,7 @@ jobs:
 
       - name: Upload results
         if: always() && steps.config.outputs.configured == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8c75cf6bd # v4.4.3
         with:
           name: ai-quality-pr-${{ github.run_id }}
           path: |

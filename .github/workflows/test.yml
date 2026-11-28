@@ -264,6 +264,11 @@ jobs:
           echo "Scanning $range"
           gitleaks git --log-opts="$range" --redact --verbose --exit-code 1 .
 
+      # Every third-party action must be pinned to a commit SHA (offline: no network, no token).
+      # The online SHA-vs-tag check is `scripts/ci/verify-action-pins.sh` without --offline.
+      - name: Action pins
+        run: bash scripts/ci/verify-action-pins.sh --offline
+
   # ──────────────────────────────────────────────────────────────────
   # Migration safety
   #
