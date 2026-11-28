@@ -5,12 +5,12 @@ import {
   refreshAccessToken,
   logout as logoutAndRedirect,
 } from './auth';
-import { API_BASE, buildApiUrl } from './apiBase';
+import { buildApiUrl, getApiBase } from './apiBase';
 import { endpoints } from './endpoints';
 import { getActiveWorkspaceId, pickActiveWorkspace, setActiveWorkspaceId } from './workspace';
 import type { Page, Workspace } from '@/types/api';
 
-export { API_BASE, buildApiUrl };
+export { buildApiUrl, getApiBase };
 
 declare module 'axios' {
   export interface AxiosRequestConfig {
@@ -27,8 +27,9 @@ declare module 'axios' {
 
 export const WORKSPACE_HEADER = 'X-Workspace-Id';
 
+// No baseURL here: it is resolved per request (request interceptor below) so the runtime config
+// (/runtime-config.js, see apiBase.ts) decides which API a deployed image talks to.
 const axiosInstance = axios.create({
-  baseURL: API_BASE,
   timeout: 120000,
 });
 
@@ -80,6 +81,9 @@ async function resolveWorkspaceId(token: string): Promise<string | null> {
 
 axiosInstance.interceptors.request.use(
   async (config) => {
+    if (!config.baseURL) {
+      config.baseURL = getApiBase();
+    }
     let token: string | null = null;
     if (config.skipAuth !== true) {
       token = getValidAccessToken();

@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * before Next redirects).
  */
 const PUBLIC_PATHS = new Set([
+  '/runtime-config.js', // runtime config script, loaded on every page (also the login page)
   '/login',
   '/register',
   '/signup',

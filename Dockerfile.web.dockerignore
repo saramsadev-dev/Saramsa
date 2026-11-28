@@ -1,0 +1,17 @@
+# Build context of Dockerfile.web (BuildKit reads <Dockerfile>.dockerignore instead of .dockerignore):
+# only the Next.js app, without local build output, dependencies, tests or env files.
+*
+!saramsa-ai
+saramsa-ai/node_modules
+saramsa-ai/.next
+saramsa-ai/out
+saramsa-ai/coverage
+saramsa-ai/e2e
+saramsa-ai/e2e-real
+saramsa-ai/playwright*.config.ts
+saramsa-ai/playwright-report
+saramsa-ai/test-results
+saramsa-ai/.vercel
+saramsa-ai/**/.env
+saramsa-ai/**/.env.*
+saramsa-ai/**/*.log

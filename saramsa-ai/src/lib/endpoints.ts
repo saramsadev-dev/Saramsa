@@ -1,6 +1,6 @@
 /**
  * Every backend API path, relative to the `/api/v1` base that apiRequest
- * prepends (see `API_BASE` in apiRequest.ts). Paths have no trailing slash.
+ * prepends (see `getApiBase` in apiBase.ts). Paths have no trailing slash.
  *
  * Query strings are passed as `apiRequest` params (GET) rather than baked
  * into these paths, except where a helper below builds one explicitly.
