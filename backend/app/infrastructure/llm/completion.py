@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.core.config import get_settings
+from app.infrastructure.llm import fake
 from app.infrastructure.llm.client import get_client
 from app.infrastructure.llm.errors import CircuitOpenError, LlmEmptyResponse, LlmError
 from app.infrastructure.llm.guard import call_azure
@@ -57,6 +58,8 @@ def complete(
     (its tokens are still reported).
     """
     settings = get_settings()
+    if settings.llm_provider == "fake":
+        return _fake_complete(_as_messages(prompt), context)
     deployment = settings.azure_openai_deployment
     kwargs: dict[str, Any] = {
         "model": deployment,
@@ -111,6 +114,20 @@ def complete(
             "The language model returned no text; raise max_tokens if it spent them all on reasoning"
         )
     return CompletionResult(text=text, usage=record, finish_reason=choice.finish_reason)
+
+
+def _fake_complete(messages: Messages, context: UsageContext) -> CompletionResult:
+    """``LLM_PROVIDER=fake``: a deterministic answer, reported like a real call."""
+    started = time.perf_counter()
+    text = fake.answer(messages, context.task_type)
+    prompt_text = "\n".join(str(m.get("content") or "") for m in messages)
+    record = build_record(
+        context=context, model=fake.FAKE_MODEL, operation="chat", provider=fake.FAKE_PROVIDER,
+        latency_ms=(time.perf_counter() - started) * 1000,
+        input_tokens=fake.estimate_tokens(prompt_text), output_tokens=fake.estimate_tokens(text),
+    )
+    emit(record)
+    return CompletionResult(text=text, usage=record, finish_reason="stop")
 
 
 async def acomplete(

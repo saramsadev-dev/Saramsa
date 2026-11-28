@@ -38,6 +38,7 @@ os.environ.update(
         "PII_MASKING_ENABLED": "false",
         "PII_LANGUAGE_ENDPOINT": "",
         "PII_LANGUAGE_KEY": "",
+        "LLM_PROVIDER": "azure",
         "LLM_PRICING_JSON": "",
         "LLM_PRICING_VERSION": "",
     }

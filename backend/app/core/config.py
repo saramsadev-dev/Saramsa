@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     embedding_dimensions: int | None = None
     embedding_batch_size: int = 64
 
+    # "fake": a deterministic, offline stand-in that answers every task from keyword rules
+    # (app.infrastructure.llm.fake), for end-to-end tests and CI. Refused in production.
+    llm_provider: Literal["azure", "fake"] = "azure"
     llm_request_timeout_seconds: float = 180.0
     llm_max_completion_tokens: int = 4000
     llm_circuit_failure_threshold: int = 5
@@ -187,6 +190,8 @@ class Settings(BaseSettings):
             if self.environment == "production":
                 raise ValueError("SECRET_KEY must be set in production")
             self.secret_key = "local-insecure-secret-key-change-me"
+        if self.llm_provider == "fake" and self.environment == "production":
+            raise ValueError("LLM_PROVIDER=fake is for tests and CI; it cannot be used in production")
         return self
 
     @property

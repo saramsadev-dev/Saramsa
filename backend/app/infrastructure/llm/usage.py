@@ -93,6 +93,7 @@ def build_record(
     cached_input_tokens: int = 0,
     total_tokens: int | None = None,
     error: str | None = None,
+    provider: str = PROVIDER_AZURE_OPENAI,
 ) -> LlmCallRecord:
     cost = compute_cost(
         model,
@@ -103,7 +104,7 @@ def build_record(
     )
     return LlmCallRecord(
         context=context,
-        provider=PROVIDER_AZURE_OPENAI,
+        provider=provider,
         model=model,
         operation=operation,
         input_tokens=input_tokens,

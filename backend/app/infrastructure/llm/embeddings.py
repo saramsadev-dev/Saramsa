@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 from app.core.config import get_settings
+from app.infrastructure.llm import fake
 from app.infrastructure.llm.client import get_embedding_client
 from app.infrastructure.llm.errors import CircuitOpenError, LlmError
 from app.infrastructure.llm.guard import call_azure
@@ -23,6 +24,8 @@ def embed(texts: list[str], *, context: UsageContext) -> list[list[float]]:
     if not texts:
         return []
     settings = get_settings()
+    if settings.llm_provider == "fake":
+        return _fake_embed(texts, context)
     client = get_embedding_client().with_options(timeout=settings.llm_request_timeout_seconds)
     vectors: list[list[float]] = []
     for start in range(0, len(texts), settings.embedding_batch_size):
@@ -66,3 +69,15 @@ def _embed_batch(client: Any, batch: list[str], context: UsageContext) -> list[l
         total_tokens=int(getattr(response.usage, "total_tokens", 0) or input_tokens),
     ))
     return [item.embedding for item in sorted(response.data, key=lambda d: d.index)]
+
+
+def _fake_embed(texts: list[str], context: UsageContext) -> list[list[float]]:
+    """``LLM_PROVIDER=fake``: deterministic vectors, one usage record for the whole call."""
+    started = time.perf_counter()
+    vectors = [fake.embed_text(t) for t in texts]
+    tokens = sum(fake.estimate_tokens(t) for t in texts)
+    emit(build_record(
+        context=context, model=fake.FAKE_EMBEDDING_MODEL, operation="embedding", provider=fake.FAKE_PROVIDER,
+        latency_ms=(time.perf_counter() - started) * 1000, input_tokens=tokens, total_tokens=tokens,
+    ))
+    return vectors
