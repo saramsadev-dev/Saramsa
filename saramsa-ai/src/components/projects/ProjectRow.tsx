@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { FloatingPanel } from '@/components/ui/floating-panel';
 import { cn } from '@/components/ui/utils';
+import { getApiErrorMessage } from '@/lib/apiRequest';
 import type { ApiProject, ProjectSummary } from '@/types/api';
 import { TRACKERS, isTracker } from './trackers';
 
@@ -29,10 +30,15 @@ export function formatRelative(iso: string, now = Date.now()): string {
 function SentimentBar({ sentiment, className }: { sentiment: NonNullable<ProjectSummary['sentiment']>; className?: string }) {
   const total = sentiment.positive + sentiment.neutral + sentiment.negative;
   const share = (n: number) => (total ? (n / total) * 100 : 0);
+  const label = `Sentiment: ${Math.round(share(sentiment.positive))}% positive, ${Math.round(
+    share(sentiment.neutral),
+  )}% neutral, ${Math.round(share(sentiment.negative))}% negative`;
   return (
     <div
       className={cn('flex h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800', className)}
-      aria-hidden="true"
+      role="img"
+      aria-label={label}
+      title={label}
     >
       <span className="h-full bg-[#22c55e]" style={{ width: `${share(sentiment.positive)}%` }} />
       <span className="h-full bg-zinc-300 dark:bg-zinc-600" style={{ width: `${share(sentiment.neutral)}%` }} />
@@ -80,8 +86,8 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
     setDeleteError(null);
     try {
       await onDelete();
-    } catch {
-      setDeleteError('Could not delete. Try again.');
+    } catch (err) {
+      setDeleteError(getApiErrorMessage(err, 'Could not delete. Try again.'));
       setDeleting(false);
     }
   };
@@ -103,6 +109,11 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
         >
           {project.name}
         </button>
+        {project.description?.trim() && (
+          <div className="mt-0.5 truncate text-xs text-zinc-500" title={project.description}>
+            {project.description}
+          </div>
+        )}
         <div className="mt-0.5 text-xs text-zinc-500">
           <span className="font-mono">{summary ? summary.workItemCount : '–'}</span> work items
         </div>
@@ -167,7 +178,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             onClose={close}
             role="menu"
             aria-label={`Actions for ${project.name}`}
-            className="z-50 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141414] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+            className="z-50 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
           >
             {canManage && (
               <button
@@ -201,7 +212,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             onClose={close}
             role="alertdialog"
             aria-label={`Delete ${project.name}?`}
-            className="z-50 w-72 rounded-xl bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141414] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+            className="z-50 w-72 rounded-xl bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
           >
             <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Delete {project.name}?</p>
             <p className="mt-1 text-xs text-zinc-500">Its feedback, analyses and work items are deleted too.</p>

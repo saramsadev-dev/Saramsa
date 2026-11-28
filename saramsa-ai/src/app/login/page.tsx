@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/useAuth';
 import { apiRequest } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
+import { isTracker } from '@/components/projects/trackers';
 import * as authApi from '@/lib/auth';
 import { DataStream, TaskCards, AIProcessing } from '@/components/ui/animations';
 import { Input } from '@/components/ui/input';
@@ -144,12 +145,13 @@ function LoginPageInner() {
             }
             router.push('/');
           } else {
-            // If no projects exist, still prefer home page if Azure is configured
+            // No projects yet: go home when any work item tool (Jira, Azure DevOps,
+            // Asana, Linear) is connected, otherwise to setup.
             try {
               const saved = await apiRequest('get', endpoints.integrations.list());
               const accounts: any[] = saved.data?.items || [];
-              const hasAzureIntegration = accounts.some((acc: any) => acc.provider === 'azure');
-              router.push(hasAzureIntegration ? '/' : '/config/');
+              const hasWorkItemTool = accounts.some((acc) => isTracker(String(acc?.provider ?? '')));
+              router.push(hasWorkItemTool ? '/' : '/config/');
             } catch {
               router.push('/config/');
             }

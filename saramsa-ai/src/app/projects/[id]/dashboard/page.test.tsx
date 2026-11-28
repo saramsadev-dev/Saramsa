@@ -16,11 +16,15 @@ vi.mock('next/navigation', () => ({
 }))
 
 const dispatchMock = vi.fn()
-let state: any
+type State = {
+  projects: { projects: Array<{ id: string; name: string }>; loading: boolean }
+  analysis: { historyLoading: boolean }
+}
+let state: State
 
 vi.mock('react-redux', () => ({
   useDispatch: () => dispatchMock,
-  useSelector: (select: (s: any) => unknown) => select(state),
+  useSelector: (select: (s: State) => unknown) => select(state),
 }))
 
 vi.mock('@/components/ui/dashboard/Dashboard', () => ({

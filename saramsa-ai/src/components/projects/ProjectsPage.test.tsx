@@ -349,4 +349,45 @@ describe('ProjectsPage', () => {
     await waitFor(() => expect(screen.queryByText('Project 2')).not.toBeInTheDocument())
     expect(screen.getByText('Project 1')).toBeInTheDocument()
   })
+
+  test('a row shows the description and a labelled sentiment bar', async () => {
+    serve((m, p, body) => {
+      if (m === 'get' && p === '/projects') return page([project('p1', 'Mobile app', { description: 'iOS and Android reviews' })])
+      if (m === 'get' && p === '/project-summaries') {
+        return page(
+          body.projectIds.map((id: string) => ({
+            ...summary(id),
+            sentiment: { positive: 50, neutral: 25, negative: 25 },
+          })),
+        )
+      }
+      if (m === 'get' && p === '/integrations') return page([])
+      return undefined
+    })
+    render(<ProjectsPage />)
+    expect(await screen.findByText('iOS and Android reviews')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('img', { name: 'Sentiment: 50% positive, 25% neutral, 25% negative' }),
+    ).toBeInTheDocument()
+  })
+
+  test('a failed delete shows the server message', async () => {
+    workspace(1)
+    const message = 'Projects with linked work items cannot be deleted'
+    const conflict = Object.assign(new Error(message), {
+      response: { status: 409, data: { error: { code: 'conflict', message } } },
+    })
+    const route = api.getMockImplementation() as (...args: unknown[]) => Promise<unknown>
+    api.mockImplementation(async (method: string, path: string, body?: unknown) => {
+      if (method === 'delete') throw conflict
+      return route(method, path, body)
+    })
+    const user = userEvent.setup()
+    render(<ProjectsPage />)
+    await screen.findByText('Project 1')
+    await user.click(screen.getByRole('button', { name: 'Actions for Project 1' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Projects with linked work items cannot be deleted')).toBeInTheDocument()
+  })
 })

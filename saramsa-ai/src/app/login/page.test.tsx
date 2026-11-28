@@ -50,6 +50,7 @@ vi.mock('@/components/ui/animations', () => ({
 
 // ─── System under test (imported AFTER mocks so they take effect) ───────────
 import LoginPage from './page'
+import { apiRequest } from '@/lib/apiRequest'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -141,5 +142,29 @@ describe('LoginPage — submit flow', () => {
     expect(
       await screen.findByText(/invalid email or password\./i)
     ).toBeInTheDocument()
+  })
+})
+
+describe('LoginPage — routing after login', () => {
+  async function logIn(integrations: Array<{ provider: string }>) {
+    loginMock.mockResolvedValue({ success: true })
+    ;(apiRequest as unknown as ReturnType<typeof vi.fn>).mockImplementation(async (_method: string, path: string) =>
+      path.includes('integration') ? { data: { items: integrations } } : { data: { items: [] } },
+    )
+    const user = userEvent.setup()
+    render(<LoginPage />)
+    await user.type(await screen.findByLabelText(/email address/i), 'a@b.com')
+    await user.type(screen.getByLabelText(/password/i), 'secret123')
+    await user.click(screen.getByRole('button', { name: /login/i }))
+  }
+
+  test.each(['jira', 'linear', 'asana', 'azure'])('with no projects but a %s connection, goes home', async (provider) => {
+    await logIn([{ provider }])
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/'))
+  })
+
+  test('with no projects and no work item tool (Slack only), goes to setup', async () => {
+    await logIn([{ provider: 'slack' }])
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/config/'))
   })
 })
