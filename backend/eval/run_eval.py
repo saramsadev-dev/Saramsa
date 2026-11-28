@@ -309,6 +309,8 @@ def main() -> int:
                          "plus variance.json / variance.md (mean ± spread) to results/<tag>/")
     ap.add_argument("--cleanup", action="store_true",
                     help="delete each dataset's project after scoring it (e.g. against staging)")
+    ap.add_argument("--temp-workspace", action="store_true",
+                    help="run in a new workspace (fresh monthly quotas) and delete it at the end")
     args = ap.parse_args()
     global CLEANUP
     CLEANUP = args.cleanup
@@ -316,6 +318,22 @@ def main() -> int:
     out_dir = EVAL / "results" / args.tag
     wanted = set(args.datasets.split(",")) if args.datasets else None
     api = Api(args.base, args.email, args.password)
+    temp_workspace = None
+    if args.temp_workspace:
+        r = api.call("POST", "/api/v1/workspaces", json={"name": f"Eval {args.tag} {int(time.time())}",
+                                                          "description": "Temporary benchmark workspace"})
+        r.raise_for_status()
+        temp_workspace = r.json()["id"]
+        api.http.headers["X-Workspace-Id"] = temp_workspace
+        print(f"temporary workspace {temp_workspace}", flush=True)
+    try:
+        return _benchmark(api, args, out_dir, wanted)
+    finally:
+        if temp_workspace:
+            api.call("DELETE", f"/api/v1/workspaces/{temp_workspace}")
+
+
+def _benchmark(api: Api, args: argparse.Namespace, out_dir: Path, wanted: set[str] | None) -> int:
     if args.repeat <= 1:
         run_round(api, out_dir, wanted, args.db, args.tag)
         print(f"wrote {out_dir}")

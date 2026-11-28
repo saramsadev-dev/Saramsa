@@ -1,23 +1,31 @@
-# AI quality (ADLC): the loop in backend/eval/README.md, in CI.
+# AI quality (ADLC): the loop in backend/eval/README.md, in CI. Every real-model job starts with
+# the preflight (eval/preflight.py: one tiny call, fails fast naming the wrong setting).
 #
-#   pull requests touching prompts / analysis / feature discovery / work items / the LLM adapter
-#   / eval  ->  offline AI tests + prompt regression on a fake model. No LLM calls, no secrets, $0.
+#   pull requests (into master / staging) touching prompts / analysis / feature discovery / work
+#   items / the LLM adapter / eval:
+#     offline      offline AI tests + prompt regression on a fake model. No secrets, $0.
+#     pr-live      preflight + LIVE prompt regression (60 calls, ~51k tokens, ~$0.023 on
+#                  gpt-4.1-mini). Skipped with a notice when the secrets are not available (forks).
 #
-#   nightly + manual (workflow_dispatch)  ->  live prompt regression (~60 calls, ~$0.10) and the
-#   labelled benchmark on a 3-dataset subset (app_reviews_csv, support_tickets_json, survey_xlsx:
-#   the three that have collapsed before; ~1,700 comments, ~$1) against an API started in the job,
-#   then the quality gate (eval/gate.py) against eval/baseline.json. A manual run can pick
-#   "all" datasets (~$3 per repeat) and --repeat N.
+#   nightly (02:17 UTC)  preflight + live prompt regression + the benchmark SUBSET
+#                        (app_reviews_csv, support_tickets_json, survey_xlsx: the three that have
+#                        collapsed before; ~1,750 comments, ~$1.10) + quality gate.
+#   weekly (Sun 04:17)   preflight + live prompt regression + the FULL benchmark (10 datasets,
+#                        ~4,670 comments, ~$3) + quality gate with --require-all.
+#   manual               pick datasets (or "all") and repeats.
 #
-# Secrets (repository settings -> Secrets and variables -> Actions):
-#   AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT (the names app/core/config.py
-#   reads; the legacy AZURE_ENDPOINT_URL / AZURE_API_KEY / AZURE_DEPLOYMENT_NAME are not used here).
-#   Optional: AZURE_OPENAI_API_VERSION.
+# The benchmark runs against an API started in the job (Postgres service, inline jobs).
+# Per-file-type integration and the real browser smoke are NOT here: they run before a production
+# release / on demand (real-ai-release.yml) and on PRs into staging / master (e2e-real.yml).
+#
+# Secrets (Settings -> Secrets and variables -> Actions):
+#   AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT (the names
+#   app/core/config.py reads). Optional: AZURE_OPENAI_API_VERSION.
 name: AI quality
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, staging]
     paths:
       - backend/app/features/prompts/**
       - backend/app/features/analysis/**
@@ -28,7 +36,8 @@ on:
       - backend/eval/**
       - .github/workflows/ai-quality.yml
   schedule:
-    - cron: "17 2 * * *" # nightly, 02:17 UTC
+    - cron: "17 2 * * *" # nightly: subset
+    - cron: "17 4 * * 0" # weekly (Sunday): all datasets
   workflow_dispatch:
     inputs:
       datasets:
@@ -41,7 +50,7 @@ on:
         required: false
 
 concurrency:
-  group: ai-quality-${{ github.ref }}-${{ github.event_name }}
+  group: ai-quality-${{ github.ref }}-${{ github.event_name }}-${{ github.event.schedule || 'run' }}
   cancel-in-progress: true
 
 permissions:
@@ -51,6 +60,7 @@ jobs:
   offline:
     name: Offline AI tests + fake-model prompt regression
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16-alpine
@@ -100,6 +110,10 @@ jobs:
           app/tests/test_eval_gate.py
           app/tests/test_eval_prompt_regression.py
           app/tests/test_eval_usage_report.py
+          app/tests/test_eval_preflight.py
+          app/tests/test_eval_run_eval_flow.py
+          app/tests/test_eval_real_api_fixtures.py
+          app/tests/test_health_llm.py
 
       - name: Prompt regression on a fake model
         run: |
@@ -122,12 +136,71 @@ jobs:
           sys.exit(1 if r["failures"] else 0)
           EOF
 
+  pr-live:
+    name: Preflight + live prompt regression
+    if: github.event_name == 'pull_request'
+    needs: offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+      AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+      AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+      AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION || '2025-04-01-preview' }}
+    steps:
+      - name: Check the Azure OpenAI secrets are available
+        id: config
+        working-directory: .
+        run: |
+          if [ -n "$AZURE_OPENAI_ENDPOINT" ] && [ -n "$AZURE_OPENAI_API_KEY" ] && [ -n "$AZURE_OPENAI_DEPLOYMENT" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Live prompt regression skipped::AZURE_OPENAI_* secrets are not available (not configured, or a fork). The offline job still ran."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.configured == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.config.outputs.configured == 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        if: steps.config.outputs.configured == 'true'
+        run: pip install -q -r requirements.txt
+
+      - name: Preflight
+        if: steps.config.outputs.configured == 'true'
+        run: python eval/preflight.py --json preflight.json
+
+      - name: Live prompt regression (60 calls)
+        if: steps.config.outputs.configured == 'true'
+        run: python eval/prompt_regression.py --check --json prompt_regression.json
+
+      - name: Upload results
+        if: always() && steps.config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-quality-pr-${{ github.run_id }}
+          path: |
+            backend/preflight.json
+            backend/prompt_regression.json
+          retention-days: 14
+          if-no-files-found: ignore
+
   live:
-    name: Live prompt regression + benchmark subset + gate
+    name: Preflight + live prompt regression + benchmark + gate
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: offline
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     services:
       postgres:
         image: postgres:16-alpine
@@ -159,16 +232,12 @@ jobs:
       APPLICATIONINSIGHTS_CONNECTION_STRING: ""
       EVAL_EMAIL: eval@example.com
       EVAL_PASSWORD: ci-eval-password-1
-      DATASETS: ${{ github.event.inputs.datasets || 'app_reviews_csv,support_tickets_json,survey_xlsx' }}
+      # The weekly schedule runs every dataset; nightly and manual default to the subset.
+      DATASETS: ${{ github.event.schedule == '17 4 * * 0' && 'all' || github.event.inputs.datasets || 'app_reviews_csv,support_tickets_json,survey_xlsx' }}
       REPEAT: ${{ github.event.inputs.repeat || '1' }}
+      TAG: ${{ github.event.schedule == '17 4 * * 0' && 'ci_weekly' || 'ci_nightly' }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check the Azure OpenAI secrets are set
-        run: |
-          for name in AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_KEY AZURE_OPENAI_DEPLOYMENT; do
-            if [ -z "${!name}" ]; then echo "::error::repository secret $name is not set"; exit 1; fi
-          done
 
       - uses: actions/setup-python@v5
         with:
@@ -181,7 +250,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Live prompt regression (~60 calls)
+      - name: Preflight (one tiny call; fails fast on a wrong key / endpoint / deployment)
+        run: python eval/preflight.py --json preflight.json
+
+      - name: Live prompt regression (60 calls)
         run: python eval/prompt_regression.py --check --json prompt_regression.json
 
       - name: Start the API (migrations, an eval admin, uvicorn with inline jobs)
@@ -190,14 +262,14 @@ jobs:
           python -m app.cli create-admin --email "$EVAL_EMAIL" --password "$EVAL_PASSWORD" --workspace "Eval"
           nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > api.log 2>&1 &
           for i in $(seq 1 60); do
-            curl -fsS http://127.0.0.1:8000/health/live > /dev/null && exit 0
+            curl -fsS http://127.0.0.1:8000/health/ready > /dev/null && exit 0
             sleep 2
           done
           echo "::error::API did not start"; cat api.log; exit 1
 
       - name: Benchmark
         run: |
-          ARGS="--tag ci_nightly --base http://127.0.0.1:8000 --email $EVAL_EMAIL --password $EVAL_PASSWORD --db $DATABASE_URL --repeat $REPEAT"
+          ARGS="--tag $TAG --base http://127.0.0.1:8000 --email $EVAL_EMAIL --password $EVAL_PASSWORD --db $DATABASE_URL --repeat $REPEAT"
           if [ "$DATASETS" != "all" ]; then ARGS="$ARGS --datasets $DATASETS"; fi
           python eval/run_eval.py $ARGS
 
@@ -205,7 +277,7 @@ jobs:
         run: |
           REQUIRE=""
           if [ "$DATASETS" = "all" ]; then REQUIRE="--require-all"; fi
-          python eval/gate.py check eval/results/ci_nightly/scores.json $REQUIRE --markdown gate.md
+          python eval/gate.py check eval/results/$TAG/scores.json $REQUIRE --markdown gate.md
 
       - name: Telemetry report
         if: always()
@@ -215,10 +287,11 @@ jobs:
         if: always()
         run: |
           {
-            echo "## AI quality ($DATASETS, repeat $REPEAT)"
+            echo "## AI quality ($TAG: $DATASETS, repeat $REPEAT)"
+            [ -f prompt_regression.json ] && python -c "import json; u = json.load(open('prompt_regression.json'))['usage']; print(f\"Prompt regression: {u['calls']} calls, {u['total_tokens']} tokens, \${u['cost_usd']}\")"
             [ -f gate.md ] && { echo "### Quality gate (non-ok rows and means)"; cat gate.md; }
-            [ -f eval/results/ci_nightly/report.md ] && cat eval/results/ci_nightly/report.md
-            [ -f eval/results/ci_nightly/variance.md ] && cat eval/results/ci_nightly/variance.md
+            [ -f eval/results/$TAG/report.md ] && cat eval/results/$TAG/report.md
+            [ -f eval/results/$TAG/variance.md ] && cat eval/results/$TAG/variance.md
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload results
@@ -227,9 +300,11 @@ jobs:
         with:
           name: ai-quality-${{ github.run_id }}
           path: |
-            backend/eval/results/ci_nightly/
+            backend/eval/results/${{ env.TAG }}/
+            backend/preflight.json
             backend/prompt_regression.json
             backend/usage_report.json
             backend/gate.md
             backend/api.log
           retention-days: 30
+          if-no-files-found: ignore
