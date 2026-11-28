@@ -66,7 +66,7 @@ function Box({ state }: { state: 'on' | 'off' | 'mixed' }) {
     <span
       aria-hidden="true"
       className={`grid h-4 w-4 shrink-0 place-items-center rounded ${
-        state === 'off' ? 'ring-1 ring-zinc-300 dark:ring-zinc-600' : 'bg-orange-500'
+        state === 'off' ? 'ring-1 ring-border dark:ring-zinc-600' : 'bg-saramsa-brand'
       }`}
     >
       {state === 'on' && (
@@ -121,11 +121,62 @@ const Icon = {
 };
 
 const iconBtn =
-  'grid h-7 w-7 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100';
-const menuClass =
-  'z-50 min-w-40 rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-card dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800';
-const menuItemClass =
-  'flex w-full items-center gap-2 px-3 py-1.5 text-left text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/80';
+  'grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-secondary hover:text-foreground';
+const menuClass = 'z-50 min-w-44 rounded-lg border border-border/60 bg-popover py-1 text-sm text-popover-foreground shadow-md';
+const menuItemBase =
+  'flex w-full items-center gap-2 px-3 py-1.5 text-left outline-none transition hover:bg-secondary/70 focus-visible:bg-secondary/70';
+const menuItemClass = `${menuItemBase} text-foreground/85`;
+const menuGroupClass = 'px-3 pt-2 pb-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase';
+/** Bulk bar buttons: compact and quiet, so the bar reads as one strip. */
+const bulkBase =
+  'inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[13px] whitespace-nowrap transition hover:bg-secondary disabled:opacity-50';
+const bulkBtn = `${bulkBase} text-foreground/85`;
+/** Tertiary footer actions. */
+const ghostBtn =
+  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm text-muted-foreground transition hover:bg-secondary/70 hover:text-foreground disabled:opacity-50';
+
+const SHORTCUTS: [string, string][] = [
+  ['↑ ↓', 'Previous / next story'],
+  ['Space', 'Tick the story'],
+  ['X', 'Remove (then 1–4 for the reason)'],
+  ['R', 'Rewrite with AI'],
+  ['P', 'Push'],
+  ['D', 'Delete'],
+  ['Esc', 'Cancel'],
+];
+
+/** A small "Shortcuts" link with the review keys in a popover. */
+function Shortcuts() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="hidden shrink-0 px-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline lg:inline pointer-coarse:hidden!"
+      >
+        Shortcuts
+      </button>
+      {open && (
+        <FloatingPanel anchorRef={ref} onClose={close} role="dialog" aria-label="Keyboard shortcuts" className={`${menuClass} w-64 p-3`}>
+          <ul className="space-y-1.5 text-xs">
+            {SHORTCUTS.map(([keys, what]) => (
+              <li key={keys} className="flex items-center gap-3">
+                <span className={`${kbd} shrink-0`}>{keys}</span>
+                <span className="text-muted-foreground">{what}</span>
+              </li>
+            ))}
+          </ul>
+        </FloatingPanel>
+      )}
+    </>
+  );
+}
 
 /** A button with a small menu under it. */
 function MenuButton({
@@ -133,12 +184,14 @@ function MenuButton({
   className,
   disabled,
   ariaLabel,
+  align = 'end',
   children,
 }: {
   label: React.ReactNode;
   className: string;
   disabled?: boolean;
   ariaLabel?: string;
+  align?: 'start' | 'end';
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -159,7 +212,7 @@ function MenuButton({
         {label}
       </button>
       {open && (
-        <FloatingPanel anchorRef={ref} onClose={close} align="end" role="menu" className={menuClass}>
+        <FloatingPanel anchorRef={ref} onClose={close} align={align} role="menu" aria-label={ariaLabel} className={menuClass}>
           <div data-pick-menu>{children(close)}</div>
         </FloatingPanel>
       )}
@@ -708,54 +761,34 @@ export function UserStoriesTab({
   const empty = !list.loading && items.length === 0;
   const returnTo = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : undefined;
 
-  const pushLabel = !tool
-    ? 'Configure & Push'
-    : pushableTicked.length
-      ? `Push ${pushableTicked.length} to ${tool.name}`
-      : `Push to ${tool.name}`;
+  const pushLabel = !tool ? 'Configure & Push' : `Push to ${tool.name}`;
+  const scopeLabel = scope === 'analysis' ? 'This analysis' : 'All analyses';
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-user-stories-tab>
-      {/* ── header ── */}
-      <header className="shrink-0 border-b border-zinc-200 px-4 pt-4 pb-3 sm:px-6 dark:border-zinc-800">
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <h2 className="text-[17px] font-medium text-zinc-950 dark:text-zinc-50">
-              User stories
-              <span className="ml-2 text-sm font-normal text-zinc-500" data-story-counts>
-                · {counts.draft} draft
-                {counts.sent > 0 && ` · ${counts.sent} sent`}
-                {counts.removed > 0 && ` · ${counts.removed} removed`}
-                {counts.snoozed > 0 && ` · ${counts.snoozed} snoozed`}
-              </span>
-            </h2>
-            <div className="mt-0.5 text-[13px] text-zinc-500" data-destination>
-              {tool ? (
-                <>
-                  Sent to {tool.key ? <span className={`font-mono ${keyColor}`}>{tool.key}</span> : 'your project'} in {tool.name}
-                </>
-              ) : (
-                <>
-                  No work item tool linked
-                  {canEdit && (
-                    <>
-                      {' · '}
-                      <button
-                        type="button"
-                        onClick={() => startPush([])}
-                        className="text-zinc-700 underline underline-offset-2 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
-                      >
-                        Link one
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-          <div className="flex-1" />
-          <div role="tablist" aria-label="Scope" className="grid grid-cols-2 rounded-xl bg-secondary/60 p-1 text-[13px]">
-            {(
+      {/* ── toolbar: title and counts, scope, tool status, push, more ── */}
+      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/40 px-4 py-2.5 sm:px-6">
+        <h2 className="text-base font-semibold whitespace-nowrap text-foreground">
+          User stories
+          <span className="ml-1.5 text-sm font-normal text-muted-foreground" data-story-counts>
+            · {counts.draft} draft
+            {counts.sent > 0 && ` · ${counts.sent} sent`}
+            {counts.removed > 0 && ` · ${counts.removed} removed`}
+            {counts.snoozed > 0 && ` · ${counts.snoozed} snoozed`}
+          </span>
+        </h2>
+        <MenuButton
+          label={
+            <>
+              {scopeLabel} {Icon.chevron}
+            </>
+          }
+          ariaLabel={`Scope: ${scopeLabel}`}
+          align="start"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground ring-1 ring-border/60 transition hover:bg-secondary/60 hover:text-foreground"
+        >
+          {(close) =>
+            (
               [
                 ['analysis', 'This analysis'],
                 ['all', 'All analyses'],
@@ -764,113 +797,83 @@ export function UserStoriesTab({
               <button
                 key={key}
                 type="button"
-                role="tab"
-                aria-selected={scope === key}
+                role="menuitemradio"
+                aria-checked={scope === key}
                 disabled={key === 'analysis' && !analysisRunId}
-                onClick={() => switchScope(key)}
-                className={`rounded-lg px-3 py-1 font-medium transition-all duration-200 disabled:opacity-50 ${
-                  scope === key ? 'bg-background/90 text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                }`}
+                onClick={() => {
+                  close();
+                  switchScope(key);
+                }}
+                className={`${menuItemClass} disabled:opacity-50`}
               >
+                <span className={`w-3 text-saramsa-brand ${scope === key ? '' : 'invisible'}`} aria-hidden="true">
+                  ✓
+                </span>
                 {label}
               </button>
-            ))}
-          </div>
-          {canEdit && scope === 'analysis' && analysisRunId && (
-            <MenuButton label={Icon.dots} ariaLabel="More actions" className={`${iconBtn} mt-0.5`}>
-              {(close) => (
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!canGenerate}
-                  onClick={() => {
-                    close();
-                    setConfirmRegenerate(true);
-                  }}
-                  className={`${menuItemClass} disabled:opacity-50`}
-                >
-                  Regenerate user stories…
-                </button>
+            ))
+          }
+        </MenuButton>
+        <div className="flex-1" />
+        <span
+          data-destination
+          className="inline-flex h-7 max-w-full items-center gap-1 truncate rounded-full px-2.5 text-xs text-muted-foreground ring-1 ring-border/60"
+          title={tool ? `Stories are pushed to ${tool.key ?? 'your project'} in ${tool.name}` : 'No work item tool is linked to this project'}
+        >
+          {tool ? (
+            <>
+              <span aria-hidden="true">→</span>
+              <span className="sr-only">Pushes to</span>
+              {tool.key ? <span className={`font-mono font-medium ${keyColor}`}>{tool.key}</span> : 'your project'} in {tool.name}
+            </>
+          ) : (
+            <>
+              No tool linked
+              {canEdit && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    onClick={() => startPush([])}
+                    aria-label="Link a work item tool"
+                    className="font-medium text-foreground underline underline-offset-2 hover:text-saramsa-brand"
+                  >
+                    Link
+                  </button>
+                </>
               )}
-            </MenuButton>
+            </>
           )}
-        </div>
-
-        {canEdit && !list.loading && items.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2" data-bulk-actions>
-            <span className="mr-1 text-[13px] text-zinc-500">{tickedItems.length} selected</span>
-            <button
-              type="button"
-              disabled={tickedItems.length === 0 || busy}
-              onClick={() => setDeleting(tickedItems)}
-              className={`${actionBtn} h-8 text-red-600 dark:text-red-400`}
-            >
-              Delete selected
-            </button>
-            {filter === 'todo' && (
-              <>
-                <MenuButton
-                  label={<>Remove selected… {Icon.chevron}</>}
-                  disabled={tickedItems.length === 0 || busy}
-                  className={`${actionBtn} h-8`}
-                >
-                  {(close) =>
-                    REMOVE_REASONS.map((r) => (
-                      <button
-                        key={r.reason}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          close();
-                          void dismiss(tickedItems, r.reason);
-                        }}
-                        className={menuItemClass}
-                      >
-                        {r.label}
-                      </button>
-                    ))
-                  }
-                </MenuButton>
-                <button
-                  type="button"
-                  disabled={!tickedItems.some((i) => i.status !== 'approved') || busy}
-                  onClick={() => void approve(tickedItems)}
-                  className={`${actionBtn} h-8`}
-                >
-                  Approve selected
-                </button>
-              </>
-            )}
-            {(filter === 'snoozed' || filter === 'removed') && (
+        </span>
+        {canEdit && filter === 'todo' && buckets.todo.length > 0 && (
+          <button
+            type="button"
+            disabled={(!!tool && pushableTicked.length === 0) || busy}
+            onClick={() => startPush(pushableTicked)}
+            title={tool && pushableTicked.length === 0 ? 'Tick stories to push them, or push one from its detail' : undefined}
+            className={`${primaryBtn} h-8`}
+          >
+            {Icon.send}
+            {pushLabel}
+          </button>
+        )}
+        {canEdit && scope === 'analysis' && analysisRunId && (
+          <MenuButton label={Icon.dots} ariaLabel="More actions" className={iconBtn}>
+            {(close) => (
               <button
                 type="button"
-                disabled={tickedItems.length === 0 || busy}
-                onClick={async () => {
-                  setBusy(true);
-                  if (await putBack(tickedItems.map((i) => i.id))) {
-                    showToast(`Put back ${tickedItems.length} in To send`);
-                    setTicked(new Set());
-                  }
-                  setBusy(false);
+                role="menuitem"
+                disabled={!canGenerate}
+                onClick={() => {
+                  close();
+                  setConfirmRegenerate(true);
                 }}
-                className={`${actionBtn} h-8`}
+                className={`${menuItemClass} disabled:opacity-50`}
               >
-                Put back selected
+                Regenerate user stories…
               </button>
             )}
-            <div className="flex-1" />
-            {filter === 'todo' && buckets.todo.length > 0 && (
-              <button
-                type="button"
-                disabled={(!!tool && pushableTicked.length === 0) || busy}
-                onClick={() => startPush(pushableTicked)}
-                className={`${primaryBtn} h-8`}
-              >
-                {Icon.send}
-                {pushLabel}
-              </button>
-            )}
-          </div>
+          </MenuButton>
         )}
       </header>
 
@@ -901,9 +904,23 @@ export function UserStoriesTab({
 
       {/* ── master / detail ── */}
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-        <aside className="flex h-[45%] w-full shrink-0 flex-col border-b border-zinc-200 bg-zinc-50 md:h-auto md:w-[400px] md:border-b-0 md:border-r dark:border-zinc-800 dark:bg-card">
-          <div className="p-3">
-            <div role="tablist" aria-label="User story lists" className="grid grid-cols-4 rounded-lg bg-zinc-200/70 p-1 text-[13px] dark:bg-zinc-900">
+        <aside className="flex h-[45%] w-full shrink-0 flex-col border-b border-border/60 bg-card/40 md:h-auto md:w-[clamp(320px,30vw,420px)] md:border-r md:border-b-0">
+          {/* Select all and the status tabs share one row. */}
+          <div className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4">
+            {tickable && visible.length > 0 && (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={allState === 'mixed' ? 'mixed' : allState === 'on'}
+                aria-label="Select all"
+                title={allState === 'on' ? 'Untick all' : 'Tick all'}
+                onClick={toggleAll}
+                className="shrink-0 rounded focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none"
+              >
+                <Box state={allState} />
+              </button>
+            )}
+            <div role="tablist" aria-label="User story lists" className="-mb-px flex min-w-0 flex-1 gap-4 overflow-x-auto text-[13px]">
               {TABS.map((t) => {
                 const on = filter === t.key;
                 return (
@@ -913,14 +930,14 @@ export function UserStoriesTab({
                     role="tab"
                     aria-selected={on}
                     onClick={() => switchTab(t.key)}
-                    className={`rounded-md px-1 py-1.5 whitespace-nowrap transition ${
+                    className={`shrink-0 border-b-2 py-2.5 whitespace-nowrap transition ${
                       on
-                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50'
-                        : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                        ? 'border-saramsa-brand font-medium text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {t.label}{' '}
-                    <span className={`font-mono text-[11px] ${on ? 'text-zinc-500 dark:text-zinc-300' : 'text-zinc-500'}`}>
+                    <span className={`font-mono text-[11px] ${on ? 'text-saramsa-brand' : 'text-muted-foreground'}`}>
                       {buckets[t.key].length}
                     </span>
                   </button>
@@ -929,35 +946,19 @@ export function UserStoriesTab({
             </div>
           </div>
 
-          <div
-            ref={listRef}
-            role="listbox"
-            aria-label="User stories"
-            className="min-h-0 flex-1 overflow-y-auto border-t border-zinc-200 dark:border-zinc-800"
-          >
+          <div ref={listRef} role="listbox" aria-label="User stories" className="min-h-0 flex-1 overflow-y-auto">
             {list.loading || (generating && items.length === 0) ? (
               <div className="space-y-px">
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-[64px] animate-pulse bg-zinc-100 dark:bg-zinc-900/60" />
+                  <div key={i} className="h-[68px] animate-pulse bg-secondary/40" />
                 ))}
               </div>
             ) : visible.length === 0 ? (
-              <div className="p-8 text-center text-sm text-zinc-500">
+              <div className="p-8 text-center text-sm text-muted-foreground">
                 {filter === 'todo' ? (items.length ? 'Nothing left to send' : 'No user stories yet') : 'Nothing here'}
               </div>
             ) : (
               <>
-                {tickable && (
-                  <button
-                    type="button"
-                    onClick={toggleAll}
-                    aria-label={allState === 'on' ? 'Untick all' : 'Tick all'}
-                    className="flex w-full items-center gap-3 border-b border-zinc-200 px-4 py-2.5 text-left text-xs text-zinc-500 transition hover:bg-zinc-100 dark:border-zinc-800/70 dark:hover:bg-zinc-900"
-                  >
-                    <Box state={allState} />
-                    Select all
-                  </button>
-                )}
                 {visible.map((item) => {
                   const on = item.id === selectedId;
                   const isTicked = ticked.has(item.id);
@@ -968,8 +969,8 @@ export function UserStoriesTab({
                       role="option"
                       aria-selected={on}
                       onClick={() => select(item.id)}
-                      className={`group relative flex cursor-pointer items-start gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800/70 ${
-                        on ? 'bg-zinc-200/60 dark:bg-zinc-800/60' : 'hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                      className={`group relative flex cursor-pointer items-start gap-3 border-b border-l-2 border-b-border/40 py-3 pr-4 pl-[14px] transition-colors ${
+                        on ? 'border-l-saramsa-brand bg-saramsa-brand/5' : 'border-l-transparent hover:bg-secondary/40'
                       }`}
                     >
                       {tickable && (
@@ -982,43 +983,45 @@ export function UserStoriesTab({
                             e.stopPropagation();
                             toggleTick(item.id);
                           }}
-                          className="mt-0.5"
+                          className="mt-0.5 rounded focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none"
                         >
                           <Box state={isTicked ? 'on' : 'off'} />
                         </button>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <div className={`text-sm leading-snug ${on ? 'text-zinc-950 dark:text-zinc-50' : 'text-zinc-800 dark:text-zinc-200'}`}>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className={`line-clamp-2 text-sm leading-snug ${on ? 'font-medium text-foreground' : 'text-foreground/85'}`}>
                           {item.title}
                         </div>
-                        <div className="mt-1.5 flex items-center gap-1.5 text-xs">
+                        <div className="flex items-center gap-1.5 text-xs">
                           <PriorityBadge priority={item.priority} />
                           <TypeBadge type={item.type} />
-                          <span className="ml-0.5 truncate text-zinc-500">{featureOf(item)}</span>
+                          <span className="ml-0.5 truncate text-muted-foreground">{featureOf(item)}</span>
                           {filter === 'todo' && item.pushStatus === 'failed' ? (
-                            <span className="ml-auto shrink-0 text-red-600 dark:text-red-400" title={item.pushError ?? undefined}>
+                            <span className="ml-auto shrink-0 text-destructive" title={item.pushError ?? undefined}>
                               Send failed
                             </span>
                           ) : filter === 'todo' && item.status === 'approved' ? (
-                            <span className="ml-auto shrink-0 text-green-700 dark:text-green-400">Approved</span>
+                            <span className="ml-auto shrink-0 font-medium text-saramsa-brand">Approved</span>
                           ) : null}
                           {filter === 'sent' && <span className={`ml-auto shrink-0 font-mono ${keyColor}`}>{externalKey(item)}</span>}
                           {filter === 'snoozed' && (
-                            <span className="ml-auto shrink-0 text-zinc-500">until {shortDate(item.snoozedUntil)}</span>
+                            <span className="ml-auto shrink-0 text-muted-foreground">until {shortDate(item.snoozedUntil)}</span>
                           )}
-                          {filter === 'removed' && <span className="ml-auto shrink-0 text-zinc-500">{reasonLabel(item.dismissReason)}</span>}
+                          {filter === 'removed' && (
+                            <span className="ml-auto shrink-0 text-muted-foreground">{reasonLabel(item.dismissReason)}</span>
+                          )}
                         </div>
                       </div>
                       {canEdit && (
                         <div
-                          className="absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-white/95 p-0.5 shadow-sm ring-1 ring-zinc-200 group-focus-within:flex group-hover:flex dark:bg-zinc-900/95 dark:ring-zinc-800"
+                          className="absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-popover/95 p-0.5 shadow-sm ring-1 ring-border/60 group-focus-within:flex group-hover:flex"
                           data-row-actions
                         >
                           {filter === 'todo' && (
                             <button
                               type="button"
                               aria-label={`Push ${item.title}`}
-                              title={tool ? `Push to ${tool.name}` : 'Push (link a work item tool first)'}
+                              title={tool ? `Push to ${tool.name} (P)` : 'Push (link a work item tool first)'}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 startPush([item]);
@@ -1045,12 +1048,12 @@ export function UserStoriesTab({
                           <button
                             type="button"
                             aria-label={`Delete ${item.title}`}
-                            title="Delete"
+                            title="Delete (D)"
                             onClick={(e) => {
                               e.stopPropagation();
                               setDeleting([item]);
                             }}
-                            className={`${iconBtn} hover:text-red-600 dark:hover:text-red-400`}
+                            className={`${iconBtn} hover:text-destructive`}
                           >
                             {Icon.trash}
                           </button>
@@ -1069,25 +1072,118 @@ export function UserStoriesTab({
               </>
             )}
           </div>
+
+          {/* Bulk actions appear only while stories are ticked. */}
+          {canEdit && tickedItems.length > 0 && (
+            <div
+              data-bulk-actions
+              role="toolbar"
+              aria-label="Selected user stories"
+              className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border/60 bg-card px-3 py-2 text-[13px] shadow-[0_-6px_16px_-12px_rgba(0,0,0,.25)]"
+            >
+              <span className="mr-1 shrink-0 font-medium whitespace-nowrap text-foreground">{tickedItems.length} selected</span>
+              {filter === 'todo' && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Approve selected"
+                    disabled={!tickedItems.some((i) => i.status !== 'approved') || busy}
+                    onClick={() => void approve(tickedItems)}
+                    className={bulkBtn}
+                  >
+                    Approve
+                  </button>
+                  <MenuButton
+                    label={<>Remove {Icon.chevron}</>}
+                    ariaLabel="Remove selected"
+                    disabled={busy}
+                    align="start"
+                    className={bulkBtn}
+                  >
+                    {(close) =>
+                      REMOVE_REASONS.map((r) => (
+                        <button
+                          key={r.reason}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            close();
+                            void dismiss(tickedItems, r.reason);
+                          }}
+                          className={menuItemClass}
+                        >
+                          {r.label}
+                        </button>
+                      ))
+                    }
+                  </MenuButton>
+                  {pushableTicked.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label={tool ? `Push ${pushableTicked.length} to ${tool.name}` : `Push ${pushableTicked.length}`}
+                      disabled={busy}
+                      onClick={() => startPush(pushableTicked)}
+                      className={bulkBtn}
+                    >
+                      Push {pushableTicked.length}
+                    </button>
+                  )}
+                </>
+              )}
+              {(filter === 'snoozed' || filter === 'removed') && (
+                <button
+                  type="button"
+                  aria-label="Put back selected"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    if (await putBack(tickedItems.map((i) => i.id))) {
+                      showToast(`Put back ${tickedItems.length} in To send`);
+                      setTicked(new Set());
+                    }
+                    setBusy(false);
+                  }}
+                  className={bulkBtn}
+                >
+                  Put back
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Delete selected"
+                disabled={busy}
+                onClick={() => setDeleting(tickedItems)}
+                className={`${bulkBase} font-medium text-destructive hover:bg-destructive/10`}
+              >
+                Delete
+              </button>
+              <div className="flex-1" />
+              <button type="button" aria-label="Clear selection" title="Clear selection" onClick={() => setTicked(new Set())} className={iconBtn}>
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="m2.5 2.5 7 7m0-7-7 7" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              </button>
+            </div>
+          )}
         </aside>
 
         <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-10">
-            <div className="max-w-[760px]">
-              {list.error && <p className="mb-4 text-sm text-red-600 dark:text-red-400">{list.error}</p>}
+            <div className="mx-auto max-w-[720px]">
+              {list.error && <p className="mb-4 text-sm text-destructive">{list.error}</p>}
               {list.loading ? (
                 <div className="space-y-4">
-                  <div className="h-5 w-40 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />
-                  <div className="h-8 w-3/4 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />
-                  <div className="h-24 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />
+                  <div className="h-5 w-40 animate-pulse rounded bg-secondary/50" />
+                  <div className="h-8 w-3/4 animate-pulse rounded bg-secondary/50" />
+                  <div className="h-24 animate-pulse rounded bg-secondary/50" />
                 </div>
               ) : empty ? (
                 <div className="pt-16 text-center" data-empty-state="user-stories">
-                  <div className="text-[15px] text-zinc-900 dark:text-zinc-100">
+                  <div className="text-[15px] font-medium text-foreground">
                     {generating ? 'Generating user stories…' : 'No user stories yet'}
                   </div>
                   {!generating && (
-                    <div className="mt-1 text-sm text-zinc-500">
+                    <div className="mt-1 text-sm text-muted-foreground">
                       {scope === 'all'
                         ? 'User stories are generated from a finished analysis.'
                         : !analysisRunId
@@ -1125,10 +1221,10 @@ export function UserStoriesTab({
                   onSave={(fields) => save(selected.id, fields)}
                 />
               ) : (
-                <div className="pt-24 text-center text-sm text-zinc-500">{filter === 'todo' ? 'All sent.' : 'Nothing here'}</div>
+                <div className="pt-24 text-center text-sm text-muted-foreground">{filter === 'todo' ? 'All sent.' : 'Nothing here'}</div>
               )}
               {selected && !list.loading && (
-                <div className="mt-2 text-xs text-zinc-500" data-comment-count>
+                <div className="mt-2 text-xs text-muted-foreground" data-comment-count>
                   {commentCount(selected)} {commentCount(selected) === 1 ? 'comment' : 'comments'} in total
                   {selected.createdAt ? ` · generated ${shortDate(selected.createdAt)}` : ''}
                 </div>
@@ -1137,10 +1233,10 @@ export function UserStoriesTab({
           </div>
 
           {selected && (
-            <div className="border-t border-zinc-200 px-4 py-3 sm:px-10 dark:border-zinc-800" data-detail-footer>
+            <div className="border-t border-border/60 px-4 py-2.5 sm:px-10" data-detail-footer>
               {filter === 'sent' ? (
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-zinc-500">
+                  <span className="min-w-0 truncate text-sm text-muted-foreground">
                     Created in {sentToolName(selected)} as{' '}
                     {selected.external?.url ? (
                       <a href={selected.external.url} target="_blank" rel="noreferrer" className={`font-mono hover:underline ${keyColor}`}>
@@ -1153,14 +1249,14 @@ export function UserStoriesTab({
                   </span>
                   <div className="flex-1" />
                   {canEdit && (
-                    <button type="button" onClick={() => setDeleting([selected])} className={actionBtn}>
-                      Delete <span className={kbd}>D</span>
+                    <button type="button" title="Delete (D)" onClick={() => setDeleting([selected])} className={`${ghostBtn} text-destructive`}>
+                      Delete
                     </button>
                   )}
                 </div>
               ) : filter === 'removed' || filter === 'snoozed' ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-sm text-zinc-500">
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 truncate text-sm text-muted-foreground">
                     {filter === 'removed'
                       ? `Removed: ${reasonLabel(selected.dismissReason)}.`
                       : `Snoozed until ${shortDate(selected.snoozedUntil)}; it comes back to To send then.`}
@@ -1168,20 +1264,20 @@ export function UserStoriesTab({
                   <div className="flex-1" />
                   {canEdit && (
                     <>
+                      <button type="button" title="Delete (D)" disabled={busy} onClick={() => setDeleting([selected])} className={`${ghostBtn} text-destructive`}>
+                        Delete
+                      </button>
                       <button type="button" disabled={busy} onClick={() => void restoreSelected()} className={actionBtn}>
                         Put back
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => setDeleting([selected])} className={actionBtn}>
-                        Delete <span className={kbd}>D</span>
                       </button>
                     </>
                   )}
                 </div>
               ) : !canEdit ? (
-                <span className="text-sm text-zinc-500">You can view user stories in this project.</span>
+                <span className="text-sm text-muted-foreground">You can view user stories in this project.</span>
               ) : removing ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="mr-1 text-sm text-zinc-600 dark:text-zinc-400">Remove because</span>
+                  <span className="mr-1 text-sm text-muted-foreground">Remove because</span>
                   {REMOVE_REASONS.map((r, k) => (
                     <button
                       key={r.reason}
@@ -1194,79 +1290,97 @@ export function UserStoriesTab({
                     </button>
                   ))}
                   <div className="flex-1" />
-                  <button
-                    type="button"
-                    onClick={() => setRemoving(false)}
-                    className="inline-flex h-9 items-center gap-2 px-2 text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                  >
+                  <button type="button" onClick={() => setRemoving(false)} className={ghostBtn}>
                     Cancel <span className={kbd}>Esc</span>
                   </button>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <button
                     type="button"
+                    title="Rewrite with AI (R)"
+                    aria-label="Rewrite with AI"
                     onClick={() => {
                       setRemoving(false);
                       setRewriteFor(selected.id);
                     }}
-                    className={actionBtn}
+                    className={ghostBtn}
                   >
-                    Rewrite with AI <span className={kbd}>R</span>
+                    <span aria-hidden="true">✨</span>
+                    <span className="hidden sm:inline">Rewrite with AI</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRewriteFor(null);
-                      setRemoving(true);
-                    }}
-                    className={actionBtn}
-                  >
-                    Remove <span className={kbd}>X</span>
-                  </button>
-                  <MenuButton label={<>Snooze {Icon.chevron}</>} disabled={busy} className={actionBtn}>
-                    {(close) =>
-                      SNOOZE_DAYS.map((days) => (
+                  <MenuButton label={<>{Icon.dots} <span className="hidden sm:inline">More</span></>} ariaLabel="More story actions" disabled={busy} align="start" className={ghostBtn}>
+                    {(close) => (
+                      <>
+                        <div className={menuGroupClass}>Snooze</div>
+                        {SNOOZE_DAYS.map((days) => (
+                          <button
+                            key={days}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              close();
+                              void snooze(selected, days);
+                            }}
+                            className={`${menuItemClass} pl-5`}
+                          >
+                            {days} days
+                          </button>
+                        ))}
+                        <div className={menuGroupClass}>Remove</div>
+                        {REMOVE_REASONS.map((r, k) => (
+                          <button
+                            key={r.reason}
+                            type="button"
+                            role="menuitem"
+                            title={`X then ${k + 1}`}
+                            onClick={() => {
+                              close();
+                              void dismiss([selected], r.reason);
+                            }}
+                            className={`${menuItemClass} pl-5`}
+                          >
+                            {r.label}
+                          </button>
+                        ))}
+                        <div className="my-1 border-t border-border/60" role="separator" />
                         <button
-                          key={days}
                           type="button"
                           role="menuitem"
+                          title="Delete (D)"
                           onClick={() => {
                             close();
-                            void snooze(selected, days);
+                            setDeleting([selected]);
                           }}
-                          className={menuItemClass}
+                          className={`${menuItemBase} text-destructive`}
                         >
-                          {days} days
+                          Delete…
                         </button>
-                      ))
-                    }
+                      </>
+                    )}
                   </MenuButton>
+                  {selected.pushStatus === 'failed' && (
+                    <span className="min-w-0 truncate text-xs text-destructive" title={selected.pushError ?? undefined}>
+                      Send failed{selected.pushError ? `: ${selected.pushError}` : ''}
+                    </span>
+                  )}
+                  <div className="flex-1" />
+                  <Shortcuts />
                   {selected.status !== 'approved' && (
                     <button type="button" disabled={busy} onClick={() => void approve([selected])} className={actionBtn}>
                       Approve
                     </button>
                   )}
-                  <button type="button" disabled={busy} onClick={() => startPush([selected])} className={actionBtn}>
-                    Push <span className={kbd}>P</span>
-                  </button>
                   <button
                     type="button"
+                    title={tool ? `Push to ${tool.name} (P)` : 'Push (P): link a work item tool first'}
                     disabled={busy}
-                    onClick={() => setDeleting([selected])}
-                    className={`${actionBtn} text-red-600 dark:text-red-400`}
+                    onClick={() => startPush([selected])}
+                    className={primaryBtn}
                   >
-                    Delete <span className={kbd}>D</span>
+                    {Icon.send}
+                    Push
                   </button>
-                  {selected.pushStatus === 'failed' && (
-                    <span className="min-w-0 truncate text-xs text-red-600 dark:text-red-400" title={selected.pushError ?? undefined}>
-                      Send failed{selected.pushError ? `: ${selected.pushError}` : ''}
-                    </span>
-                  )}
-                  <div className="flex-1" />
-                  <span className="hidden text-xs text-zinc-500 xl:inline pointer-coarse:hidden!">
-                    Click any text to edit · <span className={kbd}>↑</span> <span className={kbd}>↓</span> next
-                  </span>
                 </div>
               )}
             </div>
@@ -1275,7 +1389,7 @@ export function UserStoriesTab({
           {toast && (
             <div
               role="status"
-              className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-lg bg-zinc-900 px-4 py-2 text-sm text-zinc-50 shadow-lg dark:bg-zinc-100 dark:text-zinc-900"
+              className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-lg bg-foreground px-4 py-2 text-sm text-background shadow-lg"
             >
               {toast.message}
               {toast.undo && (

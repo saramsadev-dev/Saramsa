@@ -87,6 +87,9 @@ function timeAgo(iso: string | null | undefined): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** localStorage key of the User stories tab's sidebar choice ('collapsed' | 'expanded'). */
+const STORIES_SIDEBAR_KEY = 'saramsa.storiesSidebar';
+
 const secondaryButton =
   'h-9 rounded-lg border border-border/70 px-4 text-sm font-medium text-foreground transition hover:bg-secondary/60 disabled:opacity-60';
 const linkButton = 'text-foreground underline underline-offset-2 hover:text-saramsa-brand disabled:opacity-60';
@@ -133,7 +136,25 @@ export function DashboardComponent({
   const [isSwitchingAnalysis, setIsSwitchingAnalysis] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [storiesSidebar, setStoriesSidebar] = useState<'collapsed' | 'expanded' | null>(null);
+  const [narrowViewport, setNarrowViewport] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORIES_SIDEBAR_KEY);
+      if (saved === 'collapsed' || saved === 'expanded') setStoriesSidebar(saved);
+    } catch {
+      // No storage: fall back to the viewport default.
+    }
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(max-width: 1439.98px)');
+    const update = () => setNarrowViewport(query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
 
+  /** `?tab=` values this page wrote and the URL has not shown yet (see the URL follower below). */
+  const ownTabWrites = useRef<string[]>([]);
   // Keep the view in the URL (`?tab=`, plus `?section=` in Settings), replacing rather than
   // pushing so tab switches don't pile up in history; refresh and back then keep the view.
   useEffect(() => {
@@ -151,6 +172,7 @@ export function DashboardComponent({
     }
     const qs = params.toString();
     if (qs === searchParams.toString()) return;
+    if ((params.get('tab') ?? '') !== (searchParams.get('tab') ?? '')) ownTabWrites.current.push(params.get('tab') ?? '');
     router.replace(`${pathname}${qs ? `?${qs}` : ''}`, { scroll: false });
     // Only a view change writes the URL; searchParams/router are read, not watched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,6 +184,13 @@ export function DashboardComponent({
   useEffect(() => {
     if (urlTabRef.current === urlTab) return; // only a change of the URL counts
     urlTabRef.current = urlTab;
+    // Our own writes land asynchronously, possibly after a newer tab was picked (Analyze right
+    // after the landing tab was written): echoes of them are not navigation, so skip them.
+    const own = ownTabWrites.current.indexOf(urlTab ?? '');
+    if (own >= 0) {
+      ownTabWrites.current.splice(0, own + 1);
+      return;
+    }
     const next = parseTabParam(urlTab) ?? DEFAULT_TAB;
     if (next !== tabRef.current) setTab(next);
   }, [urlTab]);
@@ -495,6 +524,19 @@ export function DashboardComponent({
   const skippedAll = !hasResults ? shownData?.analysisData?.counts.notFeedback ?? 0 : 0;
   const noRuns = historyReady && !historyLoading && analysisHistory.length === 0;
   const showUpload = tab === 'new' || (noRuns && tab !== 'settings' && !isProjectAnalyzing);
+  // On User stories the analyses sidebar can fold to a rail: the user's choice is remembered;
+  // without one it starts folded below 1440px. Insights keeps it open.
+  const onStoriesTab = tab === 'user-stories' && !showUpload;
+  const sidebarCollapsed = onStoriesTab && (storiesSidebar ? storiesSidebar === 'collapsed' : narrowViewport);
+  const toggleStoriesSidebar = () => {
+    const next = sidebarCollapsed ? 'expanded' : 'collapsed';
+    setStoriesSidebar(next);
+    try {
+      window.localStorage.setItem(STORIES_SIDEBAR_KEY, next);
+    } catch {
+      // Storage may be unavailable (private mode); the choice then lasts for this page only.
+    }
+  };
   const storiesRunId = selectedAnalysisId && isFetchableAnalysisId(selectedAnalysisId) ? selectedAnalysisId : null;
   const failedOrCancelled =
     !isRunning && (selectedEntry?.status === HISTORY_STATUS.FAILED || selectedEntry?.status === HISTORY_STATUS.CANCELLED);
@@ -756,6 +798,8 @@ export function DashboardComponent({
         onNew={canEdit ? openNewAnalysis : undefined}
         newActive={showUpload}
         onOpenSettings={() => openSettings()}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={onStoriesTab ? toggleStoriesSidebar : undefined}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {showUpload ? (

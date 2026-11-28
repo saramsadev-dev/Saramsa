@@ -130,8 +130,10 @@ describe('UserStoriesTab', () => {
     expect(await screen.findByRole('option', { name: /Fix refunds/ })).toBeInTheDocument();
     expect(api.listAllWorkItems).toHaveBeenCalledWith('p1', { analysisRunId: 'run1' });
     expect(screen.getByRole('heading', { name: /User stories/ })).toHaveTextContent('2 draft · 1 sent');
-    expect(screen.getByText('Sent to', { exact: false })).toHaveTextContent('Sent to WEB in Jira');
-    expect(screen.getByText('0 selected')).toBeInTheDocument();
+    expect(document.querySelector('[data-destination]')).toHaveTextContent('WEB in Jira');
+    // Bulk actions only show once something is ticked.
+    expect(document.querySelector('[data-bulk-actions]')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Select all' })).toHaveAttribute('aria-checked', 'false');
     for (const box of screen.getAllByRole('checkbox')) expect(box).toHaveAttribute('aria-checked', 'false');
     // Numeric priority badge with the word in the tooltip, and the type badge.
     const row = screen.getByRole('option', { name: /Fix refunds/ });
@@ -178,7 +180,7 @@ describe('UserStoriesTab', () => {
       skipped: 0,
     });
     renderTab();
-    await user.click(await screen.findByRole('button', { name: 'Tick all' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all' }));
     expect(screen.getByText('2 selected')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Push 2 to Jira' }));
     const dialog = await screen.findByRole('dialog');
@@ -224,7 +226,7 @@ describe('UserStoriesTab', () => {
     const user = userEvent.setup();
     api.bulkDeleteWorkItems.mockResolvedValue({ deleted: ['a', 'b'], notFound: [] });
     renderTab();
-    await user.click(await screen.findByRole('button', { name: 'Tick all' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all' }));
     await user.click(screen.getByRole('button', { name: 'Delete selected' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete 2 user stories?' });
     expect(dialog).toHaveTextContent('This cannot be undone.');
@@ -237,7 +239,7 @@ describe('UserStoriesTab', () => {
   test('without a linked tool, Configure & Push links one in place', async () => {
     const user = userEvent.setup();
     renderTab({ project: project(false) });
-    expect(await screen.findByText(/No work item tool linked/)).toBeInTheDocument();
+    expect(await screen.findByText(/No tool linked/)).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Select Fix refunds' }));
     await user.click(screen.getByRole('button', { name: 'Configure & Push' }));
     expect(await screen.findByRole('dialog', { name: 'Link a work item tool' })).toBeInTheDocument();
@@ -260,7 +262,7 @@ describe('UserStoriesTab', () => {
     api.snoozeWorkItem.mockResolvedValue({ ...ITEMS[0], status: 'snoozed', snoozedUntil: '2026-12-05T00:00:00Z' });
     renderTab();
     await screen.findByRole('option', { name: /Fix refunds/ });
-    await user.click(await screen.findByRole('button', { name: /^Snooze/ }));
+    await user.click(await screen.findByRole('button', { name: 'More story actions' }));
     await user.click(await screen.findByRole('menuitem', { name: '7 days' }));
     expect(api.snoozeWorkItem).toHaveBeenCalledWith('p1', 'a', 7);
     await waitFor(() => expect(screen.getByRole('tab', { name: /Snoozed 1/ })).toBeInTheDocument());
@@ -274,7 +276,7 @@ describe('UserStoriesTab', () => {
     api.approveWorkItem.mockResolvedValue(approved);
     renderTab();
     await screen.findByRole('option', { name: /Fix refunds/ });
-    await user.click(await screen.findByRole('button', { name: /^Snooze/ }));
+    await user.click(await screen.findByRole('button', { name: 'More story actions' }));
     await user.click(await screen.findByRole('menuitem', { name: '7 days' }));
     expect(await screen.findByText('Snoozed for 7 days; no longer approved')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
@@ -301,9 +303,9 @@ describe('UserStoriesTab', () => {
       </Provider>
     );
     const { rerender } = render(tab(null));
-    expect(await screen.findByRole('tab', { name: 'All analyses' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('button', { name: 'Scope: All analyses' })).toBeInTheDocument();
     rerender(tab('run1'));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'This analysis' })).toHaveAttribute('aria-selected', 'true'));
+    expect(await screen.findByRole('button', { name: 'Scope: This analysis' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'More actions' })).toBeInTheDocument();
     await waitFor(() => expect(api.listAllWorkItems).toHaveBeenCalledWith('p1', { analysisRunId: 'run1' }));
   });
@@ -318,7 +320,7 @@ describe('UserStoriesTab', () => {
     const { rerender } = render(tab(null));
     rerender(tab('run1'));
     expect(await screen.findByRole('option', { name: /Fix refunds/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'All analyses' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Scope: All analyses' })).toBeInTheDocument();
   });
 
   test('Regenerate asks the API to regenerate', async () => {
@@ -331,6 +333,36 @@ describe('UserStoriesTab', () => {
     await user.click(await screen.findByRole('menuitem', { name: /Regenerate user stories/ }));
     await user.click(screen.getByRole('button', { name: 'Regenerate' }));
     await waitFor(() => expect(api.startGeneration).toHaveBeenCalledWith('p1', 'run1', { regenerate: true }));
+  });
+
+  test('the scope menu switches to All analyses; ticking shows the bulk bar, which clears', async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await screen.findByRole('option', { name: /Fix refunds/ });
+    await user.click(screen.getByRole('checkbox', { name: 'Select Fix refunds' }));
+    const bar = screen.getByRole('toolbar', { name: 'Selected user stories' });
+    expect(bar).toHaveTextContent('1 selected');
+    expect(within(bar).getByRole('button', { name: 'Delete selected' })).toBeInTheDocument();
+    await user.click(within(bar).getByRole('button', { name: 'Clear selection' }));
+    expect(screen.queryByRole('toolbar', { name: 'Selected user stories' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Scope: This analysis' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: /All analyses/ }));
+    expect(await screen.findByRole('button', { name: 'Scope: All analyses' })).toBeInTheDocument();
+    await waitFor(() => expect(api.listWorkItems).toHaveBeenCalled());
+  });
+
+  test('the detail footer: Push is primary, Delete sits in More behind a confirm', async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await screen.findByRole('option', { name: /Fix refunds/ });
+    await waitFor(() => expect(document.querySelector('[data-detail-footer]')).not.toBeNull());
+    const footer = document.querySelector('[data-detail-footer]') as HTMLElement;
+    expect(within(footer).getByRole('button', { name: 'Push' })).toHaveAttribute('title', 'Push to Jira (P)');
+    expect(within(footer).getByRole('button', { name: /Rewrite with AI/ })).toBeInTheDocument();
+    await user.click(within(footer).getByRole('button', { name: 'More story actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+    expect(await screen.findByRole('dialog', { name: 'Delete this user story?' })).toBeInTheDocument();
   });
 
   test('an analysis without a generation offers Generate user stories', async () => {

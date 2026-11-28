@@ -231,6 +231,26 @@ describe('Dashboard with an analysis', () => {
     expect(await screen.findByTestId('user-stories')).toHaveAttribute('data-scope', 'all');
   });
 
+  test('on User stories the sidebar folds to a rail and remembers the choice; Insights keeps it open', async () => {
+    runs = [run()];
+    localStorage.setItem('saramsa.storiesSidebar', 'collapsed');
+    const user = userEvent.setup();
+    renderDashboard({ initialTab: 'user-stories' });
+    await screen.findByTestId('user-stories');
+    const aside = screen.getByRole('complementary', { name: 'Analyses' });
+    expect(aside).toHaveAttribute('data-collapsed');
+    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    expect(screen.getByRole('complementary', { name: 'Analyses' })).not.toHaveAttribute('data-collapsed');
+    expect(localStorage.getItem('saramsa.storiesSidebar')).toBe('expanded');
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(localStorage.getItem('saramsa.storiesSidebar')).toBe('collapsed');
+    await user.click(screen.getByRole('tab', { name: 'Insights' }));
+    expect(await screen.findByTestId('insights')).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Analyses' })).not.toHaveAttribute('data-collapsed');
+    expect(screen.queryByRole('button', { name: 'Collapse sidebar' })).toBeNull();
+    localStorage.removeItem('saramsa.storiesSidebar');
+  });
+
   test('a partial analysis offers Retry in the header and in the row menu', async () => {
     runs = [run({ status: 'partial' })];
     const user = userEvent.setup();
@@ -249,7 +269,7 @@ describe('Dashboard with an analysis', () => {
       progress: { itemsTotal: 517, itemsClassified: 120, itemsFailed: 0, batchesTotal: 6, batchesDone: 1, batchesFailed: 0 },
     })];
     renderDashboard();
-    expect(await screen.findByText(/Analysing 120 \/ 517 comments/)).toBeInTheDocument();
+    expect(await screen.findByText(/^120 \/ 517 comments · You can leave this page\.$/)).toBeInTheDocument();
     expect(screen.getByText(/You can leave this page/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });

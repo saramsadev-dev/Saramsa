@@ -1,6 +1,6 @@
 'use client';
 
-import { AnalysisRunItem } from './AnalysisRunItem';
+import { AnalysisRunItem, runDisplayName } from './AnalysisRunItem';
 import type { AnalysisHistoryEntry } from '@/store/features/analysis/analysisSlice';
 
 interface AnalysisRunListProps {
@@ -19,7 +19,24 @@ interface AnalysisRunListProps {
   /** True while the Feedback Upload panel is shown. */
   newActive?: boolean;
   onOpenSettings: () => void;
+  /** Shown as a ~56px rail (the User stories tab can fold the sidebar away). */
+  collapsed?: boolean;
+  /** Offers the Collapse / Expand control when given. */
+  onToggleCollapsed?: () => void;
 }
+
+function RailIcon({ expand }: { expand: boolean }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+      <rect x="2" y="2.5" width="12" height="11" rx="2" />
+      <path d="M6 2.5v11" />
+      <path d={expand ? 'm9 6.5 1.5 1.5L9 9.5' : 'm11 6.5-1.5 1.5L11 9.5'} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const railButton =
+  'grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground';
 
 function GearIcon() {
   return (
@@ -47,7 +64,74 @@ export function AnalysisRunList({
   onNew,
   newActive = false,
   onOpenSettings,
+  collapsed = false,
+  onToggleCollapsed,
 }: AnalysisRunListProps) {
+  if (collapsed) {
+    return (
+      <aside
+        aria-label="Analyses"
+        data-collapsed
+        className="flex w-full shrink-0 items-center gap-1 border-b border-border/60 bg-card/60 px-2 py-1.5 md:h-full md:w-14 md:flex-col md:border-r md:border-b-0 md:px-0 md:py-3"
+      >
+        {onToggleCollapsed && (
+          <button type="button" onClick={onToggleCollapsed} aria-label="Expand sidebar" title="Expand sidebar" className={railButton}>
+            <RailIcon expand />
+          </button>
+        )}
+        <span className="min-w-0 truncate px-1 text-sm font-semibold text-foreground md:hidden">{projectName || 'Project'}</span>
+        <div className="flex-1 md:hidden" />
+        <button type="button" onClick={onOpenSettings} aria-label="Project settings" title="Project settings" className={railButton}>
+          <GearIcon />
+        </button>
+        {onNew && (
+          <button
+            type="button"
+            onClick={onNew}
+            aria-label="New analysis"
+            title="New analysis"
+            aria-current={newActive ? 'page' : undefined}
+            className={`${railButton} text-lg leading-none ${newActive ? 'bg-saramsa-brand text-white hover:bg-saramsa-brand-hover hover:text-white' : ''}`}
+          >
+            <span aria-hidden="true">+</span>
+          </button>
+        )}
+        <div className="hidden min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto border-t border-border/40 pt-2 md:mt-2 md:flex">
+          {entries.map((entry, i) => {
+            const name = runDisplayName(entry, i, entries.length);
+            const active = selectedId === entry.id;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => onSelect(entry.id)}
+                aria-label={name}
+                aria-current={active ? 'true' : undefined}
+                title={`${name}${entry.file_name ? ` · ${entry.file_name}` : ''}`}
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition ${
+                  active ? 'bg-saramsa-brand/10' : 'hover:bg-secondary/60'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    entry.status === 'analyzing'
+                      ? 'animate-pulse bg-amber-500'
+                      : entry.status === 'failed'
+                        ? 'bg-destructive'
+                        : active
+                          ? 'bg-saramsa-brand'
+                          : 'border border-muted-foreground/40'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <aside
       aria-label="Analyses"
@@ -61,6 +145,11 @@ export function AnalysisRunList({
             </div>
             <div className="mt-1 text-xs text-muted-foreground">Tasks</div>
           </div>
+          {onToggleCollapsed && (
+            <button type="button" onClick={onToggleCollapsed} aria-label="Collapse sidebar" title="Collapse sidebar" className={railButton}>
+              <RailIcon expand={false} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenSettings}

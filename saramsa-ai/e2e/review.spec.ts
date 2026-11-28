@@ -59,7 +59,8 @@ test.describe('user stories review', () => {
     const list = await openReview(page, projectId);
     const boxes = list.getByRole('checkbox');
     const first = boxes.first();
-    await expect(page.getByText('0 selected')).toBeVisible();
+    // The bulk bar only appears once a story is ticked.
+    await expect(page.locator('[data-bulk-actions]')).toHaveCount(0);
     for (const box of await boxes.all()) await expect(box).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByRole('button', { name: /^Push to / }).or(page.getByRole('button', { name: 'Configure & Push' }))).toBeVisible();
 
@@ -69,16 +70,20 @@ test.describe('user stories review', () => {
     await first.click();
     await expect(first).toHaveAttribute('aria-checked', 'false');
 
-    await list.getByRole('button', { name: 'Tick all' }).click();
+    const selectAll = page.getByRole('checkbox', { name: 'Select all' });
+    await selectAll.click();
     await expect(page.getByText(`${await boxes.count()} selected`)).toBeVisible();
-    await expect(list.getByRole('button', { name: 'Untick all' })).toBeVisible();
+    await expect(selectAll).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await expect(page.locator('[data-bulk-actions]')).toHaveCount(0);
   });
 
   test('delete a story for good after confirming', async ({ page }) => {
     const list = await openReview(page, projectId);
     const total = await toSendCount(page);
     const title = (await page.getByRole('textbox', { name: 'Title' }).inputValue()).trim();
-    await page.locator('[data-detail-footer]').getByRole('button', { name: /^Delete/ }).click();
+    await page.locator('[data-detail-footer]').getByRole('button', { name: 'More story actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete this user story?' });
     await expect(dialog).toContainText('This cannot be undone.');
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -94,9 +99,9 @@ test.describe('user stories review', () => {
     const selected = list.getByRole('option', { selected: true });
     const title = (await page.getByRole('textbox', { name: 'Title' }).inputValue()).trim();
 
-    // Remove with the button and a reason; the toast offers Undo.
-    await page.locator('[data-detail-footer]').getByRole('button', { name: /^Remove/ }).click();
-    await page.getByRole('button', { name: /^Duplicate/ }).click();
+    // Remove from the footer's More menu with a reason; the toast offers Undo.
+    await page.locator('[data-detail-footer]').getByRole('button', { name: 'More story actions' }).click();
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
     const toast = page.getByRole('status').filter({ hasText: 'Removed: Duplicate' });
     await expect(toast).toBeVisible();
     await expect(page.getByRole('tab', { name: `To send ${total - 1}` })).toBeVisible();
@@ -134,7 +139,8 @@ test.describe('user stories review', () => {
     const list = page.getByRole('listbox', { name: 'User stories' });
     await expect(list.getByRole('option').first()).toBeVisible();
 
-    await page.getByRole('tab', { name: 'All analyses' }).click();
+    await page.getByRole('button', { name: 'Scope: This analysis' }).click();
+    await page.getByRole('menuitemradio', { name: /All analyses/ }).click();
     await expect(page.getByRole('combobox', { name: 'Filter by status' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Approve all/ })).toBeVisible();
     await expect(list.getByRole('option').first()).toBeVisible();

@@ -18,6 +18,9 @@ const PRIORITIES: WorkItemPriority[] = ['critical', 'high', 'medium', 'low'];
 const TYPES: WorkItemType[] = ['bug', 'story', 'feature', 'task'];
 const REWRITE_CHIPS = ['Make it shorter', 'Sharper acceptance criteria', 'Write it as a user story', 'Add the customer impact'];
 
+/** Small uppercase heading of a detail section ("Description", "Acceptance criteria", "Evidence"). */
+const sectionLabel = 'text-[11px] font-semibold tracking-wide text-muted-foreground uppercase';
+
 export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 const editable =
@@ -385,7 +388,7 @@ export function WorkItemDetail({
           feature && <span className="ml-1">{feature}</span>
         )}
         {item.status === 'approved' && item.pushStatus !== 'pushed' && (
-          <span className="rounded bg-green-500/10 px-1.5 py-0.5 text-green-700 dark:text-green-300">Approved</span>
+          <span className="rounded bg-saramsa-brand/10 px-1.5 py-0.5 font-medium text-saramsa-brand">Approved</span>
         )}
         {item.status === 'snoozed' && item.snoozedUntil && (
           <span className="rounded bg-zinc-500/10 px-1.5 py-0.5 text-zinc-600 dark:text-zinc-300">
@@ -393,7 +396,7 @@ export function WorkItemDetail({
           </span>
         )}
         {!edited && !readOnly && (
-          <span className="ml-auto rounded bg-orange-500/10 px-1.5 py-0.5 text-orange-700 dark:text-orange-300">AI draft</span>
+          <span className="ml-auto rounded bg-secondary/70 px-1.5 py-0.5 text-muted-foreground">AI draft</span>
         )}
       </div>
 
@@ -411,8 +414,11 @@ export function WorkItemDetail({
             e.currentTarget.blur();
           }
         }}
-        className="-mx-2 mt-3 px-2 py-1 text-[22px] font-medium leading-snug tracking-tight text-zinc-950 dark:text-zinc-50"
+        className="-mx-2 mt-3 px-2 py-1 text-[22px] font-semibold leading-snug tracking-tight text-foreground"
       />
+      <div className={`mt-6 ${sectionLabel}`} aria-hidden="true">
+        Description
+      </div>
       <AutoText
         label="Description"
         inputRef={descRef}
@@ -424,7 +430,7 @@ export function WorkItemDetail({
         onKeyDown={(e) => {
           cancelOnEscape(() => setDescription(item.description))(e);
         }}
-        className="-mx-2 mt-1 px-2 py-1 text-[15px] leading-relaxed text-zinc-700 placeholder:text-zinc-500 dark:text-zinc-300 dark:placeholder:text-zinc-500"
+        className="-mx-2 mt-1.5 px-2 py-1 text-[15px] leading-relaxed text-foreground/85 placeholder:text-muted-foreground"
       />
 
       {item.pushStatus === 'pushed' && (
@@ -454,9 +460,19 @@ export function WorkItemDetail({
             <span
               key={insight}
               title={insight}
-              className="max-w-full truncate rounded-md bg-sky-500/10 px-2 py-0.5 text-xs text-sky-800 dark:text-sky-300"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-secondary/50 px-2.5 py-0.5 text-xs text-foreground/80"
             >
-              Insight: {insight}
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" className="shrink-0 text-muted-foreground">
+                <path
+                  d="M8 1.75a4.25 4.25 0 0 0-2.5 7.69V11h5V9.44A4.25 4.25 0 0 0 8 1.75ZM6 13h4M6.75 14.75h2.5"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="truncate">Insight: {insight}</span>
             </span>
           ))}
         </div>
@@ -526,8 +542,8 @@ export function WorkItemDetail({
         </div>
       )}
 
-      <div className="mt-6 text-sm text-zinc-500">Acceptance criteria</div>
-      <ul ref={criteriaBox} className="mt-1.5 space-y-0.5 text-[15px] text-zinc-800 dark:text-zinc-200">
+      <div className={`mt-7 ${sectionLabel}`}>Acceptance criteria</div>
+      <ul ref={criteriaBox} className="mt-2 space-y-0.5 text-[15px] text-foreground/90">
         {readOnly && criteria.length === 0 ? (
           <li className="text-sm text-zinc-500">None</li>
         ) : (
@@ -558,12 +574,13 @@ export function WorkItemDetail({
         )}
       </ul>
 
-      <div className="mt-7 text-sm text-zinc-500">
-        <span className="font-mono text-zinc-800 dark:text-zinc-300">{said.count}</span> {said.label}
+      <div className={`mt-7 ${sectionLabel}`}>Evidence</div>
+      <div className="mt-1.5 text-sm text-muted-foreground">
+        <span className="font-mono text-foreground/85">{said.count}</span> {said.label}
       </div>
-      <div className="mt-2 space-y-2 pb-4">
+      <div className="mt-3 space-y-2.5 pb-4">
         {quotes.map((q, i) => (
-          <p key={`${q.feedbackItemId}-${i}`} className="border-l-2 border-red-500/70 pl-3 text-sm text-zinc-700 dark:text-zinc-300">
+          <p key={`${q.feedbackItemId}-${i}`} className="border-l-2 border-saramsa-brand/70 pl-3 text-sm leading-relaxed text-foreground/80">
             “{q.quote}”
           </p>
         ))}
