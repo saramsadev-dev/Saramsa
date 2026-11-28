@@ -7,8 +7,12 @@
 #   aca.sh deploy          <app> <image> <release>  new revision with that image, wait until ready
 #   aca.sh wait-ready      <app> [timeout_s]        wait for the latest revision to be ready
 #   aca.sh migrate         <job> <image>            run the migration job once with that image
+#   aca.sh current-command <app>                    the container's command + args ("" = image CMD)
+#   aca.sh require-command <app> <command...>       fail unless the container runs exactly that
 #
 # Images are passed by digest (repo@sha256:...) so what runs is exactly what was tested.
+# `deploy` changes only the image (and RELEASE): the command/args set by infra/aca/main.bicep stay,
+# which is how the worker runs the shared backend image as `python -m app.worker`.
 set -euo pipefail
 
 RG="${AZURE_RESOURCE_GROUP:?AZURE_RESOURCE_GROUP is not set}"
@@ -81,6 +85,23 @@ migrate() {
   done
 }
 
+current_command() {
+  az containerapp show -n "$1" -g "$RG" --query 'properties.template.containers[0].{c:command,a:args}' -o json     | jq -r '((.c // []) + (.a // [])) | join(" ")'
+}
+
+# The worker runs the backend image with a command override. Without it the image's default CMD
+# (the API: startup.sh + gunicorn) would start in the worker app, so refuse to deploy.
+require_command() {
+  local app="$1"; shift
+  local want="$*" have
+  have=$(current_command "$app")
+  if [ "$have" != "$want" ]; then
+    echo "::error title=$app command::$app runs '${have:-<image CMD>}', expected '$want'. Re-run infra/aca/main.bicep (it sets the worker's command), see docs/deployment.md."
+    return 1
+  fi
+  echo "$app command: $have"
+}
+
 cmd="${1:-}"; shift || true
 case "$cmd" in
   current-image)   current_image "$@" ;;
@@ -88,5 +109,7 @@ case "$cmd" in
   deploy)          deploy "$@" ;;
   wait-ready)      wait_ready "$@" ;;
   migrate)         migrate "$@" ;;
-  *) echo "usage: aca.sh {current-image|current-release|deploy|wait-ready|migrate} ..." >&2; exit 2 ;;
+  current-command) current_command "$@" ;;
+  require-command) require_command "$@" ;;
+  *) echo "usage: aca.sh {current-image|current-release|deploy|wait-ready|migrate|current-command|require-command} ..." >&2; exit 2 ;;
 esac

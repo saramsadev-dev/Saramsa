@@ -1,122 +1,141 @@
-# Reusable: build the API and worker images ONCE per commit and push them to Docker Hub.
+# Reusable: build the backend and web images ONCE per commit and push them to Azure Container
+# Registry (ACR, vars.ACR_NAME, default saramsaacr; resource group saramsa-shared).
 #
-# Tags: :<git-sha> only (never :latest). Release tags (:v1.2.3) are added later by
-# promote.yml to the very same digest, without rebuilding.
-# Outputs are digest references (docker.io/<ns>/<repo>@sha256:...), which is what the deploy
-# workflows run, so what reaches production is byte-for-byte what passed staging.
-# The digests are also recorded as commit statuses (image/api, image/worker) so promote.yml
-# can find them from the release tag's commit.
+#   saramsa-backend:<sha>  Dockerfile.backend  API (default CMD), worker (command python -m app.worker,
+#                                              set in infra/aca/main.bicep) and the migration job
+#   saramsa-web:<sha>      Dockerfile.web      Next.js standalone; API URL read at runtime (API_BASE_URL)
 #
-# Called by deploy-staging.yml. Needs repo secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN and
-# (optional) repo vars DOCKERHUB_NAMESPACE, API_IMAGE_NAME, WORKER_IMAGE_NAME, BASE_IMAGE_NAME.
+# Tags: :<git-sha> only (never :latest). Release tags (:v1.2.3) are added later by the production
+# deploy (_deploy.yml, tag_release) to the very same digests, without rebuilding.
+# Outputs are BARE digests (sha256:...); _deploy.yml composes <acr>.azurecr.io/<repo>@<digest>, so
+# what reaches production is byte-for-byte what passed staging. (Bare digests also survive GitHub's
+# rule that drops job outputs containing a secret's value.) The digests are recorded as commit
+# statuses image/backend and image/web, which promote.yml reads from the release tag's commit.
+#
+# Layer cache: BuildKit registry cache in ACR (<repo>:buildcache, mode=max), so an unchanged
+# requirements.txt / package-lock.json reuses the dependency layers on the next run.
+#
+# Login: Azure OIDC with the credentials of GitHub Environment `inputs.environment` (staging): its
+# deploy identity has AcrPush on the registry. No registry password anywhere.
+#
+# Called by deploy-staging.yml. Repo vars (optional): ACR_NAME, BACKEND_IMAGE_NAME, WEB_IMAGE_NAME.
 name: Build images (reusable)
 
 on:
   workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment whose Azure OIDC credentials push to ACR
+        type: string
+        default: staging
     outputs:
-      api_image:
-        description: API image digest (sha256:..., no repository; see _deploy.yml)
-        value: ${{ jobs.build.outputs.api_image }}
-      worker_image:
-        description: Worker image digest (sha256:..., no repository; see _deploy.yml)
-        value: ${{ jobs.build.outputs.worker_image }}
+      backend_digest:
+        description: Backend image digest (sha256:..., no repository; see _deploy.yml)
+        value: ${{ jobs.build.outputs.backend_digest }}
+      web_digest:
+        description: Web image digest (sha256:..., no repository; see _deploy.yml)
+        value: ${{ jobs.build.outputs.web_digest }}
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build API + worker images
+    name: Build backend + web images
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The environment provides AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID (OIDC).
+    environment: ${{ inputs.environment }}
     # A newer push to the same ref makes this build pointless: cancel it.
     concurrency:
       group: build-images-${{ github.ref }}
       cancel-in-progress: true
     permissions:
       contents: read
+      id-token: write  # Azure OIDC (az acr login)
       statuses: write  # record the image digests on the commit
     env:
-      NS: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}
-      API_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.API_IMAGE_NAME || 'saramsa-api' }}
-      WORKER_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.WORKER_IMAGE_NAME || 'saramsa-worker' }}
-      BASE_REPO: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.BASE_IMAGE_NAME || 'saramsa-api-base' }}
+      ACR_NAME: ${{ vars.ACR_NAME || 'saramsaacr' }}
+      BACKEND_IMAGE_NAME: ${{ vars.BACKEND_IMAGE_NAME || 'saramsa-backend' }}
+      WEB_IMAGE_NAME: ${{ vars.WEB_IMAGE_NAME || 'saramsa-web' }}
     outputs:
-      api_image: ${{ steps.digests.outputs.api_image }}
-      worker_image: ${{ steps.digests.outputs.worker_image }}
+      backend_digest: ${{ steps.digests.outputs.backend_digest }}
+      web_digest: ${{ steps.digests.outputs.web_digest }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+      - name: Azure login (OIDC)
+        uses: azure/login@a65d910e8af852a8061c627c456678983e180302 # v2.2.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # Same hash as the legacy App Service workflows: the dependency layer is rebuilt only
-      # when backend/requirements.txt or Dockerfile.api-base change.
-      - name: Base image (reuse or build)
-        id: base
+      # az acr login writes a short-lived token into ~/.docker/config.json; the BuildKit builder
+      # below reads it from there. A docker-container builder is needed for --cache-to type=registry
+      # (the runner's default `docker` driver cannot export a cache).
+      - name: Log in to ACR + BuildKit builder
         run: |
-          hash=$(sha256sum backend/requirements.txt Dockerfile.api-base | sha256sum | cut -d' ' -f1)
-          base="$BASE_REPO:$hash"
-          echo "image=$base" >> "$GITHUB_OUTPUT"
-          if docker buildx imagetools inspect "$base" > /dev/null 2>&1; then
-            echo "Reusing $base"
-          else
-            docker build --pull -t "$base" -f Dockerfile.api-base .
-            docker push "$base"
-          fi
+          # Data plane only (the deploy identity has AcrPush on the registry, no ARM role on it).
+          az acr login --name "$ACR_NAME" --only-show-errors
+          echo "ACR_SERVER=$ACR_NAME.azurecr.io" >> "$GITHUB_ENV"
+          docker buildx create --name ci --driver docker-container --use > /dev/null
+          docker buildx inspect --bootstrap > /dev/null
 
-      # Re-running the pipeline for the same commit must not produce a second, different image
-      # under the same :<sha> tag (statuses and staging would point at different digests).
-      - name: Build and push API + worker (:${{ github.sha }})
-        env:
-          BASE_IMAGE: ${{ steps.base.outputs.image }}
+      # Re-running the pipeline for the same commit must not produce a second, different image under
+      # the same :<sha> tag (statuses and staging would point at different digests): an existing
+      # :<sha> is reused as is.
+      - name: Build and push saramsa-backend + saramsa-web (:${{ github.sha }})
         run: |
-          for kind in api worker; do
-            if [ "$kind" = api ]; then repo="$API_REPO"; file=Dockerfile.api; else repo="$WORKER_REPO"; file=Dockerfile.worker; fi
+          for kind in backend web; do
+            if [ "$kind" = backend ]; then repo="$ACR_SERVER/$BACKEND_IMAGE_NAME"; file=Dockerfile.backend
+            else repo="$ACR_SERVER/$WEB_IMAGE_NAME"; file=Dockerfile.web; fi
             ref="$repo:$GITHUB_SHA"
             if docker buildx imagetools inspect "$ref" > /dev/null 2>&1; then
               echo "$ref already exists: not rebuilding"
               continue
             fi
-            docker build \
-              --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+            # Plain image manifests (no provenance/SBOM attestations) until signing/SBOM is set up
+            # (docs/deployment.md, Security TODO). image-manifest/oci-mediatypes: the cache is stored
+            # as an ordinary OCI image, which ACR accepts.
+            docker buildx build \
+              --file "$file" \
+              --tag "$ref" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-              -t "$ref" -f "$file" .
-            docker push "$ref"
+              --cache-from "type=registry,ref=$repo:buildcache" \
+              --cache-to "type=registry,ref=$repo:buildcache,mode=max,image-manifest=true,oci-mediatypes=true" \
+              --provenance=false --sbom=false \
+              --pull --push \
+              .
           done
 
       - name: Resolve digests
         id: digests
         run: |
           digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest; }
-          api="docker.io/$API_REPO@$(digest "$API_REPO:$GITHUB_SHA")"
-          worker="docker.io/$WORKER_REPO@$(digest "$WORKER_REPO:$GITHUB_SHA")"
-          case "$api$worker" in *@sha256:*@sha256:*) ;; *) echo "::error::could not resolve digests ($api, $worker)"; exit 1 ;; esac
-          # Digest only (sha256:...): a job output containing a secret's value is dropped by GitHub, and the
-          # image names contain the Docker Hub username (a secret). _deploy.yml rebuilds the full reference.
-          { echo "api_image=${api#*@}"; echo "worker_image=${worker#*@}"; } >> "$GITHUB_OUTPUT"
+          backend=$(digest "$ACR_SERVER/$BACKEND_IMAGE_NAME:$GITHUB_SHA")
+          web=$(digest "$ACR_SERVER/$WEB_IMAGE_NAME:$GITHUB_SHA")
+          case "$backend $web" in sha256:*" "sha256:*) ;; *) echo "::error::could not resolve digests (backend '$backend', web '$web')"; exit 1 ;; esac
+          { echo "backend_digest=$backend"; echo "web_digest=$web"; } >> "$GITHUB_OUTPUT"
           {
             echo "### Images for \`$GITHUB_SHA\`"
-            echo "- API: \`$api\`"
-            echo "- Worker: \`$worker\`"
+            echo "- Backend (API, worker, migrate): \`$ACR_SERVER/$BACKEND_IMAGE_NAME@$backend\`"
+            echo "- Web: \`$ACR_SERVER/$WEB_IMAGE_NAME@$web\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record digests on the commit
         env:
           GH_TOKEN: ${{ github.token }}
-          API_IMAGE: ${{ steps.digests.outputs.api_image }}
-          WORKER_IMAGE: ${{ steps.digests.outputs.worker_image }}
+          BACKEND_DIGEST: ${{ steps.digests.outputs.backend_digest }}
+          WEB_DIGEST: ${{ steps.digests.outputs.web_digest }}
         run: |
-          for pair in "image/api=$API_IMAGE" "image/worker=$WORKER_IMAGE"; do
-            context="${pair%%=*}"; image="${pair#*=}"
+          for pair in "image/backend=$BACKEND_DIGEST" "image/web=$WEB_DIGEST"; do
+            context="${pair%%=*}"; digest="${pair#*=}"
             gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
-              -f state=success -f context="$context" -f description="${image##*@}" \
+              -f state=success -f context="$context" -f description="$digest" \
               -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           done
