@@ -86,7 +86,8 @@ param tags object = {
 }
 
 // Built-in role: Key Vault Secrets User (read secret values).
-var keyVaultSecretsUserRoleId = '4633458b-17de-408a-b874-0445c86b69e6'
+// Built-in Azure role 'Key Vault Secrets User': a public, tenant-independent ID, not a secret.
+var keyVaultSecretsUserRoleId = '4633458b-17de-408a-b874-0445c86b69e6' // gitleaks:allow
 var vaultUri = 'https://${keyVaultName}${environment().suffixes.keyvaultDns}/'
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
