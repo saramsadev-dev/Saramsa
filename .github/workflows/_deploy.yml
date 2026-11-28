@@ -3,7 +3,8 @@
 #
 # Order (docs/deployment.md):
 #   1. record what runs now (for the automatic revert)
-#   2. production only: Neon restore point (branch pre-<version>)
+#   2. production only: Neon restore point (branch pre-<version>), then delete older pre-*
+#      branches keeping the newest 3 (Neon free plan: 10 branches per project)
 #   3. migrations: ONE execution of the migration Container Apps job with the new API image.
 #      If it fails the workflow stops here: nothing was rolled, the old release keeps serving.
 #   4. roll the API and the worker to the new images (new revisions; ACA shifts traffic once a
@@ -144,12 +145,26 @@ jobs:
           echo "Running now: release '${release}'"; echo "  API    $api"; echo "  worker $worker"
 
       - name: Neon restore point (pre-${{ inputs.version }})
+        id: restore_point
         if: inputs.restore_point
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           NEON_PARENT_BRANCH_ID: ${{ vars.NEON_PARENT_BRANCH_ID }}
         run: bash scripts/ci/neon-restore-point.sh "pre-$VERSION"
+
+      # Neon free plan: 10 branches per project. Keep the newest 3 pre-* restore points (the one
+      # just created included) and delete older ones. Never deletes the default branch or any
+      # branch not named pre-*; an API error is a warning and never fails the deploy.
+      - name: Prune old Neon restore points (keep 3)
+        if: inputs.restore_point && steps.restore_point.outcome == 'success'
+        continue-on-error: true
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_PARENT_BRANCH_ID: ${{ vars.NEON_PARENT_BRANCH_ID }}
+          NEW_BRANCH: ${{ steps.restore_point.outputs.branch_name }}
+        run: python3 scripts/ci/neon_prune_restore_points.py --keep 3 --protect "$NEW_BRANCH"
 
       - name: Run migrations (one job execution, before rolling)
         if: inputs.run_migrations

@@ -22,14 +22,14 @@ the owner sets up once, the release process and the rollback runbook. Everything
    ┌──────────── Azure, resource group per environment (infra/aca/main.bicep) ─────────────┐
    │  Container Apps environment ── Log Analytics                                          │
    │   ├ migrate (job)  python -m app.cli migrate   ← run ONCE per deploy, before rolling │
-   │   ├ api            gunicorn :8000, ingress, /health/live + /health/ready probes       │
+   │   ├ api            gunicorn :8000, ingress, probes /health/live (+ startup ?deep=1)   │
    │   └ worker         python -m app.worker, no ingress, Hatchet health server :8000      │
    │  Key Vault ← managed identity (secrets as Key Vault references)                       │
    └───────────────────────────────────────────────────────────────────────────────────────┘
         │ DATABASE_URL                        │ HATCHET_CLIENT_TOKEN
-   Neon project: branch production           Hatchet Cloud: tenant per environment
-                 branch staging
-                 branches pre-<version> (restore points)
+   Neon (free plan, one account, two projects)  Hatchet Cloud: tenant per environment
+     saramsa-prod     default branch + pre-<version> restore points (newest 3)
+     saramsa-staging  default branch, empty schema + demo seed, no restore points
 
    Vercel (saramsa-ai/): deployed by the pipeline AFTER the API is healthy
      staging    -> preview deployment + staging alias, NEXT_PUBLIC_API_BASE_URL = staging API
@@ -45,8 +45,10 @@ the owner sets up once, the release process and the rollback runbook. Everything
 | API + worker | `honcho start` | Container Apps, RG `vars.AZURE_RESOURCE_GROUP` | Container Apps, its own RG |
 | API min replicas | - | 0 (scale to zero) | 1 |
 | Worker min replicas | - | 1 | 1 |
-| Database | local Postgres | Neon branch `staging` | Neon branch `production` (default) |
-| Restore point | - | - | Neon branch `pre-<version>` before every migration |
+| `ENVIRONMENT` | `local` | `staging` | `production` |
+| Database | local Postgres | Neon project `saramsa-staging` (default branch) | Neon project `saramsa-prod` (default branch) |
+| Data | anything | empty schema + `seed-demo` (synthetic) | real |
+| Restore point | - | - | Neon branch `pre-<version>` before every migration; newest 3 kept |
 | Hatchet | inline jobs | Hatchet Cloud tenant `saramsa-staging` | tenant `saramsa-production` |
 | Frontend | `npm run dev` | Vercel preview + `vars.VERCEL_STAGING_ALIAS` | Vercel production |
 | Images | - | `:<git-sha>` by digest | the same digest, also tagged `:v1.2.3` |
@@ -85,13 +87,17 @@ One job, so production needs one approval and holds the environment lock through
 1. Check configuration (fails early, naming any missing var/secret).
 2. Azure login (OIDC, no stored credentials).
 3. Record the images and `RELEASE` running now (for the revert).
-4. Production only: **Neon restore point**, branch `pre-<version>` of the production branch.
+4. Production only: **Neon restore point**, branch `pre-<version>` of the production branch,
+   then **prune**: older `pre-*` branches are deleted, keeping the newest 3
+   (`scripts/ci/neon_prune_restore_points.py`; never the default branch or a branch not named
+   `pre-*`; an API error is a warning, never a failed deploy). Staging takes no restore points.
 5. **Migrations**: point the `migrate` job at the new API image and start ONE execution; wait for
    `Succeeded`. On failure the workflow stops: nothing was rolled, the old release keeps serving.
 6. Roll the API, then the worker (`az containerapp update --image <repo>@sha256:...`, `RELEASE`
    env var = version) and wait until each new revision is provisioned and healthy (ACA only moves
    traffic to a revision that passes its probes).
-7. `/health/ready` through the public URL, then `scripts/ci/smoke.sh` (health, 401 on an anonymous
+7. `/health/ready?deep=1` (always queries the database) through the public URL, then
+   `scripts/ci/smoke.sh` (health, 401 on an anonymous
    `/api/v1/me`, and with `SMOKE_EMAIL`/`SMOKE_PASSWORD`: login, `/me`, `/workspaces`; read-only).
 8. Any failure in 6-7: **auto-revert** both apps to the images from step 3 and re-check health.
    Code only; the schema is never downgraded.
@@ -145,8 +151,8 @@ two reviewers reachable (see Open decisions).
 | `API_BASE_URL` | `https://api-staging.saramsa.ai` | health/smoke target, and `NEXT_PUBLIC_API_BASE_URL` of the frontend build |
 | `FRONTEND_URL` | `https://staging.saramsa.ai` | shown as the environment URL |
 | `VERCEL_STAGING_ALIAS` (staging only) | `staging.saramsa.ai` | domain aliased to each staging deployment |
-| `NEON_PROJECT_ID` (production) | `<neon project id>` | restore points |
-| `NEON_PARENT_BRANCH_ID` (production, optional) | `br-...` | production branch id; default = the project's default branch |
+| `NEON_PROJECT_ID` | `<id of saramsa-staging>` / `<id of saramsa-prod>` | the environment's own Neon project (production: restore points + pruning; staging: documentation only, no API calls) |
+| `NEON_PARENT_BRANCH_ID` (production, optional) | `br-...` | production branch id; default = the project's default branch. Never pruned |
 
 ### Environment secrets
 
@@ -154,7 +160,7 @@ two reviewers reachable (see Open decisions).
 |---|---|---|---|
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | yes | yes | OIDC login (`azure/login@v2`); one app registration per environment recommended |
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | yes | yes | Vercel CLI (may also be repository secrets if both environments use the same project) |
-| `NEON_API_KEY` | - | yes | create `pre-<version>` branches |
+| `NEON_API_KEY` | - | yes | create `pre-<version>` branches and delete older ones. A Neon API key acts on every project of the account; only `production` holds one |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD` | recommended | optional | a dedicated smoke-test account (never a real user) for the signed-in smoke checks |
 
 Application secrets (database URL, `SECRET_KEY`, Hatchet token, Azure OpenAI key, ...) are NOT
@@ -205,19 +211,78 @@ Do staging end to end first; production is the same with its own names.
 9. Later re-runs of the Bicep must pass the images that are running (see the header of
    `infra/aca/main.bicep`), or they redeploy the template's images.
 
-### 2. Neon
+### 2. Neon (free plan)
 
-1. In the production project, create branch **`staging`** for the staging database. Decide what it
-   is a branch of (Open decisions): a branch of production carries real customer data into
-   staging; the safer default is a branch of an empty/anonymised parent, reset when needed.
-2. Put each branch's pooled connection string into its vault as `database-url` (the app derives
-   the direct endpoint for migrations itself, `app.core.db.direct_database_url`).
-3. Create an API key (Account settings -> API keys) for **production restore points only**: GitHub
-   environment secret `NEON_API_KEY` in `production`, plus `vars.NEON_PROJECT_ID` and, optionally,
-   `vars.NEON_PARENT_BRANCH_ID` (the production branch id).
-4. Restore-point branches count against the plan's branch limit and keep storage for changed
-   pages: delete `pre-*` branches older than the last 3-5 releases (Neon console or
-   `DELETE /projects/{id}/branches/{branch_id}`).
+The team uses Neon's **free plan**. Its limits are **per project** (at the time of writing:
+100 CU-hours of compute per month, 1 GB of storage, 10 branches, ~6 hours of
+point-in-time history), so staging and production are **two projects in one Neon account**:
+staging can never eat production's compute hours, storage or branch slots.
+
+| Project | Branches | Data | Restore points |
+|---|---|---|---|
+| `saramsa-prod` | default branch (production) + `pre-<version>` | real | before every production migration; the newest 3 are kept |
+| `saramsa-staging` | default branch only | empty schema (migrations) + anonymised demo seed | none |
+
+1. Create both projects in the same region as the Container Apps. In each, copy the **pooled**
+   connection string of the default branch (host `...-pooler...neon.tech`) into that
+   environment's vault as `database-url`. The app derives the direct endpoint for migrations
+   itself (`app.core.db.direct_database_url`).
+2. GitHub: `vars.NEON_PROJECT_ID` in **each** environment (the staging one is informational;
+   the pipeline never calls Neon for staging). `secrets.NEON_API_KEY` in `production` only
+   (Account settings -> API keys). Optional `vars.NEON_PARENT_BRANCH_ID` in production.
+3. **Staging data is synthetic, never a copy of production.** The first staging deploy runs the
+   migrations on the empty project; then seed it once (Container Apps job or a local shell with
+   the staging `DATABASE_URL`):
+   ```
+   DEMO_PASSWORD=... python -m app.cli seed-demo        # demo@saramsa.example, idempotent
+   ```
+   It creates a demo user (not an admin) owning "Demo workspace" with "Demo project" and 12
+   invented feedback comments; it is refused when `ENVIRONMENT=production`. Accounts for the
+   smoke test and the real-AI suites (`SMOKE_EMAIL`, `REAL_E2E_EMAIL`) are made with
+   `create-admin` or an invite, also never real users. To start over, reset the staging branch
+   in the Neon console (or drop and recreate the project), redeploy (migrations) and seed again.
+4. **Restore points** (production only): `scripts/ci/neon-restore-point.sh` creates
+   `pre-<version>` from the production branch right before migrating; then
+   `scripts/ci/neon_prune_restore_points.py --keep 3` deletes older `pre-*` branches. With the
+   default branch that is at most 4 of the 10 branches, leaving room for ad-hoc branches. The
+   prune step only ever deletes branches named `pre-*` that are not the default, primary,
+   protected or `NEON_PARENT_BRANCH_ID` branch, never the one just created, and its errors are
+   warnings (`continue-on-error`): a failed delete leaves the branch for the next run or the
+   console. If creating the restore point itself fails (e.g. the branch limit is reached by
+   hand-made branches), the deploy stops before migrating: delete branches in the console and
+   re-run.
+5. **Keep the compute asleep when idle** (the free plan's CU-hours are the scarce resource;
+   Neon suspends a compute after ~5 idle minutes and wakes it on the next query):
+   * Probes: liveness and readiness use `/health/live`, which never touches the database; only
+     the startup probe (once per replica start) and the pipeline's post-deploy check call
+     `/health/ready?deep=1`. Plain `/health/ready` (external monitors, older scripts) reuses a
+     successful check for `HEALTH_DB_CACHE_SECONDS` (default 300) and reports `"cached": true`;
+     failures are never cached. Do not point an uptime monitor at `?deep=1`; even plain
+     `/health/ready` every few minutes wakes the database every 5 minutes.
+   * Connection pool: SQLAlchemy's `pool_pre_ping` and `pool_recycle` (300 s) act only when a
+     connection is checked out, so an idle app sends no queries. But an idle pool keeps up to
+     `DB_POOL_SIZE` connections open, which may keep the compute from suspending. Both
+     bicepparams therefore set `DB_NULL_POOL=true`: each session opens a connection to Neon's
+     pooler and closes it at the end (a few ms extra per request in the same region). Set it
+     to `false` (and size `DB_POOL_SIZE`) on a paid plan with an always-on compute.
+   * The worker only queries the database while it runs a job (no cron/polling jobs).
+6. **Free-plan risks** (accepted for now; revisit before real customer load):
+   * **Compute suspension when CU-hours run out**: when a project uses its monthly CU-hours, Neon
+     suspends its compute until the next month: the API answers 503 on everything that reads
+     the database. Staging and production are separate projects, so staging cannot cause this
+     for production. Watch Neon's usage page (and set its usage email alerts); production is
+     the reason to move to the Launch plan first.
+   * **Cold starts**: the first query after an idle period waits for the compute to start
+     (typically 0.5-2 s, occasionally more). Combined with the staging API scaling to zero, a
+     first request to staging can take several seconds. The startup probe allows 15 s per try.
+   * **Short history (~6 h)**: point-in-time restore only reaches back a few hours; the
+     `pre-<version>` branches are the only older restore points, and only the newest 3 exist.
+     They are not backups: they live in the same project. Take a `pg_dump` before risky
+     migrations or schedule one (follow-up).
+   * **Storage limit**: restore points keep pages that diverge from the default branch; many
+     large migrations in a row can push the project towards its storage limit. Pruning to 3
+     bounds this.
+   * No SLA on the free plan.
 
 ### 3. Hatchet Cloud
 
@@ -317,7 +382,8 @@ Decide by symptom; act in this order.
 3. **Only the frontend is bad**: Vercel Instant Rollback alone.
 4. **Staging**: the same Rollback workflow with `environment: staging` and a commit sha or tag.
 5. **Data corrupted by a migration or a bug (last resort, manual)** - Neon restore point:
-   * Every production deploy created branch `pre-<version>` right before migrating.
+   * Every production deploy created branch `pre-<version>` right before migrating; only the
+     newest 3 are kept, and Neon's own point-in-time history on the free plan is ~6 hours.
    * Restoring loses every write made after that point. Get the product owner's decision first;
      announce downtime; disable writes (scale the API to 0, stop the worker:
      `az containerapp update -n <app> -g <rg> --min-replicas 0 --max-replicas 0`).
@@ -406,11 +472,15 @@ After
 
 ## Open decisions
 
-1. **Staging data**: Neon `staging` as a branch of production (real data, PII in staging) vs. of an
-   anonymised/empty parent. Recommended: not production data.
-2. **`ENVIRONMENT=staging`**: `app.core.config` only accepts `local|test|production`, so staging
-   runs with `production` (same safety checks, telemetry distinguished by `OTEL_SERVICE_NAME`).
-   Adding a `staging` value means touching the production-only checks in `config.py`.
+1. **Staging data** (decided): a separate Neon project with an empty schema and the synthetic
+   `seed-demo` data; never production data.
+2. **`ENVIRONMENT=staging`** (decided, implemented): `app.core.config` accepts `staging`.
+   `Settings.is_deployed` (staging or production) guards everything security-related: a
+   `SECRET_KEY` is required, `LLM_PROVIDER=fake` is refused, the interactive API docs are off
+   (unless `API_DOCS_ENABLED=true`). `Settings.is_production` is used only where the two must
+   differ (`seed-demo` is refused in production). Caveat: a release older than this change
+   rejects `ENVIRONMENT=staging` at startup, so never roll staging back to such a release
+   (staging's first release already contains it).
 3. **Approvals for rollbacks**: production rollbacks currently need a `production` reviewer.
    Alternative: a separate `production-rollback` environment with a shorter reviewer list.
 4. **Docker Hub vs ACR**: kept Docker Hub for now (public pulls, no registry secret). ACR would
