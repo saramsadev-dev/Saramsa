@@ -19,25 +19,32 @@ much evidence there is and who it comes from, then ranks the whole generation. T
    safety boost replaces the old F1 *floor*: a floor lifted low-scoring items over higher-scoring
    ones; a boost only moves the item up the same ordering everyone else is on.
 
-2. Prioritize the generation (``prioritize``), walking the items from the highest score down.
-   Fixed thresholds alone don't scale (a run over 1,000 reviews scores every item high, so most
-   were critical), so the top bands are rationed within the generation:
+2. Prioritize the generation (``prioritize``). Fixed thresholds alone don't scale (a run over
+   1,000 reviews scores every item high, so most were critical), so the top bands are rationed
+   within the generation:
 
     band          score >= 7.5 high, >= 4 medium, else low (no score is critical by itself)
-    R1 critical   a bug or improvement of critical/major severity scoring at least 12 (what a
-                  single critical-severity comment scores; a major issue needs ~15 comments),
-                  among the top max(1, round(n_items / 8)) such items: Critical stays rare, a
-                  small run with one genuine emergency still gets one, and a run without one
-                  gets none
-    R2 high cap   critical + high together at most max(3, round(0.4 * n_items)); further
-                  high-band items are medium
-    C1            one comment of moderate/minor severity: at most medium
+    R1 critical   max(1, round(n_items / 8)) Critical slots, for bugs and improvements of
+                  critical or major severity scoring at least 12 (what a single critical-severity
+                  comment scores; a major issue needs ~15 comments). The slots are offered first
+                  to the *critical*-severity ones, highest score first, and only then to the
+                  *major* ones: volume never lets a lesser issue take the place of an emergency.
+                  Critical stays rare, a small run with one genuine emergency still gets one, and
+                  a run without one gets none.
+    E1 emergency  a critical-severity bug or improvement in a safety category (S1) scoring at
+                  least 12 always gets Critical: when the slots all went to higher-scoring
+                  critical-severity items, the top such emergency takes one extra slot.
+    R2 high cap   critical + high together at most max(3, round(0.4 * n_items)), handed out from
+                  the highest score down; further high-band items are medium
     C2            a strength (praise) is low: informational
     C3            a feature request is at most high: a missing capability never outranks a live defect
-    M1            never above a higher-scoring item of the same type: a cap on one item (C1, R1's
-                  severity rule) holds the items below it, so the ordering never inverts
+                  (a guard: R1 and E1 already admit only bugs and improvements)
 
-   Items with equal scores share a rationed slot, so a tie never splits across two priorities.
+   Among items of the same type and severity, priority never inverts score: every rule above is
+   monotonic in score within that group (an item of higher severity may outrank a higher-scoring
+   one, by design). Items with equal scores share a rationed slot, so a tie never splits across
+   two priorities. (There is no one-comment cap: a single moderate or minor comment scores at
+   most 5.4, inside the medium band already.)
 """
 
 from __future__ import annotations
@@ -58,7 +65,8 @@ CRITICAL_SHARE = 1 / 8
 HIGH_SHARE = 0.4
 MIN_HIGH_SLOTS = 3
 CRITICAL_TYPES = {"bug", "improvement"}
-CRITICAL_SEVERITIES = {"critical", "major"}
+#: Severities that may be Critical, in the order the Critical slots are offered to them.
+CRITICAL_SEVERITIES = ("critical", "major")
 _ORDER = ["low", "medium", "high", "critical"]
 
 PLAN_COLUMN = re.compile(r"plan|tier|subscription", re.IGNORECASE)
@@ -137,6 +145,11 @@ def critical_eligible(item: ItemScore) -> bool:
     return item.item_type in CRITICAL_TYPES and item.severity in CRITICAL_SEVERITIES and item.score >= CRITICAL_SCORE
 
 
+def is_emergency(item: ItemScore) -> bool:
+    """A genuine emergency (E1): critical severity in a safety category, critical-eligible."""
+    return critical_eligible(item) and item.severity == "critical" and item.category in SAFETY_CATEGORIES
+
+
 class _Ration:
     """A limited number of slots handed out from the highest score down; an item tied with the
     last one admitted gets in too."""
@@ -151,11 +164,30 @@ class _Ration:
         self.used, self.last_score = self.used + 1, score
 
 
+def _critical(items: list[ItemScore], n_slots: int) -> dict[int, str]:
+    """Which items are Critical, by index, and the rule that made each one (R1 or E1)."""
+    chosen: dict[int, str] = {}
+    for severity in CRITICAL_SEVERITIES:
+        # Each severity is rationed on its own scores, so a tie only shares a slot within it.
+        ration = _Ration(n_slots - len(chosen))
+        tier = [i for i, item in enumerate(items) if critical_eligible(item) and item.severity == severity]
+        for index in sorted(tier, key=lambda i: items[i].score, reverse=True):
+            if not ration.available(items[index].score):
+                break
+            ration.take(items[index].score)
+            chosen[index] = "R1"
+    emergencies = [i for i, item in enumerate(items) if is_emergency(item)]
+    if emergencies and not any(i in chosen for i in emergencies):
+        # Every slot went to a higher-scoring critical-severity item; the top emergency (and any
+        # tied with it) takes one more.
+        top = max(items[i].score for i in emergencies)
+        chosen.update({i: "E1" for i in emergencies if items[i].score == top})
+    return chosen
+
+
 def _caps(item: ItemScore) -> list[tuple[str, str]]:
-    """The type and evidence caps (C1-C3) as ``(rule, highest allowed priority)``."""
+    """The type caps (C2, C3) as ``(rule, highest allowed priority)``."""
     caps = []
-    if item.n_evidence == 1 and item.severity in {"moderate", "minor"}:
-        caps.append(("C1", "medium"))
     if item.item_type == "strength":
         caps.append(("C2", "low"))
     if item.item_type == "feature_request":
@@ -163,42 +195,32 @@ def _caps(item: ItemScore) -> list[tuple[str, str]]:
     return caps
 
 
-def _provisional(item: ItemScore, critical: _Ration, high: _Ration) -> tuple[str, list[str]]:
-    """The band, rationed (R1, R2), then capped (C1-C3)."""
-    priority, applied = band(item.score), []
-    if priority == "high" and critical_eligible(item) and critical.available(item.score):
-        priority = "critical"
-        applied.append("R1")
-    elif priority == "high" and not high.available(item.score):
-        priority = "medium"
-        applied.append("R2")
-    for rule, ceiling in _caps(item):
-        if _rank(priority) > _rank(ceiling):
-            priority = ceiling
-            applied.append(rule)
-    return priority, applied
-
-
 def prioritize(items: list[ItemScore]) -> list[tuple[str, PriorityBreakdown]]:
     """Priorities for one whole generation, in the order given. Must see the final batch (after
     merging and the item cap): the rationing is relative to it."""
     critical_slots, high_slots = slots(len(items))
-    critical, high = _Ration(critical_slots), _Ration(high_slots)
-    ceiling_by_type: dict[str, str] = {}
+    critical = _critical(items, critical_slots)
+    high = _Ration(high_slots)
+    high.used = len(critical)  # Critical items count against the critical + high cap first.
     order = sorted(range(len(items)), key=lambda i: items[i].score, reverse=True)
     results: dict[int, tuple[str, PriorityBreakdown]] = {}
     for position, index in enumerate(order, start=1):
         item = items[index]
-        priority, applied = _provisional(item, critical, high)
-        ceiling = ceiling_by_type.get(item.item_type, "critical")
-        if _rank(priority) > _rank(ceiling):
-            priority = ceiling
-            applied = [rule for rule in applied if rule != "R1"] + ["M1"]
-        ceiling_by_type[item.item_type] = priority
-        if priority == "critical":
-            critical.take(item.score)
-        if priority in {"critical", "high"}:
-            high.take(item.score)
+        applied: list[str] = []
+        if index in critical:
+            priority = "critical"
+            applied.append(critical[index])
+        else:
+            priority = band(item.score)
+            if priority == "high" and not high.available(item.score):
+                priority = "medium"
+                applied.append("R2")
+            for rule, ceiling in _caps(item):
+                if _rank(priority) > _rank(ceiling):
+                    priority = ceiling
+                    applied.append(rule)
+            if priority == "high":
+                high.take(item.score)
         context = _Context(position, len(items), critical_slots, high_slots)
         results[index] = (priority, breakdown(item, priority, applied, context))
     return [results[i] for i in range(len(items))]
@@ -236,7 +258,7 @@ def _band_text(item: ItemScore) -> str:
     return f"under {MEDIUM_SCORE:g}, the low band"
 
 
-def _not_critical_reason(item: ItemScore, ctx: _Context) -> str | None:
+def _not_critical_reason(item: ItemScore, ctx: _Context) -> str:
     """Why a high-band item is not critical, if it ended high."""
     if item.item_type not in CRITICAL_TYPES:
         return f"Critical is only for bugs and improvements, not a {_TYPE_LABELS.get(item.item_type, item.item_type)}"
@@ -244,29 +266,37 @@ def _not_critical_reason(item: ItemScore, ctx: _Context) -> str | None:
         return f"Critical needs critical or major severity, not {item.severity}"
     if item.score < CRITICAL_SCORE:
         return f"Critical needs a score of at least {CRITICAL_SCORE:g}"
-    return f"the {ctx.critical_slots} Critical slot(s) of this generation went to higher-scoring items"
+    if item.severity == "critical":
+        return f"the {ctx.critical_slots} Critical slot(s) of this generation went to higher-scoring critical-severity items"
+    return (
+        f"the {ctx.critical_slots} Critical slot(s) of this generation went to critical-severity items first, "
+        "then to higher-scoring major ones"
+    )
 
 
 _RULE_TEXT = {
+    "R1": (
+        "Critical goes to the top {critical_slots} bug(s)/improvement(s) of this generation scoring at least "
+        "{critical_score:g}, critical-severity ones first, then major ones, and this is one"
+    ),
+    "E1": (
+        "A critical-severity {category} issue scoring at least {critical_score:g} is an emergency and always "
+        "gets Critical, so it takes a slot beyond the {critical_slots} of this generation"
+    ),
     "R2": "High is limited to the top {high_slots} items of this generation, so it is medium",
-    "C1": "A single comment of {severity} severity is at most medium",
     "C2": "Praise is informational, so low",
     "C3": "A feature request is at most high",
-    "M1": "Held at {priority} so it does not outrank a higher-scoring {type}",
 }
 
 
 def breakdown(item: ItemScore, priority: str, applied: list[str], ctx: _Context) -> PriorityBreakdown:
     sentences = [f"{_score_text(item)}: {_band_text(item)}.", f"Ranked {ctx.position} of {ctx.n_items} in this generation."]
-    if "R1" in applied and priority == "critical":
-        sentences.append(
-            f"Critical goes to the top {ctx.critical_slots} critical- or major-severity bug(s)/improvement(s) "
-            f"of this generation scoring at least {CRITICAL_SCORE:g}, and this is one."
-        )
-    elif priority == "high" and band(item.score) == "high" and "M1" not in applied:
+    if priority == "high" and band(item.score) == "high":
         sentences.append(f"High, not critical: {_not_critical_reason(item, ctx)}.")
-    fields = {"high_slots": ctx.high_slots, "severity": item.severity, "priority": priority,
-              "type": _TYPE_LABELS.get(item.item_type, item.item_type)}
+    fields = {
+        "high_slots": ctx.high_slots, "critical_slots": ctx.critical_slots, "critical_score": CRITICAL_SCORE,
+        "category": item.category.replace("_", " "),
+    }
     sentences += [_RULE_TEXT[rule].format(**fields) + "." for rule in applied if rule in _RULE_TEXT]
     rules = (["S1"] if item.boost != 1 else []) + applied
     suffix = f" ({', '.join(rules)} applied)" if rules else ""

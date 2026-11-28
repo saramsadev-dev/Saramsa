@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 from collections import Counter
 
-from app.features.work_items.generation.priority import ItemScore, prioritize, score_item
+from app.features.work_items.generation.priority import ItemScore, is_emergency, prioritize, score_item
 from app.features.work_items.tests.priority_batches import APP_REVIEWS, SUPPORT_TICKETS, evidence
 
 _RANK = ["low", "medium", "high", "critical"]
@@ -22,9 +22,11 @@ def _run(rows) -> tuple[list[ItemScore], list[str], list]:
 
 
 def _assert_never_inverted(scores: list[ItemScore], priorities: list[str]) -> None:
+    """Within one type and severity, a higher score never gets a lower priority. (Across
+    severities it may: Critical goes to critical-severity items before major ones.)"""
     for a, pa in zip(scores, priorities):
         for b, pb in zip(scores, priorities):
-            if a.item_type == b.item_type and a.score > b.score:
+            if a.item_type == b.item_type and a.severity == b.severity and a.score > b.score:
                 assert _RANK.index(pa) >= _RANK.index(pb), (a, pa, b, pb)
 
 
@@ -54,7 +56,7 @@ def test_a_support_ticket_run_no_longer_inverts_a_floored_item_over_a_higher_sco
     assert (priorities[3], priorities[7]) == ("high", "high")
 
 
-def test_priority_never_inverts_score_within_a_type():
+def test_priority_never_inverts_score_within_a_type_and_severity():
     rng = random.Random(7)
     types = ["bug", "improvement", "feature_request", "strength"]
     severities = ["critical", "major", "moderate", "minor"]
@@ -66,7 +68,10 @@ def test_priority_never_inverts_score_within_a_type():
             rows.append((rng.choice(types), rng.choice(severities), rng.choice(categories), n, rng.randint(0, n), rng.randint(0, n)))
         scores, priorities, _ = _run(rows)
         _assert_never_inverted(scores, priorities)
-        assert priorities.count("critical") <= max(1, round(len(rows) / 8)) + 2  # + ties
+        assert priorities.count("critical") <= max(1, round(len(rows) / 8)) + 3  # + ties, + one emergency
+        # Every run with a genuine emergency has at least one Critical emergency.
+        emergencies = [p for s, p in zip(scores, priorities) if is_emergency(s)]
+        assert not emergencies or "critical" in emergencies
 
 
 def test_a_small_run_with_one_genuine_emergency_still_gets_a_critical():
@@ -103,15 +108,65 @@ def test_praise_is_low_and_a_feature_request_at_most_high_however_much_evidence(
     assert "Critical is only for bugs and improvements" in breakdowns[1].explanation
 
 
-def test_a_capped_item_holds_the_lower_scoring_items_of_its_type():
+def test_volume_never_lets_a_lesser_issue_deny_an_emergency_critical():
     # A moderate bug with 150 low-rated paid reports outscores a single-comment critical bug; the
-    # moderate one can't be critical, so the lower-scoring one isn't either.
+    # critical-severity one still gets Critical, the moderate one is high.
     scores, priorities, breakdowns = _run([("bug", "moderate", "ux", 150, 150, 150), ("bug", "critical", "reliability", 1)])
 
     assert scores[0].score > scores[1].score >= 12
-    assert priorities == ["high", "high"]
-    assert breakdowns[1].floors_caps_applied == ["M1"]
-    assert "does not outrank a higher-scoring bug" in breakdowns[1].explanation
+    assert priorities == ["high", "critical"]
+    assert breakdowns[1].floors_caps_applied == ["R1"]
+    assert "critical-severity ones first, then major ones, and this is one" in breakdowns[1].explanation
+
+
+def test_critical_slots_go_to_critical_severity_before_major():
+    # One slot (4 items): a heavily reported major bug outscores a single-comment critical one.
+    scores, priorities, breakdowns = _run([
+        ("bug", "major", "reliability", 100, 50, 50),
+        ("bug", "critical", "ux", 1),
+        ("bug", "moderate", "ux", 2),
+        ("improvement", "minor", "ux", 2),
+    ])
+
+    assert scores[0].score > scores[1].score
+    assert priorities[:2] == ["high", "critical"]
+    assert "went to critical-severity items first, then to higher-scoring major ones" in breakdowns[0].explanation
+
+
+def test_a_safety_emergency_gets_critical_even_past_the_slot_count():
+    # One slot (4 items), taken by a higher-scoring critical-severity reliability bug; the single
+    # billing emergency still gets Critical, as one extra.
+    scores, priorities, breakdowns = _run([
+        ("bug", "critical", "reliability", 20, 10, 0),
+        ("bug", "critical", "billing", 1),
+        ("bug", "critical", "performance", 1),
+        ("bug", "moderate", "ux", 2),
+    ])
+
+    assert scores[0].score > scores[1].score > scores[2].score
+    assert priorities == ["critical", "critical", "high", "low"]
+    assert breakdowns[1].floors_caps_applied == ["S1", "E1"]
+    assert "is an emergency and always gets Critical" in breakdowns[1].explanation
+    # Only one extra: the slot count is exceeded by one emergency, not by every one.
+    _, priorities, _ = _run([
+        ("bug", "critical", "reliability", 20, 10, 0),
+        ("bug", "critical", "billing", 1),
+        ("bug", "critical", "crash", 1, 0, 1),
+        ("bug", "moderate", "ux", 2),
+    ])
+    assert priorities.count("critical") == 2
+
+
+def test_no_extra_critical_when_an_emergency_already_has_a_slot():
+    _, priorities, breakdowns = _run([
+        ("bug", "critical", "crash", 20, 10, 0),
+        ("bug", "critical", "billing", 1),
+        ("bug", "moderate", "ux", 2),
+        ("bug", "moderate", "ux", 3),
+    ])
+
+    assert priorities[:2] == ["critical", "high"]
+    assert "went to higher-scoring critical-severity items" in breakdowns[1].explanation
 
 
 def test_high_is_rationed_and_items_past_it_are_medium():
