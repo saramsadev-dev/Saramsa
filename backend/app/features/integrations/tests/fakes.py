@@ -30,17 +30,21 @@ class FakeHttp:
     """``reply(method, url, json=..., status=...)`` queues a response for that method and
     URL (query string ignored). Replies are consumed in order; the last one repeats.
     Every request is recorded; ``sent(method, url)`` returns the matching ones.
+    ``on_request(request)``, when set, runs first (e.g. to make the provider slow).
     """
 
     def __init__(self) -> None:
         self.routes: dict[tuple[str, str], list[httpx.Response]] = {}
         self.requests: list[httpx.Request] = []
+        self.on_request = None
 
     def reply(self, method: str, url: str, json: object = None, status: int = 200, headers: dict | None = None):
         response = httpx.Response(status, json=json if json is not None else {}, headers=headers)
         self.routes.setdefault((method.upper(), url), []).append(response)
 
     def handler(self, request: httpx.Request) -> httpx.Response:
+        if self.on_request is not None:
+            self.on_request(request)
         self.requests.append(request)
         key = (request.method, str(request.url.copy_with(query=None)))
         queue = self.routes.get(key)

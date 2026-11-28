@@ -13,7 +13,6 @@ from __future__ import annotations
 import threading
 import time
 
-import httpx
 import pytest
 
 from app.features.work_items.tests.test_push import JIRA_ISSUE, jira  # noqa: F401
@@ -72,21 +71,12 @@ def test_only_the_failed_items_are_sent_again_on_retry(wi, jira):
         ("bulk", "bulk", [200, 200]),
     ],
 )
-def test_two_concurrent_pushes_of_one_item_create_one_issue(wi, jira, monkeypatch, first, second, statuses):
+def test_two_concurrent_pushes_of_one_item_create_one_issue(wi, jira, first, second, statuses):
     item_id = _ids(wi, 1)[0]
-    from app.features.integrations.providers import _http
-
-    created = []
-    lock = threading.Lock()
-
-    def slow_tracker(request: httpx.Request) -> httpx.Response:
-        with lock:
-            created.append(request)
-            n = len(created)
-        time.sleep(0.5)  # the tracker takes a while: the other request arrives meanwhile
-        return httpx.Response(201, json={"id": str(n), "key": f"WEB-{n}"})
-
-    monkeypatch.setattr(_http, "transport", httpx.MockTransport(slow_tracker))
+    jira.reply("POST", JIRA_ISSUE, {"id": "1", "key": "WEB-1"}, status=201)
+    jira.reply("POST", JIRA_ISSUE, {"id": "2", "key": "WEB-2"}, status=201)
+    # The tracker takes a while to answer: the other request arrives meanwhile.
+    jira.on_request = lambda request: time.sleep(0.5)
     results: list[int] = []
 
     def push(path: str, body: dict):
@@ -100,6 +90,7 @@ def test_two_concurrent_pushes_of_one_item_create_one_issue(wi, jira, monkeypatc
     for t in threads:
         t.join(timeout=10)
 
+    created = jira.sent("POST", JIRA_ISSUE)
     assert len(created) == 1, f"{len(created)} issues created for one work item"
     assert sorted(results) == statuses
     stored = wi.item(item_id).json()
