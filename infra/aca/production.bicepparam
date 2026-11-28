@@ -1,15 +1,22 @@
-// Production. Deploy (docs/deployment.md, "First-time setup"):
-//   API_IMAGE=docker.io/saramsa/saramsa-api@sha256:... WORKER_IMAGE=docker.io/saramsa/saramsa-worker@sha256:... \
+// Production. Deploy (docs/deployment.md, "First-time setup" and "ACR and the web app"):
+//   BACKEND_IMAGE=saramsaacr.azurecr.io/saramsa-backend@sha256:... \
 //   az deployment group create -g <production resource group> -f infra/aca/main.bicep -p infra/aca/production.bicepparam
 // After the first deploy, pass the images that are RUNNING (the pipeline owns them).
 using './main.bicep'
 
 param environmentName = 'production'
 param deployApps = bool(readEnvironmentVariable('DEPLOY_APPS', 'true'))
-param apiImage = readEnvironmentVariable('API_IMAGE', '')
-param workerImage = readEnvironmentVariable('WORKER_IMAGE', '')
+// The production frontend (agent.saramsa.ai) stays on Vercel for now: no web Container App. The
+// definition is ready (DEPLOY_WEB=true + WEB_IMAGE, then vars.ACA_WEB_APP) for a later move.
+param deployWeb = bool(readEnvironmentVariable('DEPLOY_WEB', 'false'))
+param acrLoginServer = '${readEnvironmentVariable('ACR_NAME', 'saramsaacr')}.azurecr.io'
+param backendImage = readEnvironmentVariable('BACKEND_IMAGE', '')
+param workerImage = readEnvironmentVariable('WORKER_IMAGE', readEnvironmentVariable('BACKEND_IMAGE', ''))
+param webImage = readEnvironmentVariable('WEB_IMAGE', '')
 
-// Always one warm API replica; scale out on concurrent requests.
+// Always one warm replica of the API and the worker (and of the web app once it moves here);
+// the API scales out on concurrent requests. Worker size: main.bicep default 0.5 vCPU / 1Gi
+// (right-sized; raise workerCpu/workerMemory if jobs become CPU-bound).
 param apiMinReplicas = 1
 param apiMaxReplicas = 5
 param apiCpu = '1.0'
@@ -17,10 +24,12 @@ param apiMemory = '2Gi'
 param apiGunicornWorkers = '3'
 param workerMinReplicas = 1
 param workerMaxReplicas = 2
-param workerCpu = '1.0'
-param workerMemory = '2Gi'
+param webMinReplicas = 1
+param webMaxReplicas = 3
 
-param registryUsername = ''
+// The frontend is Vercel on agent.saramsa.ai: FRONTEND_BASE_URL and an allowed CORS origin.
+param frontendBaseUrl = 'https://agent.saramsa.ai'
+param corsOrigins = []
 
 param appEnv = [
   { name: 'ENVIRONMENT', value: 'production' }
@@ -30,8 +39,7 @@ param appEnv = [
   { name: 'DB_NULL_POOL', value: 'true' }
   { name: 'LLM_PROVIDER', value: 'azure' }
   { name: 'EMAIL_BACKEND', value: 'acs' }
-  { name: 'FRONTEND_BASE_URL', value: 'https://app.saramsa.ai' }
-  { name: 'CORS_ORIGINS', value: '["https://app.saramsa.ai"]' }
+  // FRONTEND_BASE_URL and CORS_ORIGINS come from frontendBaseUrl / corsOrigins above (main.bicep).
   { name: 'AZURE_OPENAI_ENDPOINT', value: 'https://<prod-openai>.openai.azure.com/' }
   { name: 'AZURE_OPENAI_DEPLOYMENT', value: 'gpt-5-mini' }
   { name: 'PII_MASKING_ENABLED', value: 'true' }

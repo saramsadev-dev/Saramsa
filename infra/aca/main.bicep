@@ -4,10 +4,23 @@
 //   Key Vault (RBAC)         <- app secrets; read by the managed identity
 //   user-assigned identity   <- Key Vault Secrets User on the vault
 //   Container Apps environment (Consumption)
-//     api      external ingress :8000, probes /health/live (+ startup /health/ready?deep=1), min 0 (staging) / 1 (prod)
-//     worker   no ingress, Hatchet worker; probes on its health server :8000 /health, min 1
-//     migrate  manual-trigger job: `python -m app.cli migrate` with the API image, run by the
+//     api      saramsa-backend image (default CMD startup.sh), external ingress :8000, probes
+//              /health/live (+ startup /health/ready?deep=1)
+//     worker   saramsa-backend image, command `python -m app.worker`; no ingress, Hatchet worker;
+//              probes on its health server :8000 /health
+//     migrate  manual-trigger job: `python -m app.cli migrate` with the backend image, run by the
 //              deploy pipeline once per deploy BEFORE the apps roll (scripts/ci/aca.sh migrate)
+//     web      saramsa-web image (Next.js) on :3000, external ingress; API_BASE_URL read at runtime.
+//              Only when deployWeb (staging; production's frontend stays on Vercel for now)
+//
+// Images come from Azure Container Registry (acrLoginServer, resource group saramsa-shared),
+// pulled with the user-assigned identity below: it needs AcrPull on the registry (granted once by
+// the integrator, docs/deployment.md "ACR and the web app"). No registry password anywhere.
+//
+// Replicas and sizes (monthly cost: docs/deployment.md):
+//   production  api min 1, worker min 1, web min 1 (when deployWeb)
+//   staging     api min 0 (scale to zero), web min 0, worker min 1 (it holds the Hatchet listener)
+//   worker      0.5 vCPU / 1Gi in both: right-sized for today's load; raise if CPU-bound
 //
 // Two-phase first deploy (docs/deployment.md, "First-time setup"):
 //   1. deployApps=false: creates logs, identity, vault, role assignment, environment
@@ -16,7 +29,9 @@
 //
 // Images: the deploy pipeline owns them after creation (az containerapp update --image ...@sha256).
 // Re-running this template sets the images given here, so pass the ones running now:
-//   API_IMAGE=$(az containerapp show -n <api> -g <rg> --query 'properties.template.containers[0].image' -o tsv)
+//   BACKEND_IMAGE=$(az containerapp show -n <api> -g <rg> --query 'properties.template.containers[0].image' -o tsv)
+//   WEB_IMAGE=$(az containerapp show -n <web> -g <rg> --query 'properties.template.containers[0].image' -o tsv)
+// (WORKER_IMAGE only differs from BACKEND_IMAGE while moving over from the old per-app images.)
 targetScope = 'resourceGroup'
 
 @allowed([
@@ -36,6 +51,7 @@ param envShort string = environmentName == 'production' ? 'prod' : 'stg'
 param apiAppName string = '${namePrefix}-api-${envShort}'
 param workerAppName string = '${namePrefix}-worker-${envShort}'
 param migrateJobName string = '${namePrefix}-migrate-${envShort}'
+param webAppName string = '${namePrefix}-web-${envShort}'
 param containerAppsEnvName string = '${namePrefix}-cae-${envShort}'
 param logAnalyticsName string = '${namePrefix}-logs-${envShort}'
 param identityName string = '${namePrefix}-id-${envShort}'
@@ -47,10 +63,18 @@ param keyVaultName string = take('${namePrefix}-kv-${envShort}-${uniqueString(re
 @description('false = phase 1 (shared resources only); true = also the apps and the migration job.')
 param deployApps bool = true
 
-@description('API image, by digest: docker.io/saramsa/saramsa-api@sha256:...')
-param apiImage string
-@description('Worker image, by digest: docker.io/saramsa/saramsa-worker@sha256:...')
-param workerImage string
+@description('Also the web Container App (with deployApps). Production: false while its frontend is on Vercel.')
+param deployWeb bool = true
+
+@description('ACR login server the images come from; the identity below needs AcrPull on it.')
+param acrLoginServer string = 'saramsaacr.azurecr.io'
+
+@description('Backend image (API, migrate job and, by default, the worker), by digest: saramsaacr.azurecr.io/saramsa-backend@sha256:...')
+param backendImage string
+@description('Worker image; defaults to the backend image (the worker runs it as python -m app.worker).')
+param workerImage string = backendImage
+@description('Web image, by digest: saramsaacr.azurecr.io/saramsa-web@sha256:... (required when deployApps and deployWeb).')
+param webImage string = ''
 
 param apiMinReplicas int = environmentName == 'production' ? 1 : 0
 param apiMaxReplicas int = 3
@@ -62,15 +86,23 @@ param apiConcurrentRequests int = 50
 
 param workerMinReplicas int = 1
 param workerMaxReplicas int = 1
-param workerCpu string = '1.0'
-param workerMemory string = '2Gi'
+// Right-sized: the worker idles on the Hatchet listener most of the time and the clustering jobs
+// fit in 1Gi today. Raise (1.0 / 2Gi) if jobs become CPU-bound or the replica is OOM-killed.
+param workerCpu string = '0.5'
+param workerMemory string = '1Gi'
 param workerSlots string = '10'
 
-@description('Registry login. Empty username = public images, no credentials.')
-param registryServer string = 'docker.io'
-param registryUsername string = ''
-@description('Key Vault secret holding the registry password / Docker Hub access token.')
-param registryPasswordSecretName string = 'dockerhub-token'
+param webMinReplicas int = environmentName == 'production' ? 1 : 0
+param webMaxReplicas int = 2
+param webCpu string = '0.25'
+param webMemory string = '0.5Gi'
+@description('API URL the web app points the browser at (API_BASE_URL, read at runtime). Empty = the API app Container Apps URL.')
+param webApiBaseUrl string = ''
+
+@description('FRONTEND_BASE_URL of the backend (links in emails, redirects). Empty = the web app Container Apps URL.')
+param frontendBaseUrl string = ''
+@description('Extra CORS origins of the API; frontendBaseUrl (and the web app URL when deployWeb) are always allowed.')
+param corsOrigins array = []
 
 @description('Non-secret environment variables for the API, the worker and the migration job: [{name, value}].')
 param appEnv array = []
@@ -159,26 +191,23 @@ resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
 }
 
 // ── shared app configuration ─────────────────────────────────────────────────────────
-var kvSecrets = [for s in secretEnv: {
+var secrets = [for s in secretEnv: {
   name: s.secretName
   keyVaultUrl: '${vaultUri}secrets/${s.secretName}'
   identity: identity.id
 }]
-var registrySecrets = empty(registryUsername) ? [] : [
+// Pull from ACR with the managed identity (AcrPull): no username, no password secret.
+var registries = [
   {
-    name: registryPasswordSecretName
-    keyVaultUrl: '${vaultUri}secrets/${registryPasswordSecretName}'
+    server: acrLoginServer
     identity: identity.id
   }
 ]
-var secrets = concat(kvSecrets, registrySecrets)
-var registries = empty(registryUsername) ? [] : [
-  {
-    server: registryServer
-    username: registryUsername
-    passwordSecretRef: registryPasswordSecretName
-  }
-]
+// An external ingress FQDN is <app>.<environment default domain>.
+var apiDefaultUrl = 'https://${apiAppName}.${env.properties.defaultDomain}'
+var webDefaultUrl = 'https://${webAppName}.${env.properties.defaultDomain}'
+var effectiveFrontendBaseUrl = empty(frontendBaseUrl) ? webDefaultUrl : frontendBaseUrl
+var effectiveCorsOrigins = union([effectiveFrontendBaseUrl], deployWeb ? [webDefaultUrl] : [], corsOrigins)
 var secretEnvVars = [for s in secretEnv: {
   name: s.envName
   secretRef: s.secretName
@@ -188,6 +217,15 @@ var commonEnv = concat(appEnv, secretEnvVars, [
   {
     name: 'RUN_MIGRATIONS_ON_STARTUP'
     value: 'false'
+  }
+  {
+    name: 'FRONTEND_BASE_URL'
+    value: effectiveFrontendBaseUrl
+  }
+  {
+    // JSON list: app.core.config reads it as list[str].
+    name: 'CORS_ORIGINS'
+    value: string(effectiveCorsOrigins)
   }
 ])
 var userIdentity = {
@@ -229,7 +267,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
       containers: [
         {
           name: 'api'
-          image: apiImage
+          image: backendImage
           resources: {
             cpu: json(apiCpu)
             memory: apiMemory
@@ -320,6 +358,15 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
         {
           name: 'worker'
           image: workerImage
+          // Same image as the API; only the command differs. The deploy pipeline changes the image
+          // only, so this override stays (and _deploy.yml refuses to deploy without it).
+          command: [
+            'python'
+          ]
+          args: [
+            '-m'
+            'app.worker'
+          ]
           resources: {
             cpu: json(workerCpu)
             memory: workerMemory
@@ -401,7 +448,7 @@ resource migrate 'Microsoft.App/jobs@2024-03-01' = if (deployApps) {
       containers: [
         {
           name: 'migrate'
-          image: apiImage
+          image: backendImage
           command: [
             'python'
             '-m'
@@ -419,10 +466,95 @@ resource migrate 'Microsoft.App/jobs@2024-03-01' = if (deployApps) {
   }
 }
 
+resource web 'Microsoft.App/containerApps@2024-03-01' = if (deployApps && deployWeb) {
+  name: webAppName
+  location: location
+  tags: union(tags, { component: 'web' })
+  identity: userIdentity
+  properties: {
+    environmentId: env.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: true
+        targetPort: 3000
+        transport: 'auto'
+        allowInsecure: false
+        traffic: [
+          {
+            latestRevision: true
+            weight: 100
+          }
+        ]
+      }
+      registries: registries
+    }
+    template: {
+      containers: [
+        {
+          name: 'web'
+          image: webImage
+          resources: {
+            cpu: json(webCpu)
+            memory: webMemory
+          }
+          env: [
+            {
+              // Served to the browser as /runtime-config.js (saramsa-ai/src/lib/runtimeConfig.ts),
+              // so the same image runs in every environment.
+              name: 'API_BASE_URL'
+              value: empty(webApiBaseUrl) ? apiDefaultUrl : webApiBaseUrl
+            }
+          ]
+          probes: [
+            {
+              type: 'Startup'
+              httpGet: {
+                path: '/login/'
+                port: 3000
+              }
+              initialDelaySeconds: 2
+              periodSeconds: 5
+              failureThreshold: 24
+            }
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/login/'
+                port: 3000
+              }
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: webMinReplicas
+        maxReplicas: webMaxReplicas
+        rules: [
+          {
+            name: 'http'
+            http: {
+              metadata: {
+                concurrentRequests: '100'
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+
 output apiFqdn string = api.?properties.configuration.ingress.fqdn ?? ''
+output webFqdn string = web.?properties.configuration.ingress.fqdn ?? ''
 output environmentDefaultDomain string = env.properties.defaultDomain
 output keyVaultName string = vault.name
 output identityPrincipalId string = identity.properties.principalId
 output apiAppName string = apiAppName
 output workerAppName string = workerAppName
 output migrateJobName string = migrateJobName
+output webAppName string = webAppName
