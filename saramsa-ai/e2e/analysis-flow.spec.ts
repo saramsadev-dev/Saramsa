@@ -44,9 +44,14 @@ test('create a project, upload feedback, read the analysis and get work items', 
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toBeHidden();
 
-  // Work items are generated after the analysis without being asked.
-  await page.getByRole('navigation', { name: 'Project', exact: true }).getByRole('button', { name: 'Work items' }).click();
-  await expect(page).toHaveURL(/[?&]tab=work/);
+  // User stories are generated after the analysis without being asked.
+  // The shell's Insights | User stories switch (tabs or buttons, whichever the shell renders).
+  await page
+    .getByRole('tab', { name: 'User stories', exact: true })
+    .or(page.getByRole('button', { name: 'User stories', exact: true }))
+    .first()
+    .click();
+  await expect(page).toHaveURL(/[?&]tab=user-stories/);
   await expect(page.getByRole('tab', { name: /^To send [1-9]\d*$/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('listbox', { name: 'Work items' }).getByRole('option').first()).toBeVisible();
+  await expect(page.getByRole('listbox', { name: 'User stories' }).getByRole('option').first()).toBeVisible();
 });

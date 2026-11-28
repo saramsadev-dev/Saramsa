@@ -40,7 +40,7 @@ test.describe('accessibility', () => {
     await expectLandmarks(page);
     expect(await unnamedButtons(page)).toEqual([]);
 
-    for (const tab of ['', '?tab=work', '?tab=settings']) {
+    for (const tab of ['', '?tab=user-stories', '?tab=settings']) {
       await page.goto(`/projects/${project.id}/dashboard/${tab}`);
       await expect(page.getByRole('navigation', { name: 'Project', exact: true })).toBeVisible();
       await expect(page.getByRole('progressbar')).toHaveCount(0);
@@ -57,25 +57,26 @@ test.describe('accessibility', () => {
   test('review screen: named controls and a logical focus order', async ({ page, api }) => {
     const project = await api.analysedProject();
     await login(page);
-    await page.goto(`/projects/${project.id}/dashboard/?tab=work`);
-    const list = page.getByRole('listbox', { name: 'Work items' });
+    await page.goto(`/projects/${project.id}/dashboard/?tab=user-stories`);
+    const list = page.getByRole('listbox', { name: 'User stories' });
     await expect(list.getByRole('option').first()).toBeVisible();
 
     // Every item's checkbox is named after the item, and the navbar's icon controls are named.
     const titles = await list.getByRole('option').evaluateAll((options) =>
       options.map((o) => o.querySelector('[role=checkbox]')?.getAttribute('aria-label') ?? ''),
     );
-    expect(titles.every((t) => t.startsWith('Send ') && t.length > 5)).toBeTruthy();
+    expect(titles.every((t) => t.startsWith('Select ') && t.length > 7)).toBeTruthy();
     for (const name of [/^Account: /, /^Workspace: /, /^Project: /]) {
       await expect(page.getByRole('button', { name })).toBeVisible();
     }
     await expect(page.getByRole('link', { name: /^Token usage: / })).toBeVisible();
     expect(await unnamedButtons(page)).toEqual([]);
 
-    // Tab from the bucket tabs: the list's checkboxes in order, then the selected item's editor.
+    // Tab from the bucket tabs: the list's checkboxes in order (each row's Push / Edit / Delete
+    // follow its checkbox), then the selected item's editor.
     await page.getByRole('tab', { name: /^To send/ }).focus();
     const order: string[] = [];
-    for (let i = 0; i < titles.length + 12; i++) {
+    for (let i = 0; i < titles.length * 4 + 16; i++) {
       await page.keyboard.press('Tab');
       const name = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
@@ -89,12 +90,15 @@ test.describe('accessibility', () => {
     expect(order).not.toContain('<body>');
     const firstCheckbox = at(titles[0]);
     expect(firstCheckbox, order.join(' | ')).toBeGreaterThan(-1);
-    expect(order.slice(firstCheckbox, firstCheckbox + titles.length)).toEqual(titles);
+    expect(order.filter((n) => n.startsWith('Select '))).toEqual(titles);
+    const lastCheckbox = at(titles[titles.length - 1]);
     const priority = at(/^Priority: /);
-    expect(priority).toBeGreaterThan(firstCheckbox + titles.length - 1);
+    expect(priority).toBeGreaterThan(lastCheckbox);
     expect(at(/^Type: /)).toBe(priority + 1);
-    expect(at('Title')).toBe(priority + 2);
-    expect(at('Description')).toBe(priority + 3);
+    // The feature picker (when the project has features) sits between Type and the title.
+    expect(at('Title')).toBeGreaterThan(priority + 1);
+    expect(at('Title')).toBeLessThanOrEqual(priority + 3);
+    expect(at('Description')).toBe(at('Title') + 1);
 
     // Arrow keys move the selection through the list.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
