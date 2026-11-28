@@ -3,6 +3,8 @@
     python -m app.cli migrate          upgrade the database to the latest revision
     python -m app.cli create-admin --email E --password P --workspace NAME
                                        first account on a fresh database (registration is invite-only)
+    python -m app.cli set-quota --owner-email E --kind KIND (--limit N | --default)
+                                       override a monthly limit on the workspaces E owns
 
 ``migrate`` runs ``alembic upgrade head`` while holding a PostgreSQL advisory lock,
 so instances that start together (several App Service instances, API + worker)
@@ -110,6 +112,29 @@ def create_admin(*, email: str, password: str, workspace: str, first_name: str =
     logger.info("Created platform admin %s owning workspace %r", user.email, workspace)
 
 
+def set_quota(*, owner_email: str, kind: str, limit: int | None) -> int:
+    """Override a monthly limit on every workspace ``owner_email`` owns (``limit=None`` restores
+    the default). Returns how many workspaces changed."""
+    from sqlalchemy import select
+
+    from app.core.db import session_scope
+    from app.features.billing import set_quota_override
+    from app.features.identity import get_user_by_email
+    from app.features.workspaces.models import WorkspaceMember
+
+    with session_scope() as session:
+        user = get_user_by_email(session, owner_email.strip().lower())
+        if user is None:
+            raise LookupError(f"No user with email {owner_email}")
+        workspace_ids = session.scalars(
+            select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id, WorkspaceMember.role == "owner")
+        ).all()
+        for workspace_id in workspace_ids:
+            set_quota_override(session, workspace_id, kind, limit)
+    logger.info("Set %s quota to %s on %d workspace(s) of %s", kind, limit, len(workspace_ids), owner_email)
+    return len(workspace_ids)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -121,6 +146,12 @@ def main(argv: list[str] | None = None) -> int:
     p_admin.add_argument("--workspace", required=True, help="name of the workspace the admin will own")
     p_admin.add_argument("--first-name", default="")
     p_admin.add_argument("--last-name", default="")
+    p_quota = sub.add_parser("set-quota", help="override a monthly limit on the workspaces a user owns")
+    p_quota.add_argument("--owner-email", required=True)
+    p_quota.add_argument("--kind", required=True, choices=["analysis", "work_item_generation", "llm_tokens"])
+    limit = p_quota.add_mutually_exclusive_group(required=True)
+    limit.add_argument("--limit", type=int, help="the new monthly limit (0 refuses all such work)")
+    limit.add_argument("--default", action="store_true", help="remove the override")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
@@ -138,6 +169,15 @@ def main(argv: list[str] | None = None) -> int:
                          first_name=args.first_name, last_name=args.last_name)
         except AppError as exc:
             logger.error("%s", exc.message)
+            return 1
+    elif args.command == "set-quota":
+        try:
+            changed = set_quota(owner_email=args.owner_email, kind=args.kind, limit=None if args.default else args.limit)
+        except (LookupError, ValueError) as exc:
+            logger.error("%s", exc)
+            return 1
+        if not changed:
+            logger.error("%s owns no workspace", args.owner_email)
             return 1
     return 0
 

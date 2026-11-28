@@ -13,6 +13,8 @@ e.g. a project's ``workspace_id``):
   returns the new total, or raises ``QuotaExceeded`` without charging. Does not commit.
 - ``get_limits(session, workspace_id)`` / ``get_usage(session, workspace_id)``:
   ``dict[QuotaKind, int]`` for the current period; ``current_period() -> "YYYY-MM"``.
+- ``set_quota_override(session, workspace_id, kind, limit)``: one workspace's limit for ``kind``
+  (``None`` restores the default). Does not commit.
 
 LLM token usage needs no call: every ``app.infrastructure.llm`` call that carries a
 ``UsageContext`` is recorded by ``billing.listeners``.
@@ -27,6 +29,7 @@ from app.features.billing.quota import (
     current_period,
     get_limits,
     get_usage,
+    set_quota_override,
 )
 
 __all__ = [
@@ -38,4 +41,5 @@ __all__ = [
     "current_period",
     "get_limits",
     "get_usage",
+    "set_quota_override",
 ]

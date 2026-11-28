@@ -38,3 +38,22 @@ def test_create_admin_refuses_an_existing_email_and_creates_nothing(client, db):
     assert db.scalar(select(func.count()).select_from(Workspace)) == 1
     assert _login(client, "a@example.com", "first-pass").status_code == 200
     assert _login(client, "a@example.com", "other-pass").status_code == 401
+
+
+def test_set_quota_overrides_and_restores_a_limit_on_the_owners_workspaces(client):
+    assert main(["create-admin", "--email", "q@example.com", "--password", "first-pass", "--workspace", "Q"]) == 0
+    headers = {"Authorization": f"Bearer {_login(client, 'q@example.com', 'first-pass').json()['accessToken']}"}
+    workspace_id = client.get("/api/v1/workspaces", headers=headers).json()["items"][0]["id"]
+
+    def limit() -> int:
+        resp = client.get("/api/v1/billing/usage", headers={**headers, "X-Workspace-Id": workspace_id})
+        assert resp.status_code == 200, resp.text
+        return resp.json()["workItemGeneration"]["limit"]
+
+    default = limit()
+    assert main(["set-quota", "--owner-email", "Q@example.com", "--kind", "work_item_generation", "--limit", "0"]) == 0
+    assert limit() == 0
+    assert main(["set-quota", "--owner-email", "q@example.com", "--kind", "work_item_generation", "--default"]) == 0
+    assert limit() == default > 0
+
+    assert main(["set-quota", "--owner-email", "nobody@example.com", "--kind", "analysis", "--limit", "1"]) == 1

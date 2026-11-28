@@ -147,3 +147,20 @@ def add_llm_tokens(session: Session, workspace_id: uuid.UUID, tokens: int) -> No
     """Count tokens already spent (never refused: the call has happened). No-op for unknown workspaces."""
     if tokens > 0 and not repo.try_increment_usage(session, workspace_id, current_period(), _COLUMNS[QuotaKind.LLM_TOKENS], tokens):
         logger.warning("LLM tokens not counted: workspace does not exist", extra={"workspace_id": str(workspace_id)})
+
+
+def set_quota_override(session: Session, workspace_id: uuid.UUID, kind: QuotaKind, limit: int | None) -> None:
+    """Replace the default monthly ``kind`` limit for one workspace (``None`` restores the default).
+    Does not commit. ``LookupError`` for an unknown workspace."""
+    kind = QuotaKind(kind)
+    if limit is not None and limit < 0:
+        raise ValueError("limit must be at least 0")
+    subscription = repo.ensure_subscription(session, workspace_id)
+    if subscription is None:
+        raise LookupError(f"Workspace {workspace_id} does not exist")
+    overrides = dict(subscription.quota_overrides or {})
+    if limit is None:
+        overrides.pop(kind.value, None)
+    else:
+        overrides[kind.value] = int(limit)
+    subscription.quota_overrides = overrides
