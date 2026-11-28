@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { settledStoryList } from './support/stories';
 import { expect, login, test } from './support/fixtures';
 
 /**
@@ -60,8 +61,7 @@ test.describe('accessibility', () => {
     const project = await api.analysedProject();
     await login(page);
     await page.goto(`/projects/${project.id}/dashboard/?tab=user-stories`);
-    const list = page.getByRole('listbox', { name: 'User stories' });
-    await expect(list.getByRole('option').first()).toBeVisible();
+    const list = await settledStoryList(page);
 
     // Every item's checkbox is named after the item, and the navbar's icon controls are named.
     const titles = await list.getByRole('option').evaluateAll((options) =>

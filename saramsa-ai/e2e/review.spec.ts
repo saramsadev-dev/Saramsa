@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { settledStoryList } from './support/stories';
 import { expect, login, test } from './support/fixtures';
 
 /** The numeric priority badge: "1"…"4", the word in its label / tooltip. */
@@ -7,9 +8,7 @@ const PRIORITY_BADGE = /^Priority [1-4] · (Critical|High|Medium|Low)/;
 async function openReview(page: Page, projectId: string) {
   await login(page);
   await page.goto(`/projects/${projectId}/dashboard/?tab=user-stories`);
-  const list = page.getByRole('listbox', { name: 'User stories' });
-  await expect(list.getByRole('option').first()).toBeVisible();
-  return list;
+  return settledStoryList(page);
 }
 
 /** The "To send" count once the list has loaded. The tab can render "To send 0" for a moment
