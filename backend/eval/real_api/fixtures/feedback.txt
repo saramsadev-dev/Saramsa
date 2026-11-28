@@ -1,0 +1,30 @@
+The dashboard takes over 20 seconds to load every morning and our team has stopped using it.
+Report exports to PDF time out whenever a report has more than a few thousand rows.
+Since the last release the search is lightning fast, great job on the performance work.
+We were charged for 40 seats on the last invoice even though we only have 32 active users.
+The new pricing is too expensive for a team of five; the jump from Starter to Business is huge.
+Switching to annual billing was easy and the invoices are now clear and itemised.
+The Slack integration keeps disconnecting and we miss task notifications for days.
+The Jira sync duplicates every issue it imports, so we now clean up our backlog by hand.
+Love the Salesforce integration, deals and projects stay in sync without any manual work.
+SSO with Okta fails for about a third of our users with a SAML error on login.
+Role permissions are confusing: guests can see private projects they were never invited to.
+Two-factor authentication setup was quick and painless, thank you.
+Support answered my ticket within ten minutes and fixed our import problem the same day.
+Onboarding was excellent; our customer success manager walked the whole team through setup.
+I waited four days for a reply from support about a billing error, which is unacceptable.
+The mobile app crashes every time I try to attach a photo to a task on Android.
+The iOS app is really polished now and offline mode works perfectly on flights.
+Push notifications on the mobile app arrive hours late or not at all.
+The custom report builder is fantastic, our managers build their own weekly reports now.
+Scheduled report emails stopped arriving last week and nobody told us why.
+Exporting a project to CSV mangles every non-English character in the task names.
+Gantt charts are slow to render once a project has more than 200 tasks.
+The REST API documentation is clear and the webhooks have been rock solid for us.
+Please add a dark mode, our team works late and the white screens are harsh on the eyes.
+The audit log is exactly what our compliance team needed, a real step up.
+Our invoice in euros was converted at a terrible exchange rate without any warning.
+Overall the product saves my team hours every week, we are very happy with it.
+Maria Lopez joined the #customer-feedback channel.
+Automatic reply: I am out of the office until Monday 3 June with limited access to email.
+Ticket #4821 was closed automatically after 7 days without activity.

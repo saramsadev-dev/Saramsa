@@ -4,6 +4,8 @@
 # the same features and work items every run) and inline jobs (JOB_RUNNER=inline: no worker).
 # The database is a fresh Postgres service, migrated and seeded with the two e2e accounts.
 # On failure the HTML report, the traces and the API log are uploaded as artifacts.
+# The same flow against the REAL model runs in e2e-real.yml (PRs into staging / master) and
+# real-ai-release.yml (before a production release).
 name: E2E
 
 on:
@@ -19,6 +21,9 @@ permissions:
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   e2e:

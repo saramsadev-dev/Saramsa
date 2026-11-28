@@ -1,0 +1,63 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 2738 >>
+stream
+BT /F1 8 Tf 17 TL 30 560 Td
+(The dashboard takes over 20 seconds to load every morning and our team has stopped using it.) Tj
+T* (Report exports to PDF time out whenever a report has more than a few thousand rows.) Tj
+T* (Since the last release the search is lightning fast, great job on the performance work.) Tj
+T* (We were charged for 40 seats on the last invoice even though we only have 32 active users.) Tj
+T* (The new pricing is too expensive for a team of five; the jump from Starter to Business is huge.) Tj
+T* (Switching to annual billing was easy and the invoices are now clear and itemised.) Tj
+T* (The Slack integration keeps disconnecting and we miss task notifications for days.) Tj
+T* (The Jira sync duplicates every issue it imports, so we now clean up our backlog by hand.) Tj
+T* (Love the Salesforce integration, deals and projects stay in sync without any manual work.) Tj
+T* (SSO with Okta fails for about a third of our users with a SAML error on login.) Tj
+T* (Role permissions are confusing: guests can see private projects they were never invited to.) Tj
+T* (Two-factor authentication setup was quick and painless, thank you.) Tj
+T* (Support answered my ticket within ten minutes and fixed our import problem the same day.) Tj
+T* (Onboarding was excellent; our customer success manager walked the whole team through setup.) Tj
+T* (I waited four days for a reply from support about a billing error, which is unacceptable.) Tj
+T* (The mobile app crashes every time I try to attach a photo to a task on Android.) Tj
+T* (The iOS app is really polished now and offline mode works perfectly on flights.) Tj
+T* (Push notifications on the mobile app arrive hours late or not at all.) Tj
+T* (The custom report builder is fantastic, our managers build their own weekly reports now.) Tj
+T* (Scheduled report emails stopped arriving last week and nobody told us why.) Tj
+T* (Exporting a project to CSV mangles every non-English character in the task names.) Tj
+T* (Gantt charts are slow to render once a project has more than 200 tasks.) Tj
+T* (The REST API documentation is clear and the webhooks have been rock solid for us.) Tj
+T* (Please add a dark mode, our team works late and the white screens are harsh on the eyes.) Tj
+T* (The audit log is exactly what our compliance team needed, a real step up.) Tj
+T* (Our invoice in euros was converted at a terrible exchange rate without any warning.) Tj
+T* (Overall the product saves my team hours every week, we are very happy with it.) Tj
+T* (Maria Lopez joined the #customer-feedback channel.) Tj
+T* (Automatic reply: I am out of the office until Monday 3 June with limited access to email.) Tj
+T* (Ticket #4821 was closed automatically after 7 days without activity.) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000338 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+3128
+%%EOF

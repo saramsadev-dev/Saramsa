@@ -1,0 +1,75 @@
+{
+ "rows": 30,
+ "planted_not_feedback": 3,
+ "min_not_feedback": 2,
+ "min_positive": 5,
+ "min_negative": 8,
+ "min_themes": 4,
+ "themes": {
+  "performance": [
+   "performance",
+   "speed",
+   "slow",
+   "load",
+   "fast",
+   "latency",
+   "render"
+  ],
+  "billing": [
+   "billing",
+   "invoice",
+   "pricing",
+   "price",
+   "seat",
+   "payment",
+   "charge",
+   "cost",
+   "plan"
+  ],
+  "integrations": [
+   "integration",
+   "slack",
+   "jira",
+   "salesforce",
+   "sync",
+   "api",
+   "webhook"
+  ],
+  "reporting": [
+   "report",
+   "export",
+   "dashboard",
+   "csv",
+   "pdf",
+   "analytics",
+   "gantt",
+   "chart"
+  ],
+  "access": [
+   "sso",
+   "saml",
+   "login",
+   "permission",
+   "role",
+   "authentication",
+   "security",
+   "access",
+   "audit"
+  ],
+  "support": [
+   "support",
+   "onboarding",
+   "customer success",
+   "help",
+   "service"
+  ],
+  "mobile": [
+   "mobile",
+   "ios",
+   "android",
+   "app",
+   "notification",
+   "offline"
+  ]
+ }
+}

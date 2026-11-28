@@ -1,0 +1,16 @@
+id,account,comment
+1,Acme Logistics,The dashboard takes over 20 seconds to load every morning and our team has stopped using it.
+2,Northwind Retail,"Since the last release search is lightning fast, great job on the performance work."
+3,Contoso Finance,We were charged for 40 seats on the last invoice even though we only have 32 active users.
+4,Initech,Switching to annual billing was easy and the invoices are now clear and itemised.
+5,Umbrella Labs,The Slack integration keeps disconnecting and we miss task notifications for days.
+6,Wayne Analytics,"Love the Salesforce integration, deals and projects stay in sync without any manual work."
+7,Hooli,SSO with Okta fails for about a third of our users with a SAML error on login.
+8,Internal,Maria Lopez joined the #customer-feedback channel.
+9,Soylent Foods,Support answered my ticket within ten minutes and fixed our import problem the same day.
+10,Monarch Travel,The mobile app crashes every time I try to attach a photo to a task on Android.
+11,Dunder Paper,"The custom report builder is fantastic, our managers build their own weekly reports now."
+12,Bluth Company,Exporting a project to CSV mangles every non-English character in the task names.
+13,Internal,Automatic reply: I am out of the office until Monday with limited access to email.
+14,Cyberdyne,"I waited four days for a reply from support about a billing error, which is unacceptable."
+15,Black Mesa,"Overall the product saves my team hours every week, we are very happy with it."
