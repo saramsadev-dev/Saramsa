@@ -52,8 +52,14 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
   const features = useMemo(() => sortFeaturesByPain(data.features), [data.features]);
   const sent = workItems.filter((w) => w.pushStatus === 'pushed').length;
 
-  const stats: Array<{ label: string; value: React.ReactNode; tone?: string }> = [
-    { label: 'Comments', value: fmt(data.counts.total) },
+  const skipped = data.counts.notFeedback;
+  const stats: Array<{ label: string; value: React.ReactNode; tone?: string; note?: string }> = [
+    {
+      label: 'Comments',
+      value: fmt(data.counts.total),
+      // Bot lines, auto-replies and bare thanks are left out of every number on the page.
+      note: skipped > 0 ? `${fmt(skipped)} skipped as not feedback` : undefined,
+    },
     { label: 'Negative', value: pct(data.overall.negative), tone: 'text-red-600 dark:text-red-400' },
     { label: 'Features found', value: fmt(data.features.length) },
     {
@@ -73,6 +79,7 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
           <div key={s.label} className="bg-white p-4 dark:bg-[#0b0b0d]">
             <div className="text-xs text-zinc-500">{s.label}</div>
             <div className={`${mono} mt-1 text-2xl ${s.tone ?? 'text-zinc-900 dark:text-zinc-50'}`}>{s.value}</div>
+            {s.note && <div className="mt-1 text-xs text-zinc-500">{s.note}</div>}
           </div>
         ))}
       </div>

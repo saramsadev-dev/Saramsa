@@ -30,7 +30,9 @@ Public interface for other slices (insights, work_items read analysis only throu
 - ``iter_extractions(session, run_id, *, batch_size=1000) -> Iterator[ExtractionInfo]``: every
   classified comment: ``feedback_item_id``, ``text``, ``attributes``, ``sentiment``
   (``positive`` / ``negative`` / ``neutral`` / ``none``), ``features`` (``FeatureSentiment(key,
-  sentiment, confidence)``; feature keys of the run's taxonomy version, empty when unmapped).
+  sentiment, confidence)``; feature keys of the run's taxonomy version, empty when unmapped) and
+  ``is_feedback`` (False for bot lines, auto-replies, agent text...: the results leave those out,
+  and so should anything that counts or cites comments).
 """
 
 from app.features.analysis.schemas import RunResults

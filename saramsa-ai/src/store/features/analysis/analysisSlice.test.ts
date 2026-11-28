@@ -176,7 +176,7 @@ const run = (over: any = {}) => ({
   createdAt: '2026-11-19T10:00:00Z',
   updatedAt: '2026-11-19T10:01:00Z',
   results: {
-    totals: { items: 2, classified: 2, failed: 0, mapped: 2, unmapped: 0, positive: 1, negative: 1, neutral: 0 },
+    totals: { items: 2, classified: 2, failed: 0, mapped: 2, unmapped: 0, positive: 1, negative: 1, neutral: 0, notFeedback: 3 },
     overall: { positive: 50, negative: 50, neutral: 0 },
     features: [{
       key: 'checkout',
@@ -203,7 +203,7 @@ describe('run adapters', () => {
     expect(data.id).toBe('run-1')
     expect(data.datasetId).toBe('ds-1')
     expect(data.analysisData.overall).toEqual({ positive: 50, negative: 50, neutral: 0 })
-    expect(data.analysisData.counts).toEqual({ total: 2, positive: 1, negative: 1, neutral: 0 })
+    expect(data.analysisData.counts).toEqual({ total: 2, positive: 1, negative: 1, neutral: 0, notFeedback: 3 })
     expect(data.analysisData.features[0]).toMatchObject({
       featureId: 'checkout',
       name: 'Checkout',
@@ -219,6 +219,7 @@ describe('run adapters', () => {
     const data = runToAnalysisData(run({ status: 'running', results: null }) as any)
     expect(data.analysisData.features).toEqual([])
     expect(data.analysisData.counts.total).toBe(2)
+    expect(data.analysisData.counts.notFeedback).toBe(0)
   })
 
   test('runToHistoryEntry shows queued/running runs as analyzing and cancellable', () => {

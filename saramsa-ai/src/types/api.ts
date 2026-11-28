@@ -329,6 +329,8 @@ export type RunResults = {
     positive: number;
     negative: number;
     neutral: number;
+    /** Comments judged not customer feedback (bot lines, auto-replies...); counted in none of the above, items included. */
+    notFeedback: number;
   };
   overall: SentimentShares;
   features: RunFeatureResult[];
@@ -375,6 +377,8 @@ export type Extraction = {
   sentiment: 'positive' | 'negative' | 'neutral' | 'none';
   features: Array<{ key: string; name: string; sentiment: string; confidence: string | null }>;
   rationale: string | null;
+  /** False when the classifier judged the text not customer feedback; left out of the run's results. */
+  isFeedback: boolean;
   batchIndex: number;
 };
 

@@ -55,7 +55,8 @@ export type AnalysisData = {
   dimensions?: Record<string, Record<string, number>>;
   analysisData: {
     overall: SentimentBreakdown;
-    counts: { total: number; positive: number; negative: number; neutral: number };
+    /** `total`: feedback comments; `notFeedback`: lines skipped as not feedback (bot lines, auto-replies...), counted nowhere else. */
+    counts: { total: number; positive: number; negative: number; neutral: number; notFeedback: number };
     features: FeatureSentiment[];
     positive_keywords: string[];
     negative_keywords: string[];

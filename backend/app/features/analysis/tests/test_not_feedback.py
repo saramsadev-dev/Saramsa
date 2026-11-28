@@ -1,0 +1,102 @@
+"""The "not feedback" flag: how the classifier's answer is read, and that flagged comments stay out
+of every number a run reports."""
+
+from __future__ import annotations
+
+import json
+import uuid
+
+import pytest
+
+from app.features.analysis.aggregation import Record, aggregate, mapping_rate
+from app.features.analysis.classification import Classifier, parse_is_feedback
+from app.features.analysis.schemas import RunResults, Totals
+from app.features.product_features import ProductFeature
+from app.infrastructure.llm import UsageContext
+
+FEATURES = [
+    ProductFeature(key="delivery_time", name="Delivery Time", description="", keywords=()),
+    ProductFeature(key="refunds", name="Refunds", description="", keywords=()),
+]
+
+
+def _classifier() -> Classifier:
+    return Classifier("system", FEATURES, UsageContext(task_type="test"))
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (True, True), (False, False), ("false", False), (" No ", False), ("true", True),
+        (None, True), (0, True), ("maybe", True), ([], True),
+    ],
+)
+def test_only_an_explicit_no_marks_a_comment_not_feedback(value, expected):
+    assert parse_is_feedback(value) is expected
+
+
+def test_the_classifier_reads_the_flag_and_defaults_to_feedback():
+    classifier = _classifier()
+    noise = classifier.parse(json.dumps({"matched": [], "overall_sentiment": "none", "is_feedback": False}))
+    assert noise.is_feedback is False
+    missing = classifier.parse(json.dumps({"matched": [], "overall_sentiment": "none"}))
+    assert missing.is_feedback is True
+    assert classifier.parse("not json").is_feedback is True
+
+
+def test_the_classification_request_asks_for_the_flag():
+    user = _classifier().messages("thanks!")[1]["content"]
+    assert '"is_feedback": true|false' in user
+
+
+def _record(text: str, sentiment: str, keys: tuple[str, ...] = (), *, is_feedback: bool = True) -> Record:
+    return Record(
+        item_id=uuid.uuid4(), text=text, attributes={"channel": "slack"}, sentiment=sentiment,
+        feature_keys=keys, feature_sentiments={k: sentiment for k in keys}, is_feedback=is_feedback,
+    )
+
+
+def test_aggregation_leaves_non_feedback_out_of_every_count():
+    records = [
+        _record("The courier was late again", "negative", ("delivery_time",)),
+        _record("Refund came quickly, thanks", "positive", ("refunds",)),
+        _record("Can you add scheduled orders?", "none"),  # opinion-free, but real feedback
+        _record("alice joined the channel", "none", is_feedback=False),
+        _record("We've received your ticket", "none", is_feedback=False),
+        # Even a (wrong) feature match doesn't let flagged text in.
+        _record("Agent: I've escalated your late delivery", "negative", ("delivery_time",), is_feedback=False),
+    ]
+
+    results = aggregate(FEATURES, records, items_total=7, failed=1)
+
+    assert results["totals"] == {
+        "items": 4, "classified": 3, "failed": 1, "mapped": 2, "unmapped": 1,
+        "positive": 1, "negative": 1, "neutral": 1, "not_feedback": 3,
+    }
+    assert results["overall"]["negative"] == pytest.approx(100 / 3)
+    delivery = next(f for f in results["features"] if f["key"] == "delivery_time")
+    assert delivery["comment_count"] == 1
+    assert delivery["sentiment_counts"] == {"positive": 0, "negative": 1, "neutral": 0}
+    assert [s["text"] for s in delivery["sample_comments"]["negative"]] == ["The courier was late again"]
+    assert results["dimensions"] == {"channel": {"slack": 3}}
+
+
+def test_the_mapping_rate_ignores_non_feedback():
+    records = [
+        _record("The courier was late again", "negative", ("delivery_time",)),
+        _record("+1", "none", is_feedback=False),
+        _record("thanks!", "none", is_feedback=False),
+    ]
+    assert mapping_rate(records) == 1.0
+    assert mapping_rate([_record("hi", "none", is_feedback=False)]) is None
+
+
+def test_results_stored_before_the_flag_read_as_zero_skipped():
+    old = {"items": 2, "classified": 2, "failed": 0, "mapped": 1, "unmapped": 1, "positive": 1, "negative": 0, "neutral": 1}
+    assert Totals.model_validate(old).not_feedback == 0
+    results = RunResults.model_validate({
+        "totals": {**old, "not_feedback": 5}, "overall": {}, "features": [], "positive_keywords": [],
+        "negative_keywords": [], "insights": [], "dimensions": {},
+    })
+    assert results.model_dump(by_alias=True)["totals"]["notFeedback"] == 5
+

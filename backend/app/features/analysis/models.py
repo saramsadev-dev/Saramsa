@@ -87,6 +87,11 @@ class CommentExtraction(TimestampMixin, Base):
     feature_confidences: Mapped[dict] = mapped_column(JSONB, default=dict)
     #: The model's short reason for its choice, when it gave one.
     rationale: Mapped[str | None] = mapped_column(Text)
+    #: False when the model judged the text not customer feedback (bot/system lines, auto-replies,
+    #: agent text, a bare "thanks" or "+1"). Such rows stay as the run's checkpoint but are left out
+    #: of the results and of work-item evidence. Not the same as ``sentiment == "none"``, which
+    #: also covers real, opinion-free feedback such as questions and feature requests.
+    is_feedback: Mapped[bool] = mapped_column(Boolean, default=True)
     #: The item's place in its dataset (0-based), for listing in dataset order.
     item_index: Mapped[int] = mapped_column(Integer)
     #: Batch of the pass that classified the item (diagnostics).

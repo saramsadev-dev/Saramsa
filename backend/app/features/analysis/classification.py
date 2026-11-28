@@ -5,6 +5,10 @@ template (admins may override it); the user message lists the features and carri
 text only: context attributes (plan, platform...) are left out, as in legacy, where they were
 noise for classification and only helped narration. Names the model returns that are not in the
 list are dropped, so a comment can only ever carry known features.
+
+The same call says whether the text is customer feedback at all (``is_feedback``): uploads carry
+bot lines, auto-replies and bare "thanks" that would otherwise inflate every count. Sentiment
+``none`` can't tell them apart, as real questions and feature requests have no opinion either.
 """
 
 from __future__ import annotations
@@ -39,6 +43,16 @@ def normalize_sentiment(value: Any) -> str:
     return "none"
 
 
+def parse_is_feedback(value: Any) -> bool:
+    """Only an explicit "no" marks a comment as not feedback. Anything missing or unreadable counts
+    as feedback, so a malformed answer can never hide a real comment from the results."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() not in ("false", "no")
+    return True
+
+
 @dataclass(frozen=True)
 class Classification:
     sentiment: str
@@ -46,6 +60,9 @@ class Classification:
     feature_sentiments: dict[str, str]
     feature_confidences: dict[str, str]
     rationale: str | None = None
+    #: False for text that isn't customer feedback at all (bot/system lines, auto-replies, agent
+    #: text, bare thanks or "+1"). Kept as data, left out of every count.
+    is_feedback: bool = True
 
 
 @dataclass(frozen=True)
@@ -108,7 +125,7 @@ class Classifier:
             "Return JSON exactly in this shape:\n"
             '{"matched": [{"aspect": "<exact category name>", "confidence": "high|medium|low", '
             '"sentiment": "positive|negative|neutral|none"}], '
-            '"overall_sentiment": "positive|negative|neutral|none"}'
+            '"overall_sentiment": "positive|negative|neutral|none", "is_feedback": true|false}'
         )
         return [{"role": "system", "content": self.system}, {"role": "user", "content": user}]
 
@@ -145,6 +162,7 @@ class Classifier:
             feature_sentiments=sentiments,
             feature_confidences=confidences,
             rationale=rationale,
+            is_feedback=parse_is_feedback(data.get("is_feedback")),
         )
 
     def classify(self, text: str) -> Classification:

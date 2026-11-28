@@ -41,7 +41,7 @@ def test_a_run_classifies_every_item_aggregates_and_narrates(setup, azure):
     results = setup.get(run["id"]).json()["results"]
     assert results["totals"] == {
         "items": 7, "classified": 7, "failed": 0, "mapped": 6, "unmapped": 1,
-        "positive": 1, "negative": 5, "neutral": 1,
+        "positive": 1, "negative": 5, "neutral": 1, "notFeedback": 0,
     }
     delivery = _feature(results, "delivery_time")
     assert delivery["name"] == "Delivery Time"
@@ -400,6 +400,29 @@ def test_extraction_listing_filters_by_feature_and_sentiment(setup, azure):
     page = setup.extractions(run["id"], limit=2, offset=2).json()
     assert page["total"] == 6 and len(page["items"]) == 2 and page["limit"] == 2 and page["offset"] == 2
     assert setup.extractions(run["id"], sentiment="angry").status_code == 422
+
+
+def test_comments_that_are_not_feedback_are_kept_but_left_out_of_the_results(setup, azure):
+    from app.features.analysis.tests.fixtures import rule_answer
+
+    noise = ["alice joined the channel", "We've received your ticket and will reply soon.", "+1"]
+    azure.classify = lambda comment: {**rule_answer(comment), "is_feedback": comment not in noise}
+    setup.add_features()
+
+    run = setup.start(setup.paste([*FEEDBACK, *noise])).json()
+
+    assert run["status"] == "completed"
+    assert run["progress"]["itemsClassified"] == 9
+    totals = setup.get(run["id"]).json()["results"]["totals"]
+    assert totals["items"] == 6 and totals["classified"] == 6 and totals["notFeedback"] == 3
+    assert totals["positive"] + totals["negative"] + totals["neutral"] == 6
+    # The question with no opinion is still feedback.
+    assert totals["unmapped"] == 1
+    extractions = setup.extractions(run["id"], limit=100).json()
+    assert extractions["total"] == 9
+    flags = {e["text"]: e["isFeedback"] for e in extractions["items"]}
+    assert [t for t, is_feedback in flags.items() if not is_feedback] == noise
+    assert "joined the channel" not in azure.narrations[0]["system"]
 
 
 # --- Access -------------------------------------------------------------------------------------

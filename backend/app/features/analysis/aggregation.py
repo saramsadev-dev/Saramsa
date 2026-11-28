@@ -61,6 +61,16 @@ class Record:
     feature_keys: tuple[str, ...]
     feature_sentiments: dict[str, str]
     feature_confidences: dict[str, str] = field(default_factory=dict)
+    #: False for text the classifier judged not customer feedback; see ``feedback_only``.
+    is_feedback: bool = True
+
+
+def feedback_only(records: Iterable[Record]) -> list[Record]:
+    """The records that are customer feedback. Results are built from these alone: bot lines,
+    auto-replies and bare "thanks" would otherwise inflate the comment count and dilute every
+    sentiment share. ``sentiment == "none"`` is no substitute, since it also marks real questions
+    and feature requests."""
+    return [r for r in records if r.is_feedback]
 
 
 def extract_keywords(texts_by_feature: dict[str, list[str]], *, top_n: int = KEYWORDS_PER_FEATURE) -> dict[str, list[str]]:
@@ -141,7 +151,12 @@ def _dimensions(records: Iterable[Record]) -> dict[str, dict[str, int]]:
 def aggregate(
     features: Sequence[ProductFeature], records: Sequence[Record], *, items_total: int, failed: int
 ) -> dict[str, Any]:
-    """The run's results (snake_case, as stored), before narration."""
+    """The run's results (snake_case, as stored), before narration. Only feedback counts:
+    ``totals.not_feedback`` comments are taken off ``items`` and appear nowhere else, so
+    ``classified + failed == items`` still holds."""
+    feedback = feedback_only(records)
+    not_feedback = len(records) - len(feedback)
+    records = feedback
     by_key = {f.key: f for f in features}
     overall: Counter = Counter()
     per_feature: dict[str, Counter] = defaultdict(Counter)
@@ -183,7 +198,7 @@ def aggregate(
     classified = len(records)
     return {
         "totals": {
-            "items": items_total,
+            "items": items_total - not_feedback,
             "classified": classified,
             "failed": failed,
             "mapped": mapped,
@@ -191,6 +206,7 @@ def aggregate(
             "positive": overall.get("positive", 0),
             "negative": overall.get("negative", 0),
             "neutral": overall.get("neutral", 0),
+            "not_feedback": not_feedback,
         },
         "overall": _shares(overall, classified),
         "features": feature_results,
@@ -216,7 +232,10 @@ def finish_keywords(results: dict[str, Any]) -> None:
 
 
 def mapping_rate(records: Sequence[Record]) -> float | None:
-    """Share of classified comments that matched a feature (None with nothing classified)."""
+    """Share of classified feedback comments that matched a feature (None with none classified).
+    Non-feedback is left out: it never matches, and counting it could trigger a needless
+    rediscovery of the features."""
+    records = feedback_only(records)
     if not records:
         return None
     return sum(1 for r in records if r.feature_keys) / len(records)

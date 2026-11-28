@@ -74,7 +74,9 @@ class FeatureResult(ApiModel):
 
 class Totals(ApiModel):
     """``items`` in the dataset; ``classified`` + ``failed`` = ``items``. Sentiment counts are per
-    classified comment (``none`` counts as neutral); ``mapped`` comments matched a feature."""
+    classified comment (``none`` counts as neutral); ``mapped`` comments matched a feature.
+    ``not_feedback`` comments (bot lines, auto-replies, bare thanks...) are counted in none of the
+    others, ``items`` included; runs from before the flag existed report 0."""
 
     items: int
     classified: int
@@ -84,6 +86,7 @@ class Totals(ApiModel):
     positive: int
     negative: int
     neutral: int
+    not_feedback: int = 0
 
 
 class RunResults(ApiModel):
@@ -134,4 +137,7 @@ class ExtractionOut(ApiModel):
     sentiment: Sentiment
     features: list[ExtractionFeature]
     rationale: str | None
+    #: False when the classifier judged the text not customer feedback; such comments are left
+    #: out of the run's results.
+    is_feedback: bool
     batch_index: int

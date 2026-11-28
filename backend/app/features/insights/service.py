@@ -244,6 +244,8 @@ def breakdown(session: Session, ctx: ProjectContext, *, group_by: str, run_id: u
     features: dict[str, dict[str, Counter]] = defaultdict(lambda: defaultdict(Counter))
     without = 0
     for extraction in iter_extractions(session, run.id):
+        if not extraction.is_feedback:
+            continue  # as in the run's results
         raw = (extraction.attributes or {}).get(group_by)
         value = " ".join(str(raw).split()) if raw is not None else ""
         if not value:

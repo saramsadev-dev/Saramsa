@@ -73,6 +73,8 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
     for index, extraction in enumerate(extractions, start=1):
         if not (extraction.text or "").strip():
             continue  # the feedback item was deleted
+        if not extraction.is_feedback:
+            continue  # a bot line or auto-reply is no evidence for a work item
         ref = f"C{index}"
         metadata = {str(k): str(v) for k, v in (extraction.attributes or {}).items() if v is not None and str(v).strip()}
         records[ref] = EvidenceRecord(ref=ref, feedback_item_id=extraction.feedback_item_id, text=extraction.text, metadata=metadata)

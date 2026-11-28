@@ -187,6 +187,7 @@ export function runToAnalysisData(run: AnalysisRun): AnalysisData {
         positive: results?.totals.positive ?? 0,
         negative: results?.totals.negative ?? 0,
         neutral: results?.totals.neutral ?? 0,
+        notFeedback: results?.totals.notFeedback ?? 0,
       },
       features,
       positive_keywords: results?.positiveKeywords ?? [],

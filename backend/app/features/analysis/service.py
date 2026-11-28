@@ -39,7 +39,13 @@ from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from app.features.analysis import narration
 from app.features.analysis import repository as repo
-from app.features.analysis.aggregation import Record, aggregate, finish_keywords, mapping_rate
+from app.features.analysis.aggregation import (
+    Record,
+    aggregate,
+    feedback_only,
+    finish_keywords,
+    mapping_rate,
+)
 from app.features.analysis.classification import TASK_TYPE as CLASSIFY_TASK
 from app.features.analysis.classification import BatchOutcome, Classifier, WorkItem
 from app.features.analysis.models import ACTIVE_STATUSES, RETRYABLE_STATUSES, AnalysisRun
@@ -117,13 +123,16 @@ class FeatureSentiment:
 @dataclass(frozen=True)
 class ExtractionInfo:
     """One classified comment. ``text`` / ``attributes`` come from the feedback item (None / {} if
-    it was deleted). ``features`` is empty for a comment about none of the features."""
+    it was deleted). ``features`` is empty for a comment about none of the features.
+    ``is_feedback`` is False for text that isn't customer feedback (bot lines, auto-replies,
+    agent text); consumers that count or cite comments should skip those."""
 
     feedback_item_id: uuid.UUID
     text: str | None
     attributes: dict
     sentiment: str
     features: tuple[FeatureSentiment, ...]
+    is_feedback: bool = True
 
 
 def _info(run: AnalysisRun) -> RunInfo:
@@ -250,6 +259,7 @@ def _extraction_infos(session: Session, rows: list) -> Iterator[ExtractionInfo]:
                 FeatureSentiment(key, row.feature_sentiments.get(key, row.sentiment), row.feature_confidences.get(key))
                 for key in row.feature_keys
             ),
+            is_feedback=row.is_feedback,
         )
 
 
@@ -412,6 +422,7 @@ def list_extractions(
                 for key in row.feature_keys
             ],
             rationale=row.rationale,
+            is_feedback=row.is_feedback,
             batch_index=row.batch_index,
         ))
     return {"items": out, "total": total, "limit": limit, "offset": offset}
@@ -507,13 +518,14 @@ def _pipeline(session: Session, run: AnalysisRun) -> None:
         raise AnalysisFailed(f"{failed} of {len(items)} comments could not be classified")
 
     results = aggregate(taxonomy.features, records, items_total=len(items), failed=failed)
+    feedback = feedback_only(records)  # the narration sees only what the results count
     evidence = [
         {"aspect_key": key, "sentiment": r.feature_sentiments.get(key, r.sentiment), "text": r.text,
          "attributes": r.attributes, "confidence": r.feature_confidences.get(key, "")}
-        for r in records for key in r.feature_keys
+        for r in feedback for key in r.feature_keys
     ]
     template = resolve_prompt(session, "narration", workspace_id=project.workspace_id)
-    attributes = {str(r.item_id): r.attributes for r in records if r.attributes}
+    attributes = {str(r.item_id): r.attributes for r in feedback if r.attributes}
     narration.apply(
         results, narration.narrate(template, results, evidence, attributes, context=context(narration.TASK_TYPE))
     )
@@ -653,6 +665,7 @@ def _save_batch(session: Session, run: AnalysisRun, outcome: BatchOutcome) -> No
             "feature_sentiments": o.classification.feature_sentiments,
             "feature_confidences": o.classification.feature_confidences,
             "rationale": o.classification.rationale,
+            "is_feedback": o.classification.is_feedback,
         }
         for o in outcome.outcomes
         if o.classification is not None
@@ -677,7 +690,7 @@ def _records(session: Session, run_id: uuid.UUID, items: Sequence[FeedbackItemIn
         records.append(Record(
             item_id=item.id, text=item.text, attributes=item.attributes, sentiment=row.sentiment,
             feature_keys=tuple(row.feature_keys), feature_sentiments=dict(row.feature_sentiments),
-            feature_confidences=dict(row.feature_confidences),
+            feature_confidences=dict(row.feature_confidences), is_feedback=row.is_feedback,
         ))
     records.sort(key=lambda r: position[r.item_id])
     return records

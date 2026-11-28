@@ -92,7 +92,9 @@ def wait(api: Api, url: str, done: tuple[str, ...], t0: float) -> dict:
 
 
 def to_scorer_shape(dataset: str, run: dict, extractions: list[dict], items: list[dict]) -> dict:
-    """Map the v1 API's run, extractions and work items onto the scorer's input."""
+    """Map the v1 API's run, extractions and work items onto the scorer's input. Extractions the
+    classifier flagged not feedback are left out of ``matches``, as the run's results leave them
+    out: the scorer counts noise lines processed (and feedback recall) from ``matches``."""
     results = run.get("results") or {}
     features = results.get("features") or []
     name_by_key = {f["key"]: f["name"] for f in features}
@@ -115,7 +117,7 @@ def to_scorer_shape(dataset: str, run: dict, extractions: list[dict], items: lis
         "aspects": [f["name"] for f in e.get("features") or []],
         "sentiment": sentiment(e.get("sentiment")),
         "aspect_sentiments": {f["name"]: sentiment(f.get("sentiment")) for f in e.get("features") or []},
-    } for e in extractions]
+    } for e in extractions if e.get("isFeedback", True)]  # dropped like the dashboard drops them
     failed = int((run.get("progress") or {}).get("itemsFailed") or 0)
     work_items = [{
         "title": w.get("title"), "description": w.get("description"),
