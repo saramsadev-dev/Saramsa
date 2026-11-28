@@ -4,7 +4,7 @@
 //   Key Vault (RBAC)         <- app secrets; read by the managed identity
 //   user-assigned identity   <- Key Vault Secrets User on the vault
 //   Container Apps environment (Consumption)
-//     api      external ingress :8000, probes /health/live + /health/ready, min 0 (staging) / 1 (prod)
+//     api      external ingress :8000, probes /health/live (+ startup /health/ready?deep=1), min 0 (staging) / 1 (prod)
 //     worker   no ingress, Hatchet worker; probes on its health server :8000 /health, min 1
 //     migrate  manual-trigger job: `python -m app.cli migrate` with the API image, run by the
 //              deploy pipeline once per deploy BEFORE the apps roll (scripts/ci/aca.sh migrate)
@@ -239,16 +239,22 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
               value: apiGunicornWorkers
             }
           ])
+          // Probes and the database (Neon scales to zero after ~5 idle minutes; every query wakes
+          // it and burns compute hours): only the startup probe queries the database, once per
+          // replica start (/health/ready?deep=1). Liveness and readiness use /health/live, which
+          // touches nothing, so an idle replica never keeps Neon awake. The pipeline's
+          // post-deploy check also uses ?deep=1.
           probes: [
             {
               type: 'Startup'
               httpGet: {
-                path: '/health/live'
+                path: '/health/ready?deep=1'
                 port: 8000
               }
               initialDelaySeconds: 5
               periodSeconds: 5
-              failureThreshold: 30 // up to ~2.5 min to boot
+              timeoutSeconds: 15 // a suspended Neon compute takes a few seconds to wake
+              failureThreshold: 30 // up to ~2.5 min to boot and reach the database
             }
             {
               type: 'Liveness'
@@ -256,17 +262,17 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
                 path: '/health/live'
                 port: 8000
               }
-              periodSeconds: 15
+              periodSeconds: 30
               timeoutSeconds: 5
               failureThreshold: 3
             }
             {
               type: 'Readiness'
               httpGet: {
-                path: '/health/ready'
+                path: '/health/live'
                 port: 8000
               }
-              periodSeconds: 10
+              periodSeconds: 30
               timeoutSeconds: 5
               failureThreshold: 3
             }

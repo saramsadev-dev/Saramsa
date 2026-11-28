@@ -26,6 +26,8 @@ param appEnv = [
   { name: 'ENVIRONMENT', value: 'production' }
   { name: 'OTEL_SERVICE_NAME', value: 'saramsa-production' }
   { name: 'JOB_RUNNER', value: 'hatchet' }
+  // Neon free plan: hold no idle connections, so the compute can scale to zero (docs/deployment.md).
+  { name: 'DB_NULL_POOL', value: 'true' }
   { name: 'LLM_PROVIDER', value: 'azure' }
   { name: 'EMAIL_BACKEND', value: 'acs' }
   { name: 'FRONTEND_BASE_URL', value: 'https://app.saramsa.ai' }

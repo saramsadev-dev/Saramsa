@@ -3,7 +3,7 @@
 #
 #   scripts/ci/smoke.sh https://api-staging.example.com
 #
-# Always: liveness, readiness (database up), an authenticated route refuses an anonymous call.
+# Always: liveness, deep readiness (database up; older releases ignore ?deep=1), an authenticated route refuses an anonymous call.
 # With SMOKE_EMAIL and SMOKE_PASSWORD set (a dedicated smoke-test account, never a real user):
 # log in, read /me and the workspace list. Read-only: it never creates or changes data.
 set -euo pipefail
@@ -26,7 +26,7 @@ expect_status() {  # method path expected [curl args...]
 }
 
 expect_status GET /health/live 200
-expect_status GET /health/ready 200
+expect_status GET "/health/ready?deep=1" 200   # deep: always queries the database
 jq -e '.database == "up"' /tmp/smoke-body > /dev/null || fail "/health/ready does not report the database up"
 expect_status GET /api/v1/me 401
 

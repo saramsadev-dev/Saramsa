@@ -8,7 +8,7 @@
 #      If it fails the workflow stops here: nothing was rolled, the old release keeps serving.
 #   4. roll the API and the worker to the new images (new revisions; ACA shifts traffic once a
 #      revision passes its probes)
-#   5. health (/health/ready through the public URL, both revisions ready) + smoke test
+#   5. health (/health/ready?deep=1 through the public URL, both revisions ready) + smoke test
 #   6. any failure in 4-5: revert both apps to the images recorded in 1, never the schema
 #   7. frontend on Vercel, only once the API is healthy
 #
@@ -163,8 +163,8 @@ jobs:
         id: roll_worker
         run: bash scripts/ci/aca.sh deploy "$WORKER_APP" "$WORKER_IMAGE" "$VERSION"
 
-      - name: Health check (/health/ready)
-        run: bash scripts/ci/wait-http.sh "${API_BASE_URL%/}/health/ready" 20 15
+      - name: Health check (/health/ready?deep=1, queries the database)
+        run: bash scripts/ci/wait-http.sh "${API_BASE_URL%/}/health/ready?deep=1" 20 15
 
       - name: Smoke test
         if: inputs.smoke
@@ -192,7 +192,7 @@ jobs:
           status=0
           bash scripts/ci/aca.sh deploy "$API_APP" "$PREV_API" "${PREV_RELEASE:-reverted}" || status=1
           bash scripts/ci/aca.sh deploy "$WORKER_APP" "$PREV_WORKER" "${PREV_RELEASE:-reverted}" || status=1
-          bash scripts/ci/wait-http.sh "${API_BASE_URL%/}/health/ready" 12 15 || status=1
+          bash scripts/ci/wait-http.sh "${API_BASE_URL%/}/health/ready?deep=1" 12 15 || status=1
           if [ "$status" != 0 ]; then
             echo "::error title=Revert failed::the previous release is NOT healthy. Follow the rollback runbook in docs/deployment.md now."
           fi

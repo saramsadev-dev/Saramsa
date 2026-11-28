@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_max_overflow: int = 10
     db_pool_recycle_seconds: int = 300
+    # Close every connection when its session ends instead of keeping up to DB_POOL_SIZE idle
+    # connections open (SQLAlchemy NullPool). For scale-to-zero databases (Neon free plan): an
+    # idle pool holds connections open indefinitely, which can keep the compute from
+    # suspending. Costs one connection setup per request (cheap against Neon's -pooler endpoint).
+    db_null_pool: bool = False
     # Readiness probe: a successful database check is reused for this many seconds so frequent
     # probes don't keep a scale-to-zero database (Neon) awake. 0 = check on every probe.
     # GET /health/ready?deep=1 always checks the database.
