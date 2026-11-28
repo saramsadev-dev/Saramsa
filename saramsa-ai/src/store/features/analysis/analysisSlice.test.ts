@@ -116,6 +116,17 @@ describe('analysisSlice thunks (restored)', () => {
     }))
   })
 
+  test('generateUserStories sends regenerate: true when asked to generate again', async () => {
+    respondTo({
+      'post /projects/p1/user-stories': { data: story() },
+      'get /projects/p1/user-stories/s1': { data: story({ status: 'completed', workItemCount: 1 }) },
+      'get /projects/p1/work-items': { data: { items: [{ id: 'wi1' }], total: 1, limit: 200, offset: 0 } },
+    })
+    const res: any = await invoke(generateUserStories({ projectId: 'p1', analysisRunId: 'run-1', regenerate: true }))
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/user-stories', { analysisRunId: 'run-1', regenerate: true })
+    expect(res.type).toContain('/fulfilled')
+  })
+
   test('generateUserStories rejects with the failed generation error', async () => {
     respondTo({
       'post /projects/p1/user-stories': { data: story() },

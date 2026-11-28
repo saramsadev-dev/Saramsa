@@ -126,7 +126,7 @@ def test_bulk_approve_approves_the_selection(wi):
 
 def test_bulk_delete_removes_only_the_selected_items(wi, make_user, make_workspace, make_project):
     first = wi.generated()
-    second = wi.generated()
+    second = wi.generated(regenerate=True)
     first_ids = _ids(wi.items(userStoryId=first["id"]))
     second_ids = _ids(wi.items(userStoryId=second["id"]))
     selected = first_ids[:2]

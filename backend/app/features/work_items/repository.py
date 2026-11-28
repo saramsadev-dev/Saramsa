@@ -36,6 +36,13 @@ def get_story(session: Session, project_id: uuid.UUID, story_id: uuid.UUID) -> U
     return session.scalars(select(UserStory).where(UserStory.id == story_id, UserStory.project_id == project_id)).first()
 
 
+def story_statuses_for_run(session: Session, project_id: uuid.UUID, run_id: uuid.UUID) -> set[str]:
+    """The statuses of the run's user stories (one entry per distinct status)."""
+    return set(session.scalars(
+        select(UserStory.status).where(UserStory.project_id == project_id, UserStory.analysis_run_id == run_id).distinct()
+    ))
+
+
 def lock_story(session: Session, story_id: uuid.UUID) -> UserStory | None:
     return session.scalars(select(UserStory).where(UserStory.id == story_id).with_for_update()).first()
 

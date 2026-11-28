@@ -119,8 +119,8 @@ class WorkItemsSetup:
             f"{self.url}/user-stories", headers=self.headers(user), json={"analysisRunId": run_id or self.run["id"], **body}
         )
 
-    def generated(self) -> dict:
-        resp = self.generate()
+    def generated(self, **body) -> dict:
+        resp = self.generate(**body)
         assert resp.status_code == 202, resp.text
         story = resp.json()
         assert story["status"] == "completed", story

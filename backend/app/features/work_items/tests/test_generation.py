@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import text
 
 from app.features.analysis.tests.fixtures import FEEDBACK
@@ -181,7 +182,7 @@ def test_the_generation_job_is_idempotent(wi, llm, deferred_jobs):
 
 def test_user_stories_list_rename_and_delete(wi, llm):
     first = wi.generated()
-    second = wi.generated()
+    second = wi.generated(regenerate=True)
     url = f"{wi.url}/user-stories"
 
     page = wi.client.get(url, headers=wi.headers(), params={"analysisRunId": wi.run["id"]}).json()
@@ -197,3 +198,54 @@ def test_user_stories_list_rename_and_delete(wi, llm):
     resp = wi.post("user-stories/bulk-delete", json={"ids": [second["id"], first["id"]]})
     assert resp.json() == {"deleted": [second["id"]], "notFound": [first["id"]]}
     assert wi.items()["total"] == 0
+
+
+# --- Already generated / regenerate -------------------------------------------------------------
+
+
+def test_generating_again_without_regenerate_is_refused(wi, llm):
+    first = wi.generated()
+
+    resp = wi.generate()
+
+    assert resp.status_code == 409
+    error = resp.json()["error"]
+    assert error["code"] == "user_stories_already_generated"
+    assert error["message"] == (
+        'User stories were already generated for this analysis. Send {"regenerate": true} to generate them again.'
+    )
+    page = wi.client.get(f"{wi.url}/user-stories", headers=wi.headers(), params={"analysisRunId": wi.run["id"]}).json()
+    assert [s["id"] for s in page["items"]] == [first["id"]]
+    assert wi.items()["total"] == 4
+
+
+def test_regenerate_true_generates_again(wi, llm):
+    first = wi.generated()
+
+    second = wi.generated(regenerate=True)
+
+    assert second["id"] != first["id"] and second["workItemCount"] == 4
+    assert wi.items(userStoryId=second["id"])["total"] == 4
+
+
+def test_a_failed_generation_can_be_retried_without_regenerate(wi, llm):
+    llm.analyst_status = 400
+    assert wi.generate().json()["status"] == "failed"
+    llm.analyst_status = 200
+
+    assert wi.generated()["workItemCount"] == 4
+
+
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_a_generation_still_running_refuses_another_even_with_regenerate(wi, llm, deferred_jobs, db, status):
+    story = wi.generate().json()
+    assert story["status"] == "queued"
+    db.execute(text("UPDATE user_stories SET status = :s WHERE id = :i"), {"s": status, "i": story["id"]})
+    db.commit()
+
+    for body in ({}, {"regenerate": True}):
+        resp = wi.generate(**body)
+        assert resp.status_code == 409
+        assert resp.json()["error"]["code"] == "user_stories_generation_in_progress"
+        assert resp.json()["error"]["message"] == "User stories are already being generated for this analysis."
+    assert deferred_jobs.queued == [("work_items.generate", {"user_story_id": story["id"]})]

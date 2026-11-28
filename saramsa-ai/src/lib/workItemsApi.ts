@@ -8,6 +8,7 @@ import type {
   Page,
   QualityCheckResult,
   UserStory,
+  UserStoryCreate,
   WorkItem,
   WorkItemPriority,
   WorkItemQualityRules,
@@ -18,9 +19,19 @@ import type {
 
 // ─── user stories (generation runs) ──────────────────────────────────────
 
-/** Start generating work items from a finished analysis run (202; runs as a job). */
-export async function startGeneration(projectId: string, analysisRunId: string): Promise<UserStory> {
-  const res = await apiRequest('post', endpoints.userStories.create(projectId), { analysisRunId });
+/**
+ * Start generating work items from a finished analysis run (202; runs as a job).
+ * A run that already has a completed generation is refused (409) unless `regenerate` is true;
+ * one still generating is always refused (409).
+ */
+export async function startGeneration(
+  projectId: string,
+  analysisRunId: string,
+  options: { regenerate?: boolean } = {},
+): Promise<UserStory> {
+  const body: UserStoryCreate = { analysisRunId };
+  if (options.regenerate) body.regenerate = true;
+  const res = await apiRequest('post', endpoints.userStories.create(projectId), body);
   return res.data as UserStory;
 }
 

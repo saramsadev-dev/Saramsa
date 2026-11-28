@@ -1072,15 +1072,17 @@ export const analyzeComments = createAsyncThunk<
  * Generate work items from a finished analysis run (the "Generate" button).
  * Generation runs server-side as a job over the run's classified comments:
  * start it, poll the user story, then load its items into the work-items view.
+ * Pass `regenerate: true` to generate again for a run that already has stories
+ * (the backend answers 409 otherwise).
  */
 export const generateUserStories = createAsyncThunk<
   { story: UserStory; workItems: WorkItem[] },
-  { projectId: string; analysisRunId: string },
+  { projectId: string; analysisRunId: string; regenerate?: boolean },
   { rejectValue: string; rejectedMeta: ApiErrorMeta }
->('analysis/generateUserStories', async ({ projectId, analysisRunId }, { rejectWithValue, dispatch, signal }) => {
+>('analysis/generateUserStories', async ({ projectId, analysisRunId, regenerate }, { rejectWithValue, dispatch, signal }) => {
   dispatch(setGeneratingWorkItemsAction(true));
   try {
-    const started = await workItemsApi.startGeneration(projectId, analysisRunId);
+    const started = await workItemsApi.startGeneration(projectId, analysisRunId, { regenerate });
     const story = await workItemsApi.waitForUserStory(projectId, started.id, { signal });
     const workItems = await workItemsApi.listAllWorkItems(projectId, { userStoryId: story.id });
     dispatch(setRunWorkItems({ runId: analysisRunId, story, workItems }));

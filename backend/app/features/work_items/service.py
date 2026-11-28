@@ -14,6 +14,9 @@ generation fails.
 Review: ``pending`` → ``approved`` / ``dismissed`` / ``snoozed`` (until a date; it reads as
 ``pending`` again once that passes, decided when reading) / ``merged`` (absorbed by another item).
 Reopen puts a dismissed, snoozed or approved item back to ``pending``; merged and pushed items stay.
+An item has exactly one review status, so snoozing an approved item withdraws the approval: it
+counts as ``snoozed`` (not ``approved``) in the stats and reads as ``pending`` when the snooze ends.
+The UI's undo re-approves it.
 
 Push: the project's tracker external link (``projects.external_links``) names the tracker project;
 the workspace's account for that provider (or the link's ``integrationAccountId``) pushes it through
@@ -90,6 +93,16 @@ class TrackerNotLinked(AppError):
     status_code, code, default_message = 422, "tracker_not_linked", "This project is not linked to a work tracker"
 
 
+class AlreadyGenerated(Conflict):
+    code = "user_stories_already_generated"
+    default_message = 'User stories were already generated for this analysis. Send {"regenerate": true} to generate them again.'
+
+
+class GenerationInProgress(Conflict):
+    code = "user_stories_generation_in_progress"
+    default_message = "User stories are already being generated for this analysis."
+
+
 # --- Output -------------------------------------------------------------------------------------
 
 
@@ -144,10 +157,19 @@ def _item_or_404(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> W
 
 def start_generation(session: Session, ctx: ProjectContext, body: UserStoryIn) -> UserStoryOut:
     """Create a user story from a finished run, charge the quota and queue the generation.
-    Refused (429) when the generation count or the month's LLM tokens are used up."""
+    Refused (429) when the generation count or the month's LLM tokens are used up.
+
+    Refused (409) when the run already has a generation queued or running (even with
+    ``regenerate``: two concurrent generations would write duplicate items), or a completed one
+    and the body does not say ``regenerate: true``. Failed generations do not count."""
     run = get_run(session, body.analysis_run_id, project_id=ctx.id)
     if run.status not in FINISHED_RUN_STATUSES:
         raise ValidationFailed("Work items can only be generated from a finished analysis run")
+    statuses = repo.story_statuses_for_run(session, ctx.id, run.id)
+    if statuses & set(ACTIVE_STORY_STATUSES):
+        raise GenerationInProgress()
+    if "completed" in statuses and not body.regenerate:
+        raise AlreadyGenerated()
     story = _charge_and_create_story(session, ctx.workspace_id, run, requested_by_id=ctx.user.id, title=body.title)
     session.commit()
     enqueue(GENERATE_JOB, {"user_story_id": str(story.id)})

@@ -24,6 +24,9 @@ Tracker = Literal["azure", "jira", "asana", "linear"]
 class UserStoryIn(ApiModel):
     analysis_run_id: uuid.UUID
     title: str | None = Field(None, min_length=1, max_length=200)
+    #: Generate again although the run already has a completed generation (409 otherwise).
+    #: Never overrides a generation still queued or running.
+    regenerate: bool = False
 
 
 class UserStoryUpdate(ApiModel):

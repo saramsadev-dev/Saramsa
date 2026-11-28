@@ -447,6 +447,18 @@ export type TrendsCompare = {
 
 export type UserStoryStatus = 'queued' | 'running' | 'completed' | 'failed';
 
+/** Body of `POST /projects/{id}/user-stories`. */
+export type UserStoryCreate = {
+  analysisRunId: string;
+  title?: string;
+  /**
+   * Generate again although the run already has a completed generation; without it that is
+   * 409 `user_stories_already_generated`. A generation still queued/running is always 409
+   * `user_stories_generation_in_progress`, regenerate or not.
+   */
+  regenerate?: boolean;
+};
+
 export type UserStory = {
   id: string;
   projectId: string;
