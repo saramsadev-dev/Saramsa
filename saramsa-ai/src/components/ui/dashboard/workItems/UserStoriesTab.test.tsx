@@ -1,0 +1,294 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import rootReducer from '@/store/rootReducer';
+import type { ApiProject, WorkItem } from '@/types/api';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  usePathname: () => '/projects/p1/dashboard/',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock('@/lib/apiRequest', () => ({
+  apiRequest: vi.fn(async () => ({ data: { items: [], total: 0 } })),
+  getApiErrorMessage: (_e: unknown, fallback: string) => fallback,
+}));
+
+const api = vi.hoisted(() => ({
+  listAllWorkItems: vi.fn(),
+  listWorkItems: vi.fn(),
+  listUserStories: vi.fn(),
+  getFeatureTaxonomy: vi.fn(),
+  getWorkItemStats: vi.fn(),
+  checkWorkItemQuality: vi.fn(),
+  pushWorkItems: vi.fn(),
+  pushWorkItem: vi.fn(),
+  bulkApproveWorkItems: vi.fn(),
+  approveWorkItem: vi.fn(),
+  deleteWorkItem: vi.fn(),
+  bulkDeleteWorkItems: vi.fn(),
+  dismissWorkItem: vi.fn(),
+  reopenWorkItem: vi.fn(),
+  snoozeWorkItem: vi.fn(),
+  updateWorkItem: vi.fn(),
+  mergeWorkItems: vi.fn(),
+  rewriteWorkItem: vi.fn(),
+  startGeneration: vi.fn(),
+  waitForUserStory: vi.fn(),
+}));
+vi.mock('@/lib/workItemsApi', () => api);
+
+import { UserStoriesTab } from './UserStoriesTab';
+
+const wi = (over: Partial<WorkItem>): WorkItem =>
+  ({
+    id: 'w',
+    projectId: 'p1',
+    userStoryId: 's1',
+    title: 'Title',
+    description: 'A description long enough',
+    acceptanceCriteria: 'Given x then y',
+    businessValue: '',
+    effort: '',
+    type: 'bug',
+    priority: 'high',
+    severity: 'major',
+    category: '',
+    featureKey: 'refunds',
+    tags: [],
+    evidence: [],
+    affectedSegments: { plans: {}, personas: {}, platforms: {}, avgRating: null },
+    priorityBreakdown: null,
+    status: 'pending',
+    snoozedUntil: null,
+    dismissReason: null,
+    mergedIntoId: null,
+    statusChangedAt: null,
+    statusChangedById: null,
+    pushStatus: 'not_pushed',
+    pushError: null,
+    pushedAt: null,
+    external: null,
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-01T00:00:00Z',
+    ...over,
+  }) as WorkItem;
+
+const ITEMS = [
+  wi({ id: 'a', title: 'Fix refunds', priority: 'critical', type: 'bug' }),
+  wi({ id: 'b', title: 'Add dark mode', priority: 'low', type: 'feature', featureKey: null }),
+  wi({ id: 'c', title: 'Already sent', pushStatus: 'pushed', status: 'approved', external: { provider: 'jira', id: '1', key: 'WEB-7', url: 'https://x/WEB-7' } }),
+];
+
+const project = (linked: boolean): ApiProject => ({
+  id: 'p1',
+  workspaceId: 'ws',
+  name: 'P',
+  description: '',
+  status: 'active',
+  externalLinks: linked ? [{ provider: 'jira', externalId: '10', externalKey: 'WEB', integrationAccountId: 'acc' }] : [],
+  role: 'editor',
+  lastViewedAt: null,
+  canDelete: false,
+  createdAt: '',
+  updatedAt: '',
+});
+
+function renderTab(props: Partial<React.ComponentProps<typeof UserStoriesTab>> = {}) {
+  const store = configureStore({ reducer: rootReducer, middleware: (g) => g({ serializableCheck: false }) });
+  return render(
+    <Provider store={store}>
+      <UserStoriesTab
+        projectId="p1"
+        project={project(true)}
+        analysisRunId="run1"
+        canEdit
+        featureNames={{ refunds: 'Refunds' }}
+        {...props}
+      />
+    </Provider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
+  api.listAllWorkItems.mockResolvedValue(ITEMS);
+  api.listWorkItems.mockResolvedValue({ items: ITEMS, total: ITEMS.length, limit: 200, offset: 0 });
+  api.listUserStories.mockResolvedValue({ items: [{ id: 's1', status: 'completed' }], total: 1, limit: 20, offset: 0 });
+  api.getFeatureTaxonomy.mockResolvedValue({ features: [{ key: 'refunds', name: 'Refunds' }, { key: 'search', name: 'Search' }] });
+  api.getWorkItemStats.mockResolvedValue({ pending: 2, snoozed: 0, approved: 1, dismissed: 0, approvedThisWeek: 1, dismissedThisWeek: 0 });
+  api.checkWorkItemQuality.mockResolvedValue({ totalItems: 1, itemsWithIssues: 0, issues: [], allowPushWithWarnings: false });
+});
+
+describe('UserStoriesTab', () => {
+  test('scopes to the selected analysis, with nothing ticked by default', async () => {
+    renderTab();
+    expect(await screen.findByRole('option', { name: /Fix refunds/ })).toBeInTheDocument();
+    expect(api.listAllWorkItems).toHaveBeenCalledWith('p1', { analysisRunId: 'run1' });
+    expect(screen.getByRole('heading', { name: /User stories/ })).toHaveTextContent('2 draft · 1 sent');
+    expect(screen.getByText('Sent to', { exact: false })).toHaveTextContent('Sent to WEB in Jira');
+    expect(screen.getByText('0 selected')).toBeInTheDocument();
+    for (const box of screen.getAllByRole('checkbox')) expect(box).toHaveAttribute('aria-checked', 'false');
+    // Numeric priority badge with the word in the tooltip, and the type badge.
+    const row = screen.getByRole('option', { name: /Fix refunds/ });
+    expect(within(row).getByLabelText(/Priority 1 · Critical/)).toHaveTextContent('1');
+    expect(within(row).getByText('bug')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Push to Jira' })).toBeDisabled();
+  });
+
+  test('pushing sends only the ticked stories, without approving them first, and shows the results', async () => {
+    const user = userEvent.setup();
+    api.pushWorkItem.mockResolvedValue({
+      ...ITEMS[0],
+      pushStatus: 'pushed',
+      status: 'approved',
+      external: { provider: 'jira', id: '2', key: 'WEB-8', url: 'https://x/WEB-8' },
+    });
+    renderTab();
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Fix refunds' }));
+    await user.click(screen.getByRole('button', { name: 'Push 1 to Jira' }));
+    const dialog = await screen.findByRole('dialog', { name: /Send 1 user story to Jira/ });
+    expect(dialog).toHaveTextContent("They'll be created in WEB (Jira).");
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Send 1' })).toBeEnabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Send 1' }));
+    // One story goes through the single push.
+    expect(api.pushWorkItem).toHaveBeenCalledWith('p1', 'a');
+    expect(await screen.findByRole('dialog', { name: 'Send results' })).toHaveTextContent('Created 1');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    // Closing lands on Sent with the new ticket selected.
+    expect(screen.getByRole('tab', { name: /Sent 2/ })).toHaveAttribute('aria-selected', 'true');
+    expect(api.bulkApproveWorkItems).not.toHaveBeenCalled();
+    expect(api.approveWorkItem).not.toHaveBeenCalled();
+  });
+
+  test('bulk push results list created tickets and failures with a retry', async () => {
+    const user = userEvent.setup();
+    api.checkWorkItemQuality.mockResolvedValue({ totalItems: 2, itemsWithIssues: 0, issues: [], allowPushWithWarnings: false });
+    api.pushWorkItems.mockResolvedValueOnce({
+      items: [
+        { ...ITEMS[0], pushStatus: 'pushed', status: 'approved', external: { provider: 'jira', id: '2', key: 'WEB-8', url: 'https://x/WEB-8' } },
+        { ...ITEMS[1], pushStatus: 'failed', pushError: 'Jira said no' },
+      ],
+      pushed: 1,
+      failed: 1,
+      skipped: 0,
+    });
+    renderTab();
+    await user.click(await screen.findByRole('button', { name: 'Tick all' }));
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Push 2 to Jira' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Send 2' })).toBeEnabled());
+    await user.click(within(dialog).getByRole('button', { name: 'Send 2' }));
+    expect(api.pushWorkItems).toHaveBeenCalledWith('p1', ['a', 'b']);
+    const results = await screen.findByRole('dialog', { name: 'Send results' });
+    expect(results).toHaveTextContent('Created 1 · 1 failed');
+    expect(within(results).getByRole('link', { name: 'WEB-8' })).toHaveAttribute('href', 'https://x/WEB-8');
+    expect(results).toHaveTextContent('Jira said no');
+    api.pushWorkItems.mockResolvedValueOnce({
+      items: [{ ...ITEMS[1], pushStatus: 'pushed', status: 'approved', external: { provider: 'jira', id: '3', key: 'WEB-9', url: null } }],
+      pushed: 1,
+      failed: 0,
+      skipped: 0,
+    });
+    await user.click(within(results).getByRole('button', { name: 'Retry failed (1)' }));
+    expect(api.pushWorkItems).toHaveBeenLastCalledWith('p1', ['b']);
+    await waitFor(() => expect(results).toHaveTextContent('Created 2'));
+    expect(api.bulkApproveWorkItems).not.toHaveBeenCalled();
+  });
+
+  test('quality issues block sending and Fix opens the story', async () => {
+    const user = userEvent.setup();
+    api.checkWorkItemQuality.mockResolvedValue({
+      totalItems: 1,
+      itemsWithIssues: 1,
+      issues: [{ id: 'b', title: 'Add dark mode', issues: [{ code: 'description_too_short', message: 'Description is too short.' }] }],
+      allowPushWithWarnings: false,
+    });
+    renderTab();
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Add dark mode' }));
+    await user.click(screen.getByRole('button', { name: 'Push 1 to Jira' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Description is too short.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Send 1' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Fix' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Add dark mode/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Delete selected hard-deletes after a "cannot be undone" confirm', async () => {
+    const user = userEvent.setup();
+    api.bulkDeleteWorkItems.mockResolvedValue({ deleted: ['a', 'b'], notFound: [] });
+    renderTab();
+    await user.click(await screen.findByRole('button', { name: 'Tick all' }));
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 user stories?' });
+    expect(dialog).toHaveTextContent('This cannot be undone.');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete 2' }));
+    expect(api.bulkDeleteWorkItems).toHaveBeenCalledWith('p1', ['a', 'b']);
+    await waitFor(() => expect(screen.queryByRole('option', { name: /Fix refunds/ })).not.toBeInTheDocument());
+    expect(api.dismissWorkItem).not.toHaveBeenCalled();
+  });
+
+  test('without a linked tool, Configure & Push links one in place', async () => {
+    const user = userEvent.setup();
+    renderTab({ project: project(false) });
+    expect(await screen.findByText(/No work item tool linked/)).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Select Fix refunds' }));
+    await user.click(screen.getByRole('button', { name: 'Configure & Push' }));
+    expect(await screen.findByRole('dialog', { name: 'Link a work item tool' })).toBeInTheDocument();
+    expect(api.checkWorkItemQuality).not.toHaveBeenCalled();
+  });
+
+  test('Approve selected approves without pushing', async () => {
+    const user = userEvent.setup();
+    api.approveWorkItem.mockResolvedValue({ ...ITEMS[0], status: 'approved' });
+    renderTab();
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Fix refunds' }));
+    await user.click(screen.getByRole('button', { name: 'Approve selected' }));
+    expect(api.approveWorkItem).toHaveBeenCalledWith('p1', 'a');
+    expect(api.pushWorkItems).not.toHaveBeenCalled();
+    expect(api.pushWorkItem).not.toHaveBeenCalled();
+  });
+
+  test('snoozed stories move to the Snoozed tab', async () => {
+    const user = userEvent.setup();
+    api.snoozeWorkItem.mockResolvedValue({ ...ITEMS[0], status: 'snoozed', snoozedUntil: '2026-12-05T00:00:00Z' });
+    renderTab();
+    await screen.findByRole('option', { name: /Fix refunds/ });
+    await user.click(await screen.findByRole('button', { name: /^Snooze/ }));
+    await user.click(await screen.findByRole('menuitem', { name: '7 days' }));
+    expect(api.snoozeWorkItem).toHaveBeenCalledWith('p1', 'a', 7);
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Snoozed 1/ })).toBeInTheDocument());
+  });
+
+  test('All analyses shows the review queue: stats, filters, project-wide list', async () => {
+    renderTab({ initialScope: 'all' });
+    expect(await screen.findByRole('option', { name: /Fix refunds/ })).toBeInTheDocument();
+    expect(api.listWorkItems).toHaveBeenCalledWith('p1', expect.objectContaining({ limit: 200, offset: 0 }));
+    expect(api.listAllWorkItems).not.toHaveBeenCalled();
+    expect(await screen.findByText('+1 this week')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Approve all/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Merge into…' })).toBeDisabled();
+  });
+
+  test('an analysis without a generation offers Generate user stories', async () => {
+    api.listAllWorkItems.mockResolvedValue([]);
+    api.listUserStories.mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 });
+    renderTab();
+    expect(await screen.findByRole('button', { name: 'Generate user stories' })).toBeInTheDocument();
+  });
+
+  test('viewers see stories read-only', async () => {
+    renderTab({ canEdit: false });
+    await screen.findByRole('option', { name: /Fix refunds/ });
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Push/ })).not.toBeInTheDocument();
+    expect(screen.getByText('You can view user stories in this project.')).toBeInTheDocument();
+  });
+});

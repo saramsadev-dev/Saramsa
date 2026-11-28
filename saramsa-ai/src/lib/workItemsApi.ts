@@ -4,6 +4,7 @@ import type {
   BulkPushResult,
   DismissReason,
   ExternalProvider,
+  FeatureTaxonomy,
   Page,
   QualityCheckResult,
   UserStory,
@@ -79,6 +80,8 @@ export type WorkItemFilters = {
   status?: WorkItemStatus;
   featureKey?: string;
   userStoryId?: string;
+  /** Items of every generation made from this analysis run. */
+  analysisRunId?: string;
   priority?: WorkItemPriority;
 };
 
@@ -198,6 +201,17 @@ export async function approveAndPushWorkItem(
 ): Promise<WorkItem> {
   await approveWorkItem(projectId, workItemId);
   return pushWorkItem(projectId, workItemId, provider);
+}
+
+/** The project's active feature list, or null when it has none yet (404). */
+export async function getFeatureTaxonomy(projectId: string): Promise<FeatureTaxonomy | null> {
+  try {
+    const res = await apiRequest('get', endpoints.productFeatures.taxonomy(projectId));
+    return res.data as FeatureTaxonomy;
+  } catch (err) {
+    if ((err as { response?: { status?: number } } | null)?.response?.status === 404) return null;
+    throw err;
+  }
 }
 
 export async function checkWorkItemQuality(projectId: string, ids: string[]): Promise<QualityCheckResult> {

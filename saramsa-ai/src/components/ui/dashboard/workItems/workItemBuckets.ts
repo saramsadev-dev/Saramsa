@@ -1,18 +1,44 @@
-import type { DismissReason, WorkItem } from '@/types/api';
+import type { DismissReason, WorkItem, WorkItemPriority } from '@/types/api';
 
-export type Bucket = 'todo' | 'sent' | 'removed';
+export type Bucket = 'todo' | 'sent' | 'snoozed' | 'removed';
 
-/** Which list an item belongs to; null for merged items, which are not shown. */
+/**
+ * Which list an item belongs to; null for merged items, which are not shown.
+ * The API reports an item whose snooze has run out as `pending`, so `snoozed` is a live snooze.
+ */
 export function bucketOf(item: WorkItem): Bucket | null {
   if (item.status === 'merged') return null;
   if (item.pushStatus === 'pushed') return 'sent';
   if (item.status === 'dismissed') return 'removed';
+  if (item.status === 'snoozed') return 'snoozed';
   return 'todo';
 }
 
+const PRIORITY_RANK: Record<WorkItemPriority, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+
+/** 1 (critical) … 4 (low): the Jira / Azure DevOps convention, 1 is most urgent. */
+export const priorityNumber = (priority: WorkItemPriority) => (PRIORITY_RANK[priority] ?? 2) + 1;
+
+/** How many comments back an item, near-identical copies included. */
+export const commentCount = (item: WorkItem) =>
+  (item.evidence ?? []).reduce((n, e) => n + 1 + (e.duplicates ?? 0), 0);
+
+/** Priority first (critical → low), then the most-commented first; stable otherwise. */
+export function sortByPriority(items: WorkItem[]): WorkItem[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort(
+      (a, b) =>
+        (PRIORITY_RANK[a.item.priority] ?? 4) - (PRIORITY_RANK[b.item.priority] ?? 4) ||
+        commentCount(b.item) - commentCount(a.item) ||
+        a.index - b.index,
+    )
+    .map((x) => x.item);
+}
+
 export function splitBuckets(items: WorkItem[]): Record<Bucket, WorkItem[]> {
-  const out: Record<Bucket, WorkItem[]> = { todo: [], sent: [], removed: [] };
-  for (const item of items) {
+  const out: Record<Bucket, WorkItem[]> = { todo: [], sent: [], snoozed: [], removed: [] };
+  for (const item of sortByPriority(items)) {
     const bucket = bucketOf(item);
     if (bucket) out[bucket].push(item);
   }

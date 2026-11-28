@@ -23,7 +23,6 @@ export const INTERNAL_ROUTES: Record<string, string> = {
   'GET /api/v1/projects/{}/trends': 'Trends API; no trends screen yet.',
   'GET /api/v1/projects/{}/trends/compare': 'Run comparison; no trends screen yet.',
   'GET /api/v1/projects/{}/trends/features/{}': 'Per-feature series; no trends screen yet.',
-  'GET /api/v1/projects/{}/feature-taxonomy': 'Taxonomy editor not built yet; features arrive inside run results.',
   'PUT /api/v1/projects/{}/feature-taxonomy': 'Taxonomy editor not built yet.',
   'GET /api/v1/projects/{}/feature-taxonomy/versions': 'Taxonomy history view not built yet.',
   'POST /api/v1/projects/{}/feature-taxonomy/discover': 'Manual rediscovery not exposed; runs pass rediscoverFeatures.',

@@ -1,15 +1,26 @@
 import { describe, expect, test } from 'vitest';
 import type { WorkItem } from '@/types/api';
-import { bucketOf, evidenceLabel, joinCriteria, splitCriteria } from './workItemBuckets';
+import {
+  bucketOf,
+  commentCount,
+  evidenceLabel,
+  joinCriteria,
+  priorityNumber,
+  splitBuckets,
+  splitCriteria,
+} from './workItemBuckets';
 
 const item = (over: Partial<WorkItem>) => ({ status: 'pending', pushStatus: 'not_pushed', ...over }) as WorkItem;
 
 describe('bucketOf', () => {
-  test('pending, approved and snoozed items that are not pushed are to send', () => {
+  test('pending and approved items that are not pushed are to send', () => {
     expect(bucketOf(item({ status: 'pending' }))).toBe('todo');
     expect(bucketOf(item({ status: 'approved' }))).toBe('todo');
-    expect(bucketOf(item({ status: 'snoozed' }))).toBe('todo');
     expect(bucketOf(item({ status: 'approved', pushStatus: 'failed' }))).toBe('todo');
+  });
+
+  test('snoozed items have their own list', () => {
+    expect(bucketOf(item({ status: 'snoozed' }))).toBe('snoozed');
   });
 
   test('pushed items are sent, dismissed are removed, merged are hidden', () => {
@@ -44,5 +55,30 @@ describe('evidenceLabel', () => {
   test('one customer with several comments is one customer, whatever the case', () => {
     expect(evidenceLabel([quote('Ana'), quote('ana '), quote('ANA')])).toEqual({ count: 1, label: 'customer says this' });
     expect(evidenceLabel([quote('ana'), quote('Ana'), quote('ben')])).toEqual({ count: 2, label: 'customers say this' });
+  });
+});
+
+describe('priority order', () => {
+  const ev = (n: number) => Array.from({ length: n }, () => ({ feedbackItemId: 'f', quote: 'q', attributes: {} }));
+
+  test('priority number: 1 is critical, 4 is low', () => {
+    expect(priorityNumber('critical')).toBe(1);
+    expect(priorityNumber('high')).toBe(2);
+    expect(priorityNumber('medium')).toBe(3);
+    expect(priorityNumber('low')).toBe(4);
+  });
+
+  test('comment count includes folded duplicates', () => {
+    expect(commentCount(item({ evidence: [{ feedbackItemId: 'a', quote: 'q', attributes: {}, duplicates: 2 }] }))).toBe(3);
+  });
+
+  test('buckets sort by priority, then by comment count', () => {
+    const items = [
+      item({ id: 'low', priority: 'low', evidence: ev(9) }),
+      item({ id: 'high-1', priority: 'high', evidence: ev(1) }),
+      item({ id: 'high-5', priority: 'high', evidence: ev(5) }),
+      item({ id: 'crit', priority: 'critical', evidence: ev(0) }),
+    ];
+    expect(splitBuckets(items).todo.map((i) => i.id)).toEqual(['crit', 'high-5', 'high-1', 'low']);
   });
 });

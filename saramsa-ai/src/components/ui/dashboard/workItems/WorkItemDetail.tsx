@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '@/lib/apiRequest';
 import * as workItemsApi from '@/lib/workItemsApi';
 import type { WorkItem, WorkItemPriority, WorkItemType, WorkItemUpdate } from '@/types/api';
 import { evidenceLabel, joinCriteria, splitCriteria } from './workItemBuckets';
+import { priorityLabel } from './PriorityBadge';
 
 export const PRIORITY_TEXT: Record<WorkItemPriority, string> = {
   critical: 'text-red-600 dark:text-red-400',
@@ -84,6 +85,7 @@ function Pick<T extends string>({
   disabled,
   className,
   optionClass,
+  format,
   label,
 }: {
   value: T;
@@ -93,8 +95,11 @@ function Pick<T extends string>({
   className?: string;
   /** Text colour for each option in the menu (e.g. priority colours). */
   optionClass?: (v: T) => string;
+  /** How a value reads (defaults to capitalised). */
+  format?: (v: T) => string;
   label: string;
 }) {
+  const show = format ?? cap;
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -129,7 +134,7 @@ function Pick<T extends string>({
   };
 
   if (disabled) {
-    return <span className={`rounded-md px-2 py-0.5 text-xs ring-1 ring-zinc-200 dark:ring-zinc-800 ${className ?? ''}`}>{cap(value)}</span>;
+    return <span className={`rounded-md px-2 py-0.5 text-xs ring-1 ring-zinc-200 dark:ring-zinc-800 ${className ?? ''}`}>{show(value)}</span>;
   }
 
   return (
@@ -137,13 +142,13 @@ function Pick<T extends string>({
       <button
         ref={buttonRef}
         type="button"
-        aria-label={`${label}: ${cap(value)}`}
+        aria-label={`${label}: ${show(value)}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={`inline-flex items-center gap-1.5 rounded-md py-0.5 pl-2 pr-1.5 text-xs ring-1 ring-zinc-200 transition hover:bg-zinc-100 dark:ring-zinc-800 dark:hover:bg-zinc-900 ${open ? 'bg-zinc-100 dark:bg-zinc-900' : ''} ${className ?? ''}`}
       >
-        {cap(value)}
+        {show(value)}
         <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" className="opacity-60">
           <path d="m2 3.5 3 3 3-3" stroke="currentColor" strokeWidth="1.6" fill="none" />
         </svg>
@@ -155,7 +160,7 @@ function Pick<T extends string>({
           align="start"
           role="listbox"
           aria-label={label}
-          className="z-50 w-36 rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-card dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+          className="z-50 max-h-72 min-w-36 overflow-y-auto rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-card dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
         >
           <div data-pick-menu onKeyDown={onMenuKey}>
             {options.map((o, i) => (
@@ -168,9 +173,9 @@ function Pick<T extends string>({
                 role="option"
                 aria-selected={o === value}
                 onClick={() => choose(o)}
-                className={`flex w-full items-center px-3 py-1.5 text-left outline-none transition hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-800/80 dark:focus-visible:bg-zinc-800/80 ${optionClass ? optionClass(o) : 'text-zinc-700 dark:text-zinc-300'}`}
+                className={`flex w-full items-center gap-3 px-3 py-1.5 text-left outline-none transition hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-800/80 dark:focus-visible:bg-zinc-800/80 ${optionClass ? optionClass(o) : 'text-zinc-700 dark:text-zinc-300'}`}
               >
-                {cap(o)}
+                <span className="truncate">{show(o)}</span>
                 {o === value && (
                   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="ml-auto text-zinc-500">
                     <path d="m2.5 6.5 2.5 2.5 4.5-5" stroke="currentColor" strokeWidth="1.6" fill="none" />
@@ -194,6 +199,7 @@ type Rewrite =
 export interface WorkItemDetailProps {
   projectId: string;
   item: WorkItem;
+  /** The feature's display name ('' when none). */
   feature: string;
   canEdit: boolean;
   edited: boolean;
@@ -201,9 +207,36 @@ export interface WorkItemDetailProps {
   onRewriteOpenChange: (open: boolean) => void;
   /** PATCH the item; resolves false (and has reported the error) when it failed. */
   onSave: (fields: WorkItemUpdate) => Promise<boolean>;
+  /** The project's features, for the feature select (key → name). Without them the feature is read-only text. */
+  features?: { key: string; name: string }[];
+  /** Up to two findings of the analysis this item relates to. */
+  insights?: string[];
+  /** The work item tool's display name ("Jira", "Azure DevOps"), for a sent item. */
+  sentToolName?: string;
+  /** Tailwind text colour for the external key. */
+  keyColor?: string;
 }
 
-export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewriteOpen, onRewriteOpenChange, onSave }: WorkItemDetailProps) {
+const NO_FEATURE = '';
+
+/** "Mar 4, 2026" */
+export const shortDate = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+
+export function WorkItemDetail({
+  projectId,
+  item,
+  feature,
+  canEdit,
+  edited,
+  rewriteOpen,
+  onRewriteOpenChange,
+  onSave,
+  features,
+  insights = [],
+  sentToolName,
+  keyColor = 'text-[#0c66e4] dark:text-[#4c9aff]',
+}: WorkItemDetailProps) {
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
   const [criteria, setCriteria] = useState<string[]>(() => splitCriteria(item.acceptanceCriteria));
@@ -312,6 +345,11 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
 
   const quotes = item.evidence ?? [];
   const said = evidenceLabel(quotes);
+  const featureKeys = features && features.length > 0 ? [NO_FEATURE, ...features.map((f) => f.key)] : null;
+  if (featureKeys && item.featureKey && !featureKeys.includes(item.featureKey)) featureKeys.push(item.featureKey);
+  const featureName = (key: string) =>
+    key === NO_FEATURE ? 'No feature' : (features?.find((f) => f.key === key)?.name ?? (key === item.featureKey ? feature || key : key));
+  const externalKey = item.external?.key || item.external?.id || '';
 
   return (
     <div key={item.id} className="animate-[wi-in_.18s_ease]">
@@ -324,6 +362,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
           onChange={(priority) => void onSave({ priority })}
           className={PRIORITY_TEXT[item.priority]}
           optionClass={(p) => PRIORITY_TEXT[p]}
+          format={priorityLabel}
         />
         <Pick
           label="Type"
@@ -333,7 +372,26 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
           onChange={(type) => void onSave({ type })}
           className="text-zinc-700 dark:text-zinc-300"
         />
-        {feature && <span className="ml-1">{feature}</span>}
+        {featureKeys && !readOnly ? (
+          <Pick
+            label="Feature"
+            value={item.featureKey ?? NO_FEATURE}
+            options={featureKeys}
+            onChange={(key) => void onSave({ featureKey: key === NO_FEATURE ? null : key })}
+            className="text-zinc-700 dark:text-zinc-300"
+            format={featureName}
+          />
+        ) : (
+          feature && <span className="ml-1">{feature}</span>
+        )}
+        {item.status === 'approved' && item.pushStatus !== 'pushed' && (
+          <span className="rounded bg-green-500/10 px-1.5 py-0.5 text-green-700 dark:text-green-300">Approved</span>
+        )}
+        {item.status === 'snoozed' && item.snoozedUntil && (
+          <span className="rounded bg-zinc-500/10 px-1.5 py-0.5 text-zinc-600 dark:text-zinc-300">
+            Snoozed until {shortDate(item.snoozedUntil)}
+          </span>
+        )}
         {!edited && !readOnly && (
           <span className="ml-auto rounded bg-orange-500/10 px-1.5 py-0.5 text-orange-700 dark:text-orange-300">AI draft</span>
         )}
@@ -368,6 +426,41 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
         }}
         className="-mx-2 mt-1 px-2 py-1 text-[15px] leading-relaxed text-zinc-700 placeholder:text-zinc-500 dark:text-zinc-300 dark:placeholder:text-zinc-500"
       />
+
+      {item.pushStatus === 'pushed' && (
+        <div className="mt-2 text-sm text-zinc-500" data-sent-line>
+          Sent{item.pushedAt ? ` ${shortDate(item.pushedAt)}` : ''}
+          {sentToolName ? ` to ${sentToolName}` : ''}
+          {externalKey && (
+            <>
+              {' · '}
+              {item.external?.url ? (
+                <a href={item.external.url} target="_blank" rel="noreferrer" className={`font-mono font-medium hover:underline ${keyColor}`}>
+                  {externalKey}
+                </a>
+              ) : (
+                <span className={`font-mono font-medium ${keyColor}`}>{externalKey}</span>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <TagEditor tags={item.tags ?? []} readOnly={readOnly} onChange={(tags) => void onSave({ tags })} />
+
+      {insights.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {insights.slice(0, 2).map((insight) => (
+            <span
+              key={insight}
+              title={insight}
+              className="max-w-full truncate rounded-md bg-sky-500/10 px-2 py-0.5 text-xs text-sky-800 dark:text-sky-300"
+            >
+              Insight: {insight}
+            </span>
+          ))}
+        </div>
+      )}
 
       {rewrite && (
         <div className="mt-5 rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
@@ -504,5 +597,64 @@ function CriteriaDiff({ before, after }: { before: string[]; after: string[] }) 
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Tags as removable chips plus an input: Enter or comma adds, Backspace on an empty input removes the last. */
+function TagEditor({ tags, readOnly, onChange }: { tags: string[]; readOnly: boolean; onChange: (tags: string[]) => void }) {
+  const [draft, setDraft] = useState('');
+  if (readOnly && tags.length === 0) return null;
+  const add = () => {
+    const next = draft.trim().replace(/,+$/, '').trim();
+    setDraft('');
+    if (!next || tags.some((t) => t.toLowerCase() === next.toLowerCase())) return;
+    onChange([...tags, next.slice(0, 100)]);
+  };
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-1.5" aria-label="Tags" role="group">
+      {tags.map((tag) => (
+        <span key={tag} className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+          {tag}
+          {!readOnly && (
+            <button
+              type="button"
+              aria-label={`Remove tag ${tag}`}
+              onClick={() => onChange(tags.filter((t) => t !== tag))}
+              className="text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-100"
+            >
+              <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
+                <path d="m1 1 6 6M7 1 1 7" stroke="currentColor" strokeWidth="1.3" />
+              </svg>
+            </button>
+          )}
+        </span>
+      ))}
+      {!readOnly && (
+        <input
+          value={draft}
+          aria-label="Add a tag"
+          placeholder={tags.length ? '+ tag' : '+ Add tags'}
+          maxLength={100}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              add();
+            } else if (e.key === 'Backspace' && draft === '' && tags.length > 0) {
+              e.preventDefault();
+              onChange(tags.slice(0, -1));
+            } else if (e.key === 'Escape') {
+              e.stopPropagation();
+              setDraft('');
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => {
+            if (draft.trim()) add();
+          }}
+          className="h-6 w-28 rounded-md bg-transparent px-1.5 text-xs text-zinc-700 outline-none placeholder:text-zinc-500 hover:bg-zinc-100 focus:bg-zinc-100 focus:ring-1 focus:ring-zinc-300 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:focus:bg-zinc-900 dark:focus:ring-zinc-700"
+        />
+      )}
+    </div>
   );
 }
