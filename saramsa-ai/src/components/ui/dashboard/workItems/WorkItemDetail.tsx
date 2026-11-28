@@ -20,7 +20,7 @@ const REWRITE_CHIPS = ['Make it shorter', 'Sharper acceptance criteria', 'Write 
 export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 const editable =
-  'w-full resize-none rounded-md bg-transparent outline-none transition read-only:cursor-default hover:bg-zinc-100 focus:bg-zinc-100 focus:ring-1 focus:ring-zinc-300 read-only:hover:bg-transparent dark:hover:bg-[#121214] dark:focus:bg-[#121214] dark:focus:ring-zinc-700 dark:read-only:hover:bg-transparent';
+  'w-full resize-none rounded-md bg-transparent outline-none transition read-only:cursor-default hover:bg-zinc-100 focus:bg-zinc-100 focus:ring-1 focus:ring-zinc-300 read-only:hover:bg-transparent dark:hover:bg-zinc-900 dark:focus:bg-zinc-900 dark:focus:ring-zinc-700 dark:read-only:hover:bg-transparent';
 export const chip =
   'rounded-md px-2.5 py-1 text-xs text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-900';
 export const actionBtn =
@@ -154,7 +154,7 @@ function Pick<T extends string>({
           align="start"
           role="listbox"
           aria-label={label}
-          className="z-50 w-36 rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141414] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+          className="z-50 w-36 rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-card dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
         >
           <div data-pick-menu onKeyDown={onMenuKey}>
             {options.map((o, i) => (
@@ -344,7 +344,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
       />
 
       {rewrite && (
-        <div className="mt-5 rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200 dark:bg-[#121212] dark:ring-zinc-800">
+        <div className="mt-5 rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
           {rewrite.stage === 'result' ? (
             <>
               <div className="flex flex-wrap items-center gap-2 text-sm">

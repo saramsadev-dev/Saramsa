@@ -1,6 +1,6 @@
 /** Shared look for the navbar's dropdown menus. */
 export const menuPanel =
-  'z-[110] rounded-xl bg-white p-1.5 text-[13px] shadow-[0_0_0_1px_rgb(228_228_231),0_16px_40px_-12px_rgba(0,0,0,0.25)] dark:bg-[#141416] dark:shadow-[0_0_0_1px_rgb(39_39_42),0_20px_50px_-10px_rgba(0,0,0,0.8)]';
+  'z-[110] rounded-xl bg-white p-1.5 text-[13px] shadow-[0_0_0_1px_rgb(228_228_231),0_16px_40px_-12px_rgba(0,0,0,0.25)] dark:bg-card dark:shadow-[0_0_0_1px_rgb(39_39_42),0_20px_50px_-10px_rgba(0,0,0,0.8)]';
 
 export const menuItem =
   'flex w-full items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left text-zinc-700 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100 disabled:opacity-60 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:focus-visible:bg-zinc-800/70';
