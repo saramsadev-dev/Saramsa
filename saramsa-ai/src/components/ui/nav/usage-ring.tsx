@@ -84,7 +84,7 @@ export function UsageRing({ usage }: { usage: UsageSummary }) {
       title={level === 'over' ? `Over limit: ${detail}` : detail}
       aria-label={`Token usage: ${level === 'over' ? 'over limit, ' : ''}${detail}. Open Billing.`}
       className={cn(
-        'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition hover:bg-zinc-100 sm:gap-2 sm:px-2 dark:hover:bg-zinc-900',
+        'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 text-xs transition hover:bg-zinc-100 sm:gap-2 sm:px-2 dark:hover:bg-zinc-900',
         usageTextColor[level],
       )}
     >
@@ -102,7 +102,9 @@ export function UsageRing({ usage }: { usage: UsageSummary }) {
           transform="rotate(-90 8 8)"
         />
       </svg>
-      <span className="font-mono tabular-nums">{label}</span>
+      {/* "Over limit" doesn't fit a phone header next to the breadcrumb: the full ring and the
+          tooltip/aria-label carry it there. */}
+      <span className={cn('font-mono tabular-nums', level === 'over' && 'hidden sm:inline')}>{label}</span>
       <span className="hidden font-mono tabular-nums text-zinc-500 lg:inline dark:text-zinc-400">
         {formatTokens(used)} / {formatTokens(limit)}
       </span>

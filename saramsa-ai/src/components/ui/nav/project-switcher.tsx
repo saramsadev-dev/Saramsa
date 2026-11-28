@@ -91,7 +91,7 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
         className={crumbButton}
       >
         {current && <TrackerMark project={current} />}
-        <span className="max-w-[96px] truncate sm:max-w-[220px]">{current?.name ?? (missing ? 'Project not found' : '…')}</span>
+        <span className="min-w-0 max-w-[96px] truncate whitespace-nowrap sm:max-w-[220px]">{current?.name ?? (missing ? 'Project not found' : '…')}</span>
         <Chevron />
       </button>
       {open && (

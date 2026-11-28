@@ -10,4 +10,4 @@ export const menuLabel = 'px-2.5 pb-1 pt-1.5 text-[11px] uppercase tracking-wide
 export const menuDivider = 'my-1 border-t border-zinc-200 dark:border-zinc-800';
 
 export const crumbButton =
-  'flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm text-zinc-800 hover:bg-zinc-100 aria-expanded:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900 dark:aria-expanded:bg-zinc-900';
+  'flex min-w-0 items-center gap-2 whitespace-nowrap rounded-md px-2 py-1 text-sm text-zinc-800 hover:bg-zinc-100 aria-expanded:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900 dark:aria-expanded:bg-zinc-900';

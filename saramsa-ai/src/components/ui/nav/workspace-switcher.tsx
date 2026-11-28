@@ -68,7 +68,7 @@ export function WorkspaceSwitcher({ workspaces, activeWorkspace, workspacesError
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Workspace: ${name}`}
-        className={crumbButton}
+        className={`${crumbButton} shrink-0`}
       >
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-zinc-200 text-[11px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
           {name.charAt(0).toUpperCase()}
