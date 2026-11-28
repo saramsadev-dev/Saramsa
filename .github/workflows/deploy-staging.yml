@@ -1,0 +1,59 @@
+# Staging pipeline: every push to `staging` is tested, built once and deployed to STAGING.
+#
+#   tests (test.yml, reusable)  ->  build images :<sha> (_build-images.yml)
+#     ->  deploy to staging (_deploy.yml): migrations job, roll API + worker, health, smoke,
+#         auto-revert on failure, then the frontend to Vercel (preview + staging alias)
+#     ->  commit status deploy/staging = success   (what promote.yml requires)
+#
+# Production is never deployed from here: tag the commit v1.2.3 (promote.yml).
+# The legacy App Service workflows only react to master, so this is the only workflow a push
+# to staging starts. See docs/deployment.md.
+name: Staging pipeline
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
+  build:
+    name: Build
+    needs: tests
+    uses: ./.github/workflows/_build-images.yml
+    permissions:
+      contents: read
+      statuses: write
+    secrets: inherit
+
+  deploy:
+    name: Staging
+    needs: build
+    # Only the staging branch deploys to staging (a manual run from another branch is refused).
+    if: github.ref == 'refs/heads/staging'
+    uses: ./.github/workflows/_deploy.yml
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
+    secrets: inherit
+    with:
+      environment: staging
+      version: ${{ github.sha }}
+      api_image: ${{ needs.build.outputs.api_image }}
+      worker_image: ${{ needs.build.outputs.worker_image }}
+      git_ref: ${{ github.sha }}
+      run_migrations: true
+      restore_point: false
+      smoke: true
+      frontend: true
+      vercel_prod: false
+      mark_verified: true

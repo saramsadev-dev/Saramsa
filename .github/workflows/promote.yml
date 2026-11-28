@@ -1,0 +1,137 @@
+# Promote a release to PRODUCTION. Nothing is rebuilt: the images that passed staging are
+# deployed by digest.
+#
+# Start it by pushing a tag on a commit that is on `staging` and was deployed there:
+#     git tag -a v1.2.3 <sha> -m "v1.2.3" && git push origin v1.2.3
+# or from the Actions tab (workflow_dispatch) with an existing tag as `version`.
+#
+#   resolve   tag -> commit; the commit must be on staging and carry the commit statuses
+#             deploy/staging = success and image/api, image/worker (digests) set by the
+#             staging pipeline
+#   deploy    _deploy.yml against GitHub Environment `production` (required reviewers approve
+#             here): Neon restore point pre-<version>, migrations job, roll API + worker,
+#             health + smoke, auto-revert on failure, then vercel --prod
+#   tag       on success, :<version> tags on the same digests in Docker Hub (rollback.yml
+#             deploys these)
+name: Promote to production
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag to promote (an existing tag such as v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: read
+    env:
+      NS: ${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}
+      API_REPO: docker.io/${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.API_IMAGE_NAME || 'saramsa-api' }}
+      WORKER_REPO: docker.io/${{ vars.DOCKERHUB_NAMESPACE || 'saramsa' }}/${{ vars.WORKER_IMAGE_NAME || 'saramsa-worker' }}
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+      api_image: ${{ steps.images.outputs.api_image }}
+      worker_image: ${{ steps.images.outputs.worker_image }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag -> commit
+        id: release
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-$GITHUB_REF_NAME}"
+          if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$version' is not a release tag (v<major>.<minor>.<patch>[-suffix])"; exit 1
+          fi
+          sha=$(git rev-list -n 1 "refs/tags/$version" 2>/dev/null) \
+            || { echo "::error::tag $version does not exist"; exit 1; }
+          if ! git merge-base --is-ancestor "$sha" origin/staging; then
+            echo "::error::$version ($sha) is not on the staging branch: production only takes what went through staging"
+            exit 1
+          fi
+          { echo "version=$version"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
+          echo "Promoting $version = $sha"
+
+      - name: The commit passed staging; find its image digests
+        id: images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          statuses=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq '.statuses')
+          state() { jq -r --arg c "$1" '[.[] | select(.context == $c)][0].state // empty' <<< "$statuses"; }
+          desc()  { jq -r --arg c "$1" '[.[] | select(.context == $c)][0].description // empty' <<< "$statuses"; }
+          if [ "$(state deploy/staging)" != success ]; then
+            echo "::error::$SHA has no successful deploy/staging status. Deploy it to staging first (push to staging, or re-run the staging pipeline for it)."
+            exit 1
+          fi
+          api=$(desc image/api); worker=$(desc image/worker)
+          case "$api$worker" in sha256:*sha256:*) ;; *) echo "::error::image digests missing on $SHA (statuses image/api, image/worker)"; exit 1 ;; esac
+          { echo "api_image=$API_REPO@$api"; echo "worker_image=$WORKER_REPO@$worker"; } >> "$GITHUB_OUTPUT"
+          echo "API    $API_REPO@$api"; echo "worker $WORKER_REPO@$worker"
+
+  deploy:
+    name: Production
+    needs: resolve
+    uses: ./.github/workflows/_deploy.yml
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
+    secrets: inherit
+    with:
+      environment: production
+      version: ${{ needs.resolve.outputs.version }}
+      api_image: ${{ needs.resolve.outputs.api_image }}
+      worker_image: ${{ needs.resolve.outputs.worker_image }}
+      git_ref: ${{ needs.resolve.outputs.sha }}
+      run_migrations: true
+      restore_point: true
+      smoke: true
+      frontend: true
+      vercel_prod: true
+      mark_verified: true
+
+  tag-images:
+    name: Tag images ${{ needs.resolve.outputs.version }}
+    needs: [resolve, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Log in to Docker Hub
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Add :${{ needs.resolve.outputs.version }} to the deployed digests (no rebuild)
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          API_IMAGE: ${{ needs.resolve.outputs.api_image }}
+          WORKER_IMAGE: ${{ needs.resolve.outputs.worker_image }}
+        run: |
+          for image in "$API_IMAGE" "$WORKER_IMAGE"; do
+            repo="${image%@*}"
+            docker buildx imagetools create --tag "$repo:$VERSION" "$image"
+            echo "$repo:$VERSION -> ${image#*@}"
+          done

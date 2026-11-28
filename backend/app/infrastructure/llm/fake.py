@@ -10,7 +10,7 @@ always gives the same output and no network call is made:
 
 Calls still report a usage record (provider ``fake``, model ``fake-llm``, tokens estimated from
 the text length, zero cost), so quotas, the usage ring and ``llm_usage`` behave as with the real
-model. ``Settings`` refuses ``LLM_PROVIDER=fake`` when ``ENVIRONMENT=production``.
+model. ``Settings`` refuses ``LLM_PROVIDER=fake`` when ``ENVIRONMENT`` is staging or production.
 
 This module must not import features (``app.infrastructure`` boundary): it reads prompts as text.
 """

@@ -10,13 +10,25 @@ WORKDIR /app
 
 COPY backend/ ./
 
-ENV PYTHONUNBUFFERED=1
+# Run as an unprivileged user (uid/gid 10001), not root. The code stays root-owned and
+# read-only for that user; bytecode is compiled at build time so nothing is written to /app at
+# runtime. Numba (umap/hdbscan) caches its JIT output under NUMBA_CACHE_DIR, which must be writable.
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --home-dir /home/app --create-home --shell /usr/sbin/nologin app \
+    && python -m compileall -q /app
 
-# App Service pings the container's port; the Hatchet SDK's health server answers on
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    HOME=/home/app \
+    NUMBA_CACHE_DIR=/tmp/numba-cache
+
+# App Service / Container Apps probe the container's port; the Hatchet SDK's health server answers on
 # /health (503 when the worker's listener is unhealthy) and /metrics.
 ENV HATCHET_CLIENT_WORKER_HEALTHCHECK_ENABLED=true \
     HATCHET_CLIENT_WORKER_HEALTHCHECK_PORT=8000
 
 EXPOSE 8000
+
+USER 10001:10001
 
 CMD ["python", "-m", "app.worker"]

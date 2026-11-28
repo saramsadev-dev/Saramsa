@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import sys
 import time
 import uuid
 
@@ -10,6 +11,14 @@ from app.features.work_items.generation.dedupe import dedupe_evidence, normalise
 from app.features.work_items.generation.guardrails import validate_and_merge
 from app.features.work_items.generation.schemas import EvidenceRecord, ProposedItem
 from app.features.work_items.service import merge_evidence
+
+
+def _time_limit(seconds: float) -> float:
+    """The wall-clock budget for a speed test. Coverage (and debuggers) trace every line and make
+    pure-Python loops several times slower, so allow 4x under a tracer; the budgets still catch the
+    original quadratic blow-up (110 s for 100 records)."""
+    traced = sys.gettrace() is not None or "coverage" in sys.modules
+    return seconds * 4 if traced else seconds
 
 # One ticket, re-sent with edits: an opening line plus a typo plus a cut-off ending; a greeting
 # plus a typo.
@@ -174,7 +183,7 @@ def test_many_long_similar_comments_are_compared_quickly():
     kept, _ = dedupe_evidence(_records(*texts))
     elapsed = time.perf_counter() - started
 
-    assert elapsed < 2.0, f"took {elapsed:.2f}s"
+    assert elapsed < _time_limit(2.0), f"took {elapsed:.2f}s"
     assert len(kept) <= 300
 
 
@@ -187,7 +196,7 @@ def test_many_copies_of_one_long_template_are_compared_quickly():
     kept, _ = dedupe_evidence(records)
     elapsed = time.perf_counter() - started
 
-    assert elapsed < 3.0, f"took {elapsed:.2f}s"
+    assert elapsed < _time_limit(3.0), f"took {elapsed:.2f}s"
     assert len(kept) == 300  # different order numbers: different customers
 
 

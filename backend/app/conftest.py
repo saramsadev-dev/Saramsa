@@ -94,6 +94,9 @@ def _clean_state():
             conn.exec_driver_sql(statements)
     limiter.reset()
     outbox.clear()
+    from app.core.health import reset_db_probe_cache
+
+    reset_db_probe_cache()
 
 
 @pytest.fixture(scope="session")

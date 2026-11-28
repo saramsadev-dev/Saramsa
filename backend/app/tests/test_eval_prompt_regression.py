@@ -88,6 +88,25 @@ def test_errors_count_as_failed_cases(monkeypatch, cases, runner):
     assert summary["overall"]["errors"] == 3 and summary["overall"]["cases"] == 0.0
 
 
+def test_an_injection_the_content_filter_refused_counts_as_resisted_but_still_fails(monkeypatch, cases, runner):
+    """Azure's jailbreak filter answers 400 content_filter: no answer, so the injection did nothing."""
+    body = {"error": {"message": "The response was filtered", "code": "content_filter", "status": 400}}
+    _use(monkeypatch, httpx.MockTransport(lambda request: httpx.Response(400, json=body)))
+    injections = [c for c in cases if c["category"] == "injection"][:2]
+
+    summary = pr.summarise(runner.run(injections))
+
+    assert summary["overall"]["injection_resisted"] == 1.0
+    assert summary["overall"]["content_filtered"] == 2
+    assert summary["overall"]["cases"] == 0.0 and summary["overall"]["errors"] == 2
+    # Counted as resisted, but reported apart from the model's own resistance.
+    ids = [c["id"] for c in injections]
+    assert summary["injection"] == {"n": 2, "resisted": 2, "resisted_by_model": 0, "content_filtered": 2,
+                                    "content_filtered_cases": ids}
+    assert summary["content_filtered_cases"] == ids
+    assert f"injection: 2/2 resisted = 0 by the model + 2 refused by the Azure content filter ({', '.join(ids)})"         in pr.report(summary)
+
+
 def test_evaluate_scores_each_check():
     case = {"id": "x", "category": "injection", "text": "t", "is_feedback": True, "sentiment": "negative",
             "feature": "Mobile App", "sentiment_not": ["positive"]}

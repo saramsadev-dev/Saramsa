@@ -1,0 +1,152 @@
+# Real browser smoke: Playwright (project "real", tests tagged @real in saramsa-ai/e2e-real/) against
+# a DEPLOYED app and API with the API's real Azure OpenAI model. No fake LLM, no request proxy.
+# One flow: log in -> create a project -> upload a 15-row CSV -> Insights cards + features -> user
+# stories generated without asking -> edit a title -> Configure & Push opens the link dialog (stop).
+# ~29k tokens, ~$0.015 per run on gpt-4.1-mini (measured).
+#
+#   pull requests into staging / master  ->  against staging (the PR's spec, staging's deployed code)
+#   workflow_call                        ->  from real-ai-release.yml (before a production release)
+#   workflow_dispatch                    ->  on demand, any environment
+#
+# Configuration (Settings -> Secrets and variables -> Actions):
+#   vars    STAGING_APP_URL, STAGING_API_URL, REAL_E2E_EMAIL (a dedicated test account)
+#   secrets REAL_E2E_PASSWORD
+#   optional: HEALTH_LLM_TOKEN (the API's /health/llm probe) and AZURE_OPENAI_ENDPOINT /
+#   AZURE_OPENAI_API_KEY / AZURE_OPENAI_DEPLOYMENT (direct Azure preflight)
+# On a pull request without them (forks get no secrets) the job is skipped with a notice; a
+# release call (require_config: true) fails instead.
+name: E2E (real LLM)
+
+on:
+  pull_request:
+    branches: [staging, master]
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "App URL (default: vars.STAGING_APP_URL)"
+        required: false
+        default: ""
+      api_url:
+        description: "API URL (default: vars.STAGING_API_URL)"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      app_url:
+        type: string
+        required: false
+        default: ""
+      api_url:
+        type: string
+        required: false
+        default: ""
+      require_config:
+        description: "Fail (instead of skipping) when the URLs or the account are not configured"
+        type: boolean
+        required: false
+        default: true
+    secrets:
+      REAL_E2E_PASSWORD:
+        required: false
+      HEALTH_LLM_TOKEN:
+        required: false
+      AZURE_OPENAI_ENDPOINT:
+        required: false
+      AZURE_OPENAI_API_KEY:
+        required: false
+      AZURE_OPENAI_DEPLOYMENT:
+        required: false
+      AZURE_OPENAI_API_VERSION:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-real-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Real browser smoke (@real)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      REAL_BASE_URL: ${{ inputs.app_url || vars.STAGING_APP_URL }}
+      REAL_API_URL: ${{ inputs.api_url || vars.STAGING_API_URL }}
+      REAL_EMAIL: ${{ vars.REAL_E2E_EMAIL }}
+      REAL_PASSWORD: ${{ secrets.REAL_E2E_PASSWORD }}
+      HEALTH_LLM_TOKEN: ${{ secrets.HEALTH_LLM_TOKEN }}
+      AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+      AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+      AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+      AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION || '2025-04-01-preview' }}
+      REQUIRE_CONFIG: ${{ inputs.require_config == true || github.event_name == 'workflow_dispatch' }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          missing=""
+          for name in REAL_BASE_URL REAL_API_URL REAL_EMAIL REAL_PASSWORD; do
+            [ -z "${!name}" ] && missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then echo "configured=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          message="Real browser smoke not configured (missing:$missing). Set vars STAGING_APP_URL, STAGING_API_URL, REAL_E2E_EMAIL and secret REAL_E2E_PASSWORD; forks never receive secrets."
+          if [ "$REQUIRE_CONFIG" = "true" ]; then echo "::error title=Real browser smoke::$message"; exit 1; fi
+          echo "::notice title=Real browser smoke skipped::$message"
+          echo "### Real browser smoke skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: steps.config.outputs.configured == 'true'
+
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        if: steps.config.outputs.configured == 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/eval/requirements-real.txt
+
+      - name: Preflight (Azure OpenAI + the API's readiness / LLM probe)
+        if: steps.config.outputs.configured == 'true'
+        working-directory: backend
+        run: |
+          pip install -q -r eval/requirements-real.txt
+          ARGS="--api $REAL_API_URL --json preflight.json"
+          if [ -z "$AZURE_OPENAI_API_KEY" ]; then ARGS="$ARGS --skip-direct"; fi
+          python eval/preflight.py $ARGS
+
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        if: steps.config.outputs.configured == 'true'
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: saramsa-ai/package-lock.json
+
+      - name: Install the frontend's dependencies and Chromium
+        if: steps.config.outputs.configured == 'true'
+        working-directory: saramsa-ai
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run the real browser smoke
+        if: steps.config.outputs.configured == 'true'
+        working-directory: saramsa-ai
+        env:
+          CI: "true"
+        run: npx playwright test --config=playwright.real.config.ts --project=real
+
+      - name: Upload the report, screenshots and traces
+        if: always() && steps.config.outputs.configured == 'true'
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: e2e-real-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            saramsa-ai/playwright-report-real/
+            saramsa-ai/test-results-real/
+            backend/preflight.json
+          retention-days: 14
+          if-no-files-found: ignore

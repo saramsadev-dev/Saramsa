@@ -15,6 +15,7 @@ from typing import Iterator
 from sqlalchemy import DateTime, create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -38,17 +39,28 @@ class TimestampMixin:
 
 
 def _build_engine(url: str) -> Engine:
+    """The shared engine.
+
+    Nothing here talks to the database while the app is idle: ``pool_pre_ping`` pings a
+    connection only when it is checked out, and ``pool_recycle`` replaces a connection only at
+    checkout once it is older than ``DB_POOL_RECYCLE_SECONDS``. Idle pooled connections stay
+    open, though; ``DB_NULL_POOL=true`` closes each one when its session ends (scale-to-zero
+    databases, see docs/deployment.md, "Neon free plan").
+    """
     settings = get_settings()
     sa_url = make_url(url)
     if sa_url.drivername in ("postgres", "postgresql"):
         sa_url = sa_url.set(drivername="postgresql+psycopg2")
+    connect_args = {"connect_timeout": 10, "application_name": "saramsa", "options": "-c timezone=UTC"}
+    if settings.db_null_pool:
+        return create_engine(sa_url, poolclass=NullPool, connect_args=connect_args)
     return create_engine(
         sa_url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_pre_ping=True,
         pool_recycle=settings.db_pool_recycle_seconds,
-        connect_args={"connect_timeout": 10, "application_name": "saramsa", "options": "-c timezone=UTC"},
+        connect_args=connect_args,
     )
 
 

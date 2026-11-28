@@ -11,6 +11,8 @@ export const INTERNAL_ROUTES: Record<string, string> = {
   'GET /health/ready': 'Readiness probe (database reachable).',
   'GET /api/v1/health/live': 'Liveness probe under the API prefix (same handler).',
   'GET /api/v1/health/ready': 'Readiness probe under the API prefix (same handler).',
+  'GET /health/llm': 'Opt-in deep LLM probe for ops and the real-AI preflight (X-Health-Token).',
+  'GET /api/v1/health/llm': 'Deep LLM probe under the API prefix (same handler).',
   'GET /api/v1/docs': 'Swagger UI, served outside production only.',
   'GET /api/v1/openapi.json': 'OpenAPI schema, served outside production only.',
   'GET /docs/oauth2-redirect': "Swagger UI's OAuth redirect helper (FastAPI default).",

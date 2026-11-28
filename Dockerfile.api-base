@@ -8,6 +8,8 @@
 #   DB query to fail. Building our own image with libpq-dev lets psycopg2
 #   (source) link against the system libpq.
 
+# TODO(security): pin by digest (FROM python:3.11-slim@sha256:...) and let Dependabot/Renovate
+# bump it; see docs/deployment.md "Supply chain". Tag-only for now.
 FROM python:3.11-slim
 
 # System dependencies for psycopg2 (source build), cffi, cryptography, hdbscan

@@ -1,0 +1,277 @@
+# Real-AI release gate: everything that needs the real model, against a deployed environment
+# (staging by default), before a production release - or on demand.
+#
+#   1. preflight        Azure OpenAI answers one tiny call (direct, with the repo secrets) and the
+#                       environment's API is ready (+ its /health/llm probe when HEALTH_LLM_TOKEN
+#                       is set). Everything else waits for it.                         ~$0
+#   2. integration      per file type (CSV, XLSX, JSON, PDF, TXT, DOCX): upload -> run -> user
+#                       stories -> 409 on a second POST, cost cap per run
+#                       (backend/eval/real_api, pytest -m real_llm).                  ~$0.17
+#   3. benchmark        all 10 labelled datasets (eval/run_eval.py, temporary workspace, projects
+#                       deleted) + the quality gate (eval/gate.py --require-all).      ~$3
+#   4. browser          the real browser smoke (e2e-real.yml, Playwright @real).       ~$0.015
+#   5. verdict          one result for the caller.
+#
+# Call it from a release / promote workflow:
+#
+#   jobs:
+#     real-ai:
+#       uses: ./.github/workflows/real-ai-release.yml
+#       with:
+#         api_url: ${{ vars.STAGING_API_URL }}   # optional, this is the default
+#         app_url: ${{ vars.STAGING_APP_URL }}
+#       secrets: inherit
+#     promote:
+#       needs: real-ai          # needs.real-ai.outputs.passed == 'true'
+#
+# Configuration (Settings -> Secrets and variables -> Actions):
+#   vars    STAGING_API_URL, STAGING_APP_URL, REAL_E2E_EMAIL
+#   secrets AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT, REAL_E2E_PASSWORD;
+#           optional AZURE_OPENAI_API_VERSION, HEALTH_LLM_TOKEN (same value as the API's setting)
+# A missing setting fails the gate (a release must not pass on a skipped check).
+name: Real AI release gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "API URL (default: vars.STAGING_API_URL)"
+        required: false
+        default: ""
+      app_url:
+        description: "App URL (default: vars.STAGING_APP_URL)"
+        required: false
+        default: ""
+      benchmark:
+        description: "Run the full benchmark (~$3, ~1-2 h)"
+        type: boolean
+        default: true
+      browser:
+        description: "Run the real browser smoke"
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      api_url:
+        type: string
+        required: false
+        default: ""
+      app_url:
+        type: string
+        required: false
+        default: ""
+      benchmark:
+        type: boolean
+        required: false
+        default: true
+      browser:
+        type: boolean
+        required: false
+        default: true
+    secrets:
+      AZURE_OPENAI_ENDPOINT:
+        required: false
+      AZURE_OPENAI_API_KEY:
+        required: false
+      AZURE_OPENAI_DEPLOYMENT:
+        required: false
+      AZURE_OPENAI_API_VERSION:
+        required: false
+      REAL_E2E_PASSWORD:
+        required: false
+      HEALTH_LLM_TOKEN:
+        required: false
+    outputs:
+      passed:
+        description: "'true' when every real-AI check passed"
+        value: ${{ jobs.verdict.outputs.passed }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-ai-release-${{ inputs.api_url || vars.STAGING_API_URL || 'staging' }}
+  cancel-in-progress: true
+
+env:
+  REAL_API_URL: ${{ inputs.api_url || vars.STAGING_API_URL }}
+  REAL_BASE_URL: ${{ inputs.app_url || vars.STAGING_APP_URL }}
+  REAL_EMAIL: ${{ vars.REAL_E2E_EMAIL }}
+  REAL_PASSWORD: ${{ secrets.REAL_E2E_PASSWORD }}
+  HEALTH_LLM_TOKEN: ${{ secrets.HEALTH_LLM_TOKEN }}
+  AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+  AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+  AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+  AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION || '2025-04-01-preview' }}
+
+jobs:
+  preflight:
+    name: Preflight (Azure OpenAI + environment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check configuration
+        run: |
+          missing=""
+          for name in REAL_API_URL REAL_BASE_URL REAL_EMAIL REAL_PASSWORD AZURE_OPENAI_ENDPOINT AZURE_OPENAI_API_KEY AZURE_OPENAI_DEPLOYMENT; do
+            [ -z "${!name}" ] && missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Real AI release gate::not configured, missing:$missing (see the header of real-ai-release.yml)"
+            exit 1
+          fi
+        working-directory: .
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/eval/requirements-real.txt
+
+      - name: Preflight
+        run: |
+          pip install -q -r eval/requirements-real.txt
+          python eval/preflight.py --api "$REAL_API_URL" --json preflight.json
+
+      - name: Upload the preflight result
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: real-ai-preflight-${{ github.run_id }}
+          path: backend/preflight.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+  integration:
+    name: Per-file-type real API integration
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/eval/requirements-real.txt
+
+      - name: Install
+        run: pip install -q -r eval/requirements-real.txt
+
+      - name: Upload -> run -> user stories, for CSV, XLSX, JSON, PDF, TXT and DOCX
+        env:
+          REAL_REPORT_DIR: ${{ github.workspace }}/backend/eval/results/real_api
+        run: python -m pytest eval/real_api -m real_llm -v -p no:cacheprovider
+
+      - name: Job summary
+        if: always()
+        run: |
+          [ -f eval/results/real_api/report.md ] && cat eval/results/real_api/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: real-ai-integration-${{ github.run_id }}
+          path: backend/eval/results/real_api/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  benchmark:
+    name: Full benchmark (10 datasets) + quality gate
+    needs: preflight
+    if: inputs.benchmark != false
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/eval/requirements-real.txt
+
+      - name: Install
+        run: pip install -q -r eval/requirements-real.txt
+
+      - name: Benchmark against the environment
+        run: >-
+          python eval/run_eval.py --tag release --base "$REAL_API_URL"
+          --email "$REAL_EMAIL" --password "$REAL_PASSWORD" --temp-workspace --cleanup
+
+      - name: Quality gate (every dataset)
+        run: python eval/gate.py check eval/results/release/scores.json --require-all --markdown gate.md
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## Full benchmark against $REAL_API_URL"
+            [ -f gate.md ] && { echo "### Quality gate"; cat gate.md; }
+            [ -f eval/results/release/report.md ] && cat eval/results/release/report.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload scores
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: real-ai-benchmark-${{ github.run_id }}
+          path: |
+            backend/eval/results/release/
+            backend/gate.md
+          retention-days: 90
+          if-no-files-found: ignore
+
+  browser:
+    name: Real browser smoke
+    needs: preflight
+    if: inputs.browser != false
+    uses: ./.github/workflows/e2e-real.yml
+    with:
+      app_url: ${{ inputs.app_url }}
+      api_url: ${{ inputs.api_url }}
+      require_config: true
+    secrets: inherit
+
+  verdict:
+    name: Real AI verdict
+    needs: [preflight, integration, benchmark, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      passed: ${{ steps.verdict.outputs.passed }}
+    steps:
+      - id: verdict
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          needs = json.loads(os.environ["RESULTS"])
+          # benchmark / browser may be switched off (skipped); preflight and integration may not.
+          bad = {k: v["result"] for k, v in needs.items() if v["result"] not in ("success", "skipped")}
+          bad.update({k: "skipped" for k in ("preflight", "integration") if needs[k]["result"] == "skipped"})
+          lines = ["## Real AI release gate", "", "| Check | Result |", "|---|---|"]
+          lines += [f"| {k} | {v['result']} |" for k, v in needs.items()]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(lines) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"passed={str(not bad).lower()}\n")
+          if bad:
+              print(f"::error::real-AI checks did not pass: {bad}")
+              sys.exit(1)
+          EOF

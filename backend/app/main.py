@@ -23,7 +23,7 @@ API_PREFIX = "/api/v1"
 def create_app() -> FastAPI:
     settings = get_settings()
     telemetry = settings.environment != "test" and setup_observability(settings)
-    docs = settings.environment != "production"
+    docs = settings.docs_enabled
     app = FastAPI(
         title="Saramsa API",
         version="1.0.0",

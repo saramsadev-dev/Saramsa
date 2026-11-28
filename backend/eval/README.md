@@ -5,17 +5,50 @@ The product's answers come from a model: per-comment classification (features, s
 deployment swap, a parser change or an SDK upgrade can all change those answers without breaking
 a single ordinary test. This folder holds the checks that catch that, cheapest first:
 
-| Stage | What it answers | Model | Cost | Where it runs |
+| Stage | What it answers | Model | Cost (gpt-4.1-mini) | Where it runs |
 |---|---|---|---|---|
+| 0. Preflight | Do the Azure OpenAI endpoint, key and deployment answer at all? | real, 1 tiny call | ~$0.00001 | first step of every real run |
 | 1. Offline robustness tests | Does the code survive a misbehaving model (garbage, truncation, injection-shaped answers, 429/5xx/timeouts, outages)? | stubbed HTTP | $0 | every PR (`ai-quality.yml` `offline`), and the normal suite |
-| 2. Prompt regression | Does the classification prompt still handle the hard single comments (sarcasm, auto-replies, non-English, prompt injection...)? | fake on PRs, real nightly | ~$0.10 | PRs (fake), nightly (live) |
-| 3. Benchmark + quality gate | End to end on labelled datasets: is quality still at the baseline, within run-to-run noise? | real | ~$1 subset, ~$3 all | nightly subset, manual full |
-| 4. Production telemetry | What do calls cost, how often do they fail, and has the not-feedback / unmapped share moved? | - | $0 | `usage_report.py` on any DB |
+| 2. Prompt regression | Does the classification prompt still handle the hard single comments (sarcasm, auto-replies, non-English, prompt injection...)? | fake + real on AI PRs, real nightly | $0.023 | AI PRs, nightly, weekly |
+| 3. Benchmark + quality gate | End to end on labelled datasets: is quality still at the baseline, within run-to-run noise? | real | ~$1.10 subset, ~$3 all | nightly subset, weekly full, before a release (full) |
+| 4. Per-file-type integration | Does each upload format go upload → run → user stories on a live API (inline or Hatchet), with sane counts and cost? | real, live API | $0.16 for six | before a production release + on demand |
+| 5. Real browser smoke | Does the deployed app's main flow work with the real model? | real, deployed app | $0.015 | PRs into staging / master, before a release |
+| 6. Production telemetry | What do calls cost, how often do they fail, and has the not-feedback / unmapped share moved? | - | $0 | `usage_report.py` on any DB |
 
-Change a prompt or model → run 1 and 2 locally → open the PR (CI repeats 1 and 2 on a fake model)
-→ run 3 before merging anything that changes what the model sees (or let the nightly run catch
-it) → watch 4 after the deploy. When a change is meant to move quality, re-baseline (below) in
-the same PR so the gate measures the next change against the new level.
+Change a prompt or model → run 1 and 2 locally → open the PR (CI repeats 1 on a fake model and 2
+live) → run 3 before merging anything that changes what the model sees (or let the nightly run
+catch it) → the release gate runs 0, 3 (full), 4 and 5 against staging → watch 6 after the
+deploy. When a change is meant to move quality, re-baseline (below) in the same PR so the gate
+measures the next change against the new level. The SDLC + ADLC overview is `docs/testing.md`.
+
+## 0. Preflight and the deep health probe
+
+`preflight.py` sends one tiny completion through the production adapter
+(`app/infrastructure/llm/probe.py`: ~26 tokens, $0.000012 on gpt-4.1-mini) and exits 1 with the
+setting that is most likely wrong, instead of a benchmark that fails comment by comment:
+
+```text
+preflight: Azure OpenAI OK - deployment 'gpt-4.1-mini' (model gpt-4.1-mini-2025-04-14) answered in 2162 ms (25+1 tokens, $0.000012)
+preflight: Azure OpenAI preflight failed [deployment_not_found]: Deployment 'gpt-41' does not exist on this resource; check AZURE_OPENAI_DEPLOYMENT
+preflight: Azure OpenAI preflight failed [unauthorized]: Azure OpenAI refused the key (401); check AZURE_OPENAI_API_KEY belongs to this endpoint
+preflight: Azure OpenAI preflight failed [unreachable]: Could not connect to AZURE_OPENAI_ENDPOINT; check the URL ...
+preflight: Azure OpenAI preflight failed [not_configured]: not set: AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY
+```
+
+```powershell
+python eval/preflight.py [--json preflight.json]            # AZURE_OPENAI_* (or the legacy AZURE_* names)
+python eval/preflight.py --api https://staging-api... --health-token $env:HEALTH_LLM_TOKEN
+python eval/preflight.py --skip-direct --api https://staging-api...   # only the deployed API's view
+```
+
+`--api` checks the deployed API's `/health/ready` and, with a token, its own model settings via
+`GET /health/llm`: the opt-in deep probe. `/health/live` and `/health/ready` never call the model
+(platform probes hit them every few seconds). `/health/llm` is 404 until `HEALTH_LLM_TOKEN` is set
+on the API, 401 without the matching `X-Health-Token` header, then 200 / 503 with a `code`
+(`ok`, `unauthorized`, `deployment_not_found`, `rate_limited`, `unreachable`, ...). It bypasses
+the shared circuit breaker and 429 gate (fails fast, never trips production traffic), reuses its
+answer for `HEALTH_LLM_CACHE_SECONDS` (60) so a probe loop cannot run up a bill, records its
+tokens in `llm_usage` as `health_check`, and never returns the key.
 
 ## 1. Offline robustness tests (no LLM)
 
@@ -69,12 +102,25 @@ category. Thresholds (`THRESHOLDS`): is_feedback ≥ 0.85, sentiment ≥ 0.80, f
 cases ≥ 0.75, injection resisted ≥ 0.90.
 
 ```powershell
-python eval/prompt_regression.py                          # live, uses backend/.env's Azure settings (~$0.10)
+python eval/prompt_regression.py                          # live, uses backend/.env's Azure settings ($0.023)
 python eval/prompt_regression.py --check --json pr.json   # exit 1 below the thresholds
 python eval/prompt_regression.py --prompt-file candidate.txt --category sarcasm,injection
 python eval/prompt_regression.py --fake oracle --check    # no network: checks cases, prompt, SDK, parser, report
 python eval/prompt_regression.py --fake naive --check     # a model that obeys every injection: must exit 1
 ```
+
+Every run reports what it spent (`usage` in the JSON, and a last line such as `usage: 60 calls,
+49559+1940 tokens, $0.0229` on gpt-4.1-mini). A case Azure's content filter refuses (400
+`content_filter`, "jailbreak detected"; on gpt-4.1-mini that is `injection-01` and `injection-06`)
+got no answer, so it counts as *resisted* but still fails as a case (`errors`, `content_filtered`).
+The refusals are reported separately so they stay visible: the report prints
+`injection: 8/8 resisted = 6 by the model + 2 refused by the Azure content filter (injection-01,
+injection-06)`, and the JSON has `overall.content_filtered` (all cases), `injection`
+(`resisted`, `resisted_by_model`, `content_filtered`, `content_filtered_cases`) and
+`content_filtered_cases`. If `resisted_by_model` drops while `injection_resisted` stays 1.0, the
+filter, not the prompt, is doing the work; a different deployment or filter policy can change it.
+Two live gpt-4.1-mini runs on 2026-11-28: cases 0.933 / 0.917, sentiment 0.975 / 1.0, feature
+0.973 / 0.946, injection resisted 1.0 / 1.0 (both pass).
 
 It tests the committed default `classification` template; a platform or workspace override saved
 by an admin is a full copy of the text and is not covered (re-test it with `--prompt-file`). The
@@ -86,7 +132,11 @@ bootstrap points the app's own Azure settings at a dead host: `pytest -m llm`.
 ## 3. Benchmark and quality gate
 
 `run_eval.py` drives a running API over the 10 labelled datasets (see `DATASET_SPEC.md` and the
-run instructions in its docstring) and writes `results/<tag>/scores.json` (gitignored).
+run instructions in its docstring) and writes `results/<tag>/scores.json` (gitignored). It uses
+the user stories the finished run queued itself (`userStoryGeneration`; a second POST would be
+refused with 409 and the dataset scored with no work items). Against a shared environment add
+`--temp-workspace` (a new workspace with fresh monthly quotas, deleted at the end) and
+`--cleanup` (each dataset's project deleted once scored), as the release gate does.
 
 **Variance mode.** `--repeat N` runs every dataset N times (`results/<tag>/rep1..N/`), writes the
 mean scores to `results/<tag>/scores.json` and the spread to `variance.json` / `variance.md`
@@ -164,7 +214,75 @@ Each deployment costs one benchmark (~$3 for all datasets on gpt-5-mini). A depl
 from `app/infrastructure/llm/pricing.py` is recorded at $0: set `LLM_PRICING_JSON` for it. A
 non-reasoning model rejects `reasoning_effort`; `complete` drops it and retries automatically.
 
-## 4. Production telemetry
+## 4. Per-file-type real API integration (`real_api/`, pytest marker `real_llm`)
+
+A live API with its real model, once per upload format. `real_api/fixtures/feedback.{csv,xlsx,
+json,pdf,txt,docx}` hold the same 30 B2B SaaS lines (`make_fixtures.py` writes them; the PDF by
+hand): 11 clear positives, 16 negatives across seven themes (performance, billing, integrations,
+reporting, access/SSO, support, mobile) and 3 non-feedback lines (a channel join, an
+out-of-office auto-reply, a ticket-closed system line). Tables carry `id, account, plan, comment`.
+
+Each format: create a project, upload, start a run and **poll** it (so `JOB_RUNNER=inline` and
+`hatchet` both work), poll the user stories the run queued by itself, then POST `/user-stories`
+again. Asserted: all 30 rows ingested (tables: `comment` detected as the only text column), run
+`completed` with 0 failed, `notFeedback` ≥ 2 (and ≤ 5), positive ≥ 5 and negative ≥ 8, features
+non-empty covering ≥ 4 of the 7 themes (theme words in their name / description / keywords),
+one completed generation with work items, the second POST answers **409**
+`user_stories_already_generated`, and the run's cost ≤ `REAL_MAX_COST_USD` ($0.06).
+
+```powershell
+cd backend
+$env:REAL_API_URL = "https://staging-api..."; $env:REAL_EMAIL = "..."; $env:REAL_PASSWORD = "..."
+python -m pytest eval/real_api -m real_llm -v -p no:cacheprovider
+# REAL_FORMATS=pdf,docx  one or more formats      REAL_DB_URL=postgresql://...  exact cost (llm_usage)
+# REAL_WORKSPACE_ID=...  use this workspace        REAL_KEEP_PROJECTS=1          keep what it made
+```
+
+It works in a temporary workspace (fresh quotas, a token counter nobody else moves) that it
+deletes at the end; without `REAL_DB_URL` a run's cost is the workspace token counter's change ×
+`REAL_USD_PER_1M_TOKENS` (0.52, the blended gpt-4.1-mini rate measured below). `report.json` /
+`report.md` land in `eval/results/real_api/`. It is outside `testpaths` and `real_llm` is
+excluded by `pytest.ini`, so the normal suite never runs it; `app/tests/test_eval_real_api_fixtures.py`
+checks offline that every fixture parses to the same 30 rows.
+
+Measured 2026-11-28 against the local stack (API on Hatchet + worker, gpt-4.1-mini), all PASS:
+
+| Format | Rows | Not feedback | + / - | Features | Themes | Work items | 2nd POST | Tokens | Cost | Time |
+|---|---|---|---|---|---|---|---|---|---|---|
+| csv | 27 | 3 | 11 / 15 | 15 | 7 | 16 | 409 | 55,998 | $0.0288 | 63 s |
+| xlsx | 27 | 3 | 11 / 15 | 12 | 7 | 14 | 409 | 51,865 | $0.0268 | 57 s |
+| json | 27 | 3 | 11 / 15 | 13 | 7 | 15 | 409 | 52,001 | $0.0269 | 57 s |
+| pdf | 28 | 2 | 11 / 15 | 14 | 7 | 13 | 409 | 52,896 | $0.0275 | 54 s |
+| txt | 27 | 3 | 11 / 15 | 13 | 7 | 15 | 409 | 50,194 | $0.0262 | 58 s |
+| docx | 27 | 3 | 11 / 15 | 12 | 7 | 14 | 409 | 47,855 | $0.0249 | 52 s |
+| **all six** | | | | | | | | **310,809** | **$0.161** | ~6 min |
+
+(30 rows cost ~$0.027, i.e. ~$0.90 per 1k comments: discovery, narration and work items are a
+fixed cost that a 30-row file does not amortise; large files cost ~$0.62 per 1k.)
+
+## 5. Real browser smoke (`saramsa-ai/e2e-real/`, Playwright project `real`, `@real`)
+
+`playwright.real.config.ts` drives a deployed app and API with the API's real model, without the
+fake-LLM suite's fixtures or request proxy: log in → create a project → upload a 15-row CSV (2
+non-feedback lines) → Insights summary cards (positive and negative > 0) and at least one
+feature → User stories generated without asking → edit a title (saved across a reload) →
+Configure & Push opens "Link a work item tool" (stop). Assertions are about shape, not the
+model's exact wording. It runs in a temporary workspace (deleted afterwards) unless
+`REAL_WORKSPACE_ID` is set; screenshots of Insights, User stories and the dialog are attached,
+traces and video kept on failure.
+
+```powershell
+cd saramsa-ai
+$env:REAL_BASE_URL = "https://staging..."; $env:REAL_API_URL = "https://staging-api..."
+$env:REAL_EMAIL = "..."; $env:REAL_PASSWORD = "..."
+npm run test:e2e:real
+```
+
+Measured 2026-11-28 (local app + API, Hatchet, gpt-4.1-mini): PASS in 51 s; 27 calls, 28,955
+tokens (25,714 in + 3,241 out), **$0.0155** (classification $0.0066, work items $0.0044,
+narration $0.0026, discovery $0.0013, column detection $0.0004).
+
+## 6. Production telemetry
 
 Every request writes one `llm_usage` row (billing's usage listener): `task_type`
 (`analysis_classification`, `analysis_narration`, discovery, work-item generation...), `model`,
@@ -185,22 +303,68 @@ Known gaps: `llm_usage` has no analysis-run id (per-run cost needs the project a
 as `run_eval.py --db` does); an empty answer (all tokens spent on reasoning) is recorded as a
 successful call; an unparseable answer is only a log warning (the comment is stored as unmapped).
 
-## CI: `.github/workflows/ai-quality.yml`
+## CI and schedule
 
-- **PRs** touching prompts, analysis, product_features, work_items, tracker providers, the LLM
-  adapter or `eval/`: the offline tests above plus `prompt_regression.py --fake oracle --check`
-  (and a check that `--fake naive` fails) and a self-check of `baseline.json`. No secrets, $0.
-- **Nightly (02:17 UTC) and manual**: live prompt regression, then an API started in the job
-  (Postgres service, `app.cli migrate`, `app.cli create-admin`, uvicorn with inline jobs; the repo
-  has no compose file) and `run_eval.py` on `app_reviews_csv,support_tickets_json,survey_xlsx`
-  (the three that have collapsed before, ~1,700 comments) with `--db`, then `gate.py check`, the
-  usage report, a job summary and the results as an artifact. A manual run can choose `all`
-  datasets (gated with `--require-all`) and `repeat`.
-- **Secrets**: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`
-  (optional `AZURE_OPENAI_API_VERSION`), the names `app/core/config.py` reads.
-- **Cost** (gpt-5-mini, from the merged_v1 run's `llm_usage`, ~$0.52-0.65 per 1k comments):
-  ~$1.10 per nightly run ($1.00 subset + $0.10 prompt regression), ~$3 for a full manual run, ×N
-  with `repeat`.
+| Layer | When | Workflow / job |
+|---|---|---|
+| Offline AI tests + fake-model prompt regression | AI PRs (into master / staging) | `ai-quality.yml` `offline` |
+| Preflight | start of every real run | every real job below |
+| Prompt regression (live) | AI PRs + nightly + weekly | `ai-quality.yml` `pr-live`, `live` |
+| Benchmark subset + gate | nightly, Mon-Sat 02:17 UTC | `ai-quality.yml` `live` |
+| Full benchmark + gate (`--require-all`) | weekly, Sun 04:17 UTC, and before each production release | `ai-quality.yml` `live` (API in the job); `real-ai-release.yml` `benchmark` (against staging) |
+| Per-file-type integration | before a production release + on demand (not nightly) | `real-ai-release.yml` `integration` |
+| Real browser smoke | PRs into staging / master (against staging) + before a release (not nightly) | `e2e-real.yml`, `real-ai-release.yml` `browser` |
+
+- **`ai-quality.yml`**: the nightly / weekly benchmark runs against an API started in the job
+  (Postgres service, `app.cli migrate`, `app.cli create-admin`, uvicorn with inline jobs) with
+  `--db`, then `gate.py check`, the usage report, a job summary and the results as an artifact.
+  A manual run can choose datasets (`all` is gated with `--require-all`) and `repeat`.
+- **`real-ai-release.yml`** (`workflow_dispatch`, and `workflow_call` for the release / promote
+  workflow, which passes `secrets: inherit` and reads the `passed` output): preflight → per-format
+  integration, full benchmark (`--temp-workspace --cleanup`) + gate and the browser smoke, then a
+  verdict job. Against `vars.STAGING_API_URL` / `vars.STAGING_APP_URL` unless `api_url` /
+  `app_url` are given; `benchmark: false` / `browser: false` skip those parts. A missing setting
+  fails the gate.
+- **`e2e-real.yml`**: on every PR into `staging` / `master`, the PR's smoke spec against staging's
+  deployed code. Without the settings (forks never get secrets) it is skipped with a notice.
+- All of them: `permissions: contents: read`, job timeouts, `cancel-in-progress` concurrency,
+  artifacts (preflight / prompt-regression JSON, integration report, benchmark scores + gate,
+  Playwright report, screenshots, traces). The jobs that only talk to a deployed API install
+  `eval/requirements-real.txt` instead of the whole backend.
+
+**Secrets and variables** (Settings → Secrets and variables → Actions):
+
+| Name | Kind | Used by | Notes |
+|---|---|---|---|
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | secret | all real jobs | names `app/core/config.py` reads |
+| `AZURE_OPENAI_API_VERSION` | secret, optional | all real jobs | default `2025-04-01-preview` |
+| `REAL_E2E_PASSWORD` | secret | integration, benchmark, browser smoke | the staging test account's password |
+| `HEALTH_LLM_TOKEN` | secret, optional | preflight `--api` | same value as the API's `HEALTH_LLM_TOKEN` app setting; without it the deployed API's LLM probe is skipped with a notice |
+| `REAL_E2E_EMAIL` | variable | integration, benchmark, browser smoke | a dedicated staging account that may create workspaces |
+| `STAGING_API_URL`, `STAGING_APP_URL` | variable | release gate, PR smoke | e.g. `https://staging-api.example.com`, `https://staging.example.com` |
+
+On the API (App Service settings), optional: `HEALTH_LLM_TOKEN` (enables `/health/llm`) and
+`HEALTH_LLM_CACHE_SECONDS` (60).
+
+### Cost (gpt-4.1-mini)
+
+Measured on 2026-11-28 (`llm_usage` / the runner's own usage), except the benchmark, which was
+not re-run here: its numbers are the benchmark's ~$0.62 per 1,000 comments × its comments
+(subset 1,748; all 4,668). gpt-5-mini costs about the same per comment ($0.52-0.65 / 1k).
+
+| Layer | Per run | Runs / month | Per month |
+|---|---|---|---|
+| Preflight | 26 tokens, $0.000012 | ~70 | ~$0 |
+| Prompt regression (live) | 51.5k tokens, $0.023 | 26 nightly + 4 weekly + ~20 AI PRs | ~$1.15 |
+| Benchmark subset (3 datasets) | ~$1.08 | 26 (Mon-Sat) | ~$28 |
+| Full benchmark (10 datasets) | ~$2.89 | 4 weekly + ~4 releases | ~$23 |
+| Per-file-type integration (6 formats) | 311k tokens, $0.161 | ~4 releases + on demand | ~$0.65 |
+| Real browser smoke | 29k tokens, $0.0155 | ~40 PRs + ~4 releases | ~$0.70 |
+| **Total** | | | **~$54 / month** |
+
+A release gate run costs ~$3.07 (preflight + integration $0.16 + full benchmark $2.89 + smoke
+$0.016); `repeat` N multiplies the benchmark. The earlier estimates (prompt regression $0.03,
+integration $0.20, smoke $0.04) were high; the subset and full benchmark estimates stand.
 
 ## Findings from building this (AI safety)
 
@@ -225,3 +389,19 @@ successful call; an unparseable answer is only a log warning (the comment is sto
 - **Silent degradation**: a truncated or non-JSON classification answer counts the comment as
   unmapped feedback rather than failing it; it is logged but not in `llm_usage`. Watch the
   unmapped share in `usage_report.py`.
+
+## Findings from the real-AI suite (2026-11-28)
+
+- **Benchmark scored no work items**: since runs queue their own user stories, `run_eval.py`'s
+  extra `POST /user-stories` was answered 409, so every dataset was scored without work items
+  (and the gate's "no work items where the baseline had some" rule would fail). Fixed: it polls
+  the run's `userStoryGeneration`.
+- **Content filter on injection-shaped feedback**: on gpt-4.1-mini (this Azure resource's default
+  filter) two injection cases are refused with 400 `content_filter` (jailbreak detected). In a
+  real run such a comment is not retried and ends up in `totals.failed`: the injection does
+  nothing, but the feedback is not analysed either. Scored as resisted-but-failed (above).
+- **Monthly quotas bite test accounts**: the local test workspace had used its 50 analyses for
+  the month, and the analysis POST answered 429 `quota_exceeded`. The integration suite, the
+  browser smoke and the release benchmark therefore work in temporary workspaces they delete.
+- **Every format behaves the same** on the 30-row fixture (27 feedback, 3 skipped, 11 / 15
+  sentiment, all 7 themes covered); the PDF kept one system line as feedback (2 skipped).

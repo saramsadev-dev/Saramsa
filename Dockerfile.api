@@ -9,11 +9,26 @@ WORKDIR /app
 
 COPY backend/ ./
 
-ENV PYTHONUNBUFFERED=1
+# Run as an unprivileged user (uid/gid 10001), not root. The code stays root-owned and
+# read-only for that user; bytecode is compiled at build time so nothing is written to /app at
+# runtime. Numba (umap/hdbscan) caches its JIT output under NUMBA_CACHE_DIR, which must be writable.
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --home-dir /home/app --create-home --shell /usr/sbin/nologin app \
+    && python -m compileall -q /app
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    HOME=/home/app \
+    NUMBA_CACHE_DIR=/tmp/numba-cache
 
 EXPOSE 8000
 
 # startup.sh applies migrations (python -m app.cli migrate, under an advisory lock) and then
 # execs gunicorn, so a failed migration keeps the new container from ever taking traffic.
 # App Service runs the same script, whether through this CMD or appCommandLine.
+# On Azure Container Apps the deploy pipeline runs migrations once, as a separate Container Apps
+# job, before rolling the apps, and the apps set RUN_MIGRATIONS_ON_STARTUP=false
+# (docs/deployment.md).
+USER 10001:10001
+
 CMD ["bash", "startup.sh"]
