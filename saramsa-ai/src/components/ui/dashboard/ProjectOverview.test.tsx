@@ -27,3 +27,44 @@ describe('ProjectOverview Comments tile', () => {
     expect(screen.queryByText(/skipped as not feedback/)).toBeNull()
   })
 })
+
+const feature = (featureId: string, name: string, negative: number) => ({
+  featureId,
+  name,
+  description: '',
+  sentiment: { positive: 100 - negative, negative, neutral: 0 },
+  sentiment_counts: { positive: 1, negative: negative ? 1 : 0, neutral: 0 },
+  keywords: [],
+  comment_count: 2,
+})
+
+describe('ProjectOverview feature table and word cloud', () => {
+  const withFeatures = {
+    ...analysis(0),
+    analysisData: {
+      ...analysis(0).analysisData,
+      features: [feature('a', 'Search', 0), feature('b', 'Billing', 50)],
+      negative_keywords: ['slow', 'crash'],
+      positive_keywords: ['fast'],
+    },
+  }
+
+  test('a 0% negative share is muted, a real one is red', () => {
+    render(<ProjectOverview analysis={withFeatures as any} workItems={[]} comments={['slow slow crash fast']} onFeatureClick={vi.fn()} />)
+    const zero = screen.getByRole('button', { name: /Search/ }).querySelector(':scope > span:last-child')!
+    expect(zero).toHaveTextContent('0%')
+    expect(zero.className).toContain('text-zinc-500')
+    expect(zero.className).not.toContain('text-red')
+    const fifty = screen.getByRole('button', { name: /Billing/ }).querySelector(':scope > span:last-child')!
+    expect(fifty.className).toContain('text-red-700')
+  })
+
+  test('the smallest word-cloud words are at least 13px and 85% opaque', () => {
+    render(<ProjectOverview analysis={withFeatures as any} workItems={[]} comments={['slow slow crash fast']} onFeatureClick={vi.fn()} />)
+    for (const word of ['slow', 'crash', 'fast']) {
+      const el = screen.getByTitle(new RegExp(`^${word}`))
+      expect(parseFloat(el.style.fontSize)).toBeGreaterThanOrEqual(13)
+      expect(parseFloat(el.style.opacity)).toBeGreaterThanOrEqual(0.85)
+    }
+  })
+})

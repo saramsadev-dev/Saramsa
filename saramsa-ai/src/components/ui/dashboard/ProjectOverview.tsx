@@ -108,7 +108,13 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
               <span className="hidden md:block">
                 <SentimentBar shares={f.sentiment} />
               </span>
-              <span className={`${mono} text-right text-xs text-red-600 dark:text-red-400`}>{pct(f.sentiment.negative)}</span>
+              <span
+                className={`${mono} text-right text-xs ${
+                  f.sentiment.negative > 0 ? 'text-red-700 dark:text-red-400' : 'text-zinc-500'
+                }`}
+              >
+                {pct(f.sentiment.negative)}
+              </span>
             </button>
           ))
         )}
@@ -228,10 +234,11 @@ function WordCloud({ negative, positive, comments }: { negative: string[]; posit
             <span
               key={`${w.tone}-${w.text}`}
               title={w.count > 0 ? `${w.text}: ${w.count} ${w.count === 1 ? 'mention' : 'mentions'}` : w.text}
-              className={w.tone === 'negative' ? 'text-red-500 dark:text-red-400' : 'text-green-600 dark:text-green-400'}
+              className={w.tone === 'negative' ? 'text-red-700 dark:text-red-400' : 'text-green-800 dark:text-green-400'}
               style={{
-                fontSize: `${(12 + weight(w.count) * 20).toFixed(1)}px`,
-                opacity: 0.55 + weight(w.count) * 0.45,
+                // At least 13px and 85% opacity: the smallest words stay above 4.5:1.
+                fontSize: `${(13 + weight(w.count) * 19).toFixed(1)}px`,
+                opacity: 0.85 + weight(w.count) * 0.15,
                 fontWeight: weight(w.count) > 0.5 ? 500 : 400,
                 letterSpacing: '-0.01em',
               }}
