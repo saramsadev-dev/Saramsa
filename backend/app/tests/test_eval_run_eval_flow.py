@@ -5,6 +5,7 @@ with 409, leaving the benchmark with no work items). Scripted API, no network.""
 from __future__ import annotations
 
 import json
+import shutil
 
 import httpx
 
@@ -78,3 +79,31 @@ def test_the_benchmark_asks_for_user_stories_when_the_run_did_not_queue_them():
 
     assert f"POST /api/v1/projects/{PID}/user-stories" in calls
     assert out["work_items_status"] == "completed" and len(out["work_items"]) == 1
+
+
+def test_cleanup_deletes_each_project_and_temp_workspace_is_removed(monkeypatch, tmp_path):
+    """--cleanup deletes every dataset's project; --temp-workspace runs in a new workspace and deletes it."""
+    calls: list[str] = []
+    handler = _handler(calls, queued=True)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/api/v1/workspaces":
+            calls.append("POST /api/v1/workspaces")
+            return httpx.Response(201, json={"id": "ws-temp"})
+        return handler(request)
+
+    api = _api(handle)
+    monkeypatch.setattr(run_eval, "Api", lambda base, email, password: api)
+    monkeypatch.setattr(run_eval, "EVAL", tmp_path)
+    shutil.copytree(EVAL_DIR / "datasets" / "survey_xlsx", tmp_path / "datasets" / "survey_xlsx")
+    monkeypatch.setattr(run_eval.sys, "argv", ["run_eval.py", "--tag", "t", "--email", "e", "--password", "p",
+                                               "--datasets", "survey_xlsx", "--cleanup", "--temp-workspace"])
+    try:
+        run_eval.main()
+    finally:
+        run_eval.CLEANUP = False
+
+    assert "POST /api/v1/workspaces" in calls
+    assert f"DELETE /api/v1/projects/{PID}" in calls
+    assert "DELETE /api/v1/workspaces/ws-temp" in calls
+    assert api.http.headers["X-Workspace-Id"] == "ws-temp"

@@ -38,3 +38,71 @@ def test_a_working_deployment_passes_and_a_wrong_key_fails(fake_azure, tmp_path,
     assert preflight.main(["--json", str(out)]) == 1
     assert json.loads(out.read_text(encoding="utf-8"))["direct"]["code"] == "unauthorized"
     assert "test-key" not in capsys.readouterr().err
+
+
+class _Resp:
+    def __init__(self, status: int, body=None, text: str = ""):
+        self.status_code, self._body, self.text = status, body, text or json.dumps(body or {})
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("no json")
+        return self._body
+
+
+def _fake_get(monkeypatch, ready, llm=None):
+    import httpx
+
+    def get(url, headers=None, timeout=None):
+        if url.endswith("/health/ready"):
+            if isinstance(ready, Exception):
+                raise ready
+            return ready
+        if isinstance(llm, Exception):
+            raise llm
+        return llm
+
+    monkeypatch.setattr(httpx, "get", get)
+
+
+def test_api_check_reports_each_deployed_api_state(monkeypatch):
+    import httpx
+
+    _fake_get(monkeypatch, httpx.ConnectError("refused"))
+    assert preflight.api_check("http://api/", "t")["code"] == "api_unreachable"
+
+    _fake_get(monkeypatch, _Resp(503, {"status": "down"}))
+    assert preflight.api_check("http://api", "t")["code"] == "api_not_ready"
+
+    _fake_get(monkeypatch, _Resp(200, {}))
+    assert preflight.api_check("http://api", None) | {} == {"api": "http://api", "ready_status": 200, "ok": True,
+        "code": "llm_probe_skipped", "message": "no --health-token: the deployed API's LLM probe was not called"}
+
+    _fake_get(monkeypatch, _Resp(200, {}), httpx.ReadTimeout("slow"))
+    assert preflight.api_check("http://api", "t")["code"] == "api_unreachable"
+
+    _fake_get(monkeypatch, _Resp(200, {}), _Resp(404))
+    r = preflight.api_check("http://api", "t")
+    assert r["ok"] is True and r["code"] == "llm_probe_disabled"
+
+    _fake_get(monkeypatch, _Resp(200, {}), _Resp(401))
+    assert preflight.api_check("http://api", "t")["code"] == "health_token_rejected"
+
+    _fake_get(monkeypatch, _Resp(200, {}), _Resp(200, {"code": "ok", "message": "fine", "deployment": "d", "latencyMs": 9}))
+    r = preflight.api_check("http://api", "t")
+    assert r["ok"] is True and r["deployment"] == "d" and r["latency_ms"] == 9
+
+    _fake_get(monkeypatch, _Resp(200, {}), _Resp(502, None, "bad gateway"))
+    r = preflight.api_check("http://api", "t")
+    assert r["ok"] is False and r["code"] == "502" and r["message"] == "bad gateway"
+
+
+def test_api_only_preflight_passes_with_the_probe_disabled_and_fails_when_not_ready(monkeypatch, tmp_path, capsys):
+    _fake_get(monkeypatch, _Resp(200, {}), _Resp(404))
+    assert preflight.main(["--skip-direct", "--api", "http://api", "--health-token", "t"]) == 0
+    assert "llm_probe_disabled" in capsys.readouterr().out
+
+    _fake_get(monkeypatch, _Resp(503, {}))
+    out = tmp_path / "p.json"
+    assert preflight.main(["--skip-direct", "--api", "http://api", "--json", str(out)]) == 1
+    assert json.loads(out.read_text(encoding="utf-8"))["api"]["code"] == "api_not_ready"
