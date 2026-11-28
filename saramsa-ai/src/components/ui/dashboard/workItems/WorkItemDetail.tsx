@@ -289,6 +289,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
   };
 
   const quotes = item.evidence ?? [];
+  const said = evidenceLabel(quotes);
 
   return (
     <div key={item.id} className="animate-[wi-in_.18s_ease]">
@@ -439,7 +440,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
       </ul>
 
       <div className="mt-7 text-sm text-zinc-500">
-        <span className="font-mono text-zinc-800 dark:text-zinc-300">{quotes.length}</span> {evidenceLabel(quotes)}
+        <span className="font-mono text-zinc-800 dark:text-zinc-300">{said.count}</span> {said.label}
       </div>
       <div className="mt-2 space-y-2 pb-4">
         {quotes.map((q, i) => (

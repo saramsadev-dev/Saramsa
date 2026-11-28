@@ -27,18 +27,21 @@ export const REMOVE_REASONS: { reason: DismissReason; label: string }[] = [
 ];
 
 /**
- * The words after the count above an item's quotes. "Customers" only when every quote has a known
- * author: most imports don't say who wrote a comment, so a count of comments is all we know.
+ * The count and words above an item's quotes. People only when every quote has a known author,
+ * and then each person once (one customer may have written several of the comments); most imports
+ * don't say who wrote a comment, so a count of comments is all we know.
  */
-export function evidenceLabel(evidence: WorkItem['evidence']): string {
-  const one = evidence.length === 1;
-  if (evidence.length > 0 && evidence.every((e) => e.author?.trim())) {
-    return one ? 'customer said this' : 'customers said this';
+export function evidenceLabel(evidence: WorkItem['evidence']): { count: number; label: string } {
+  const authors = evidence.map((e) => e.author?.trim().toLowerCase() ?? '');
+  if (authors.length > 0 && authors.every(Boolean)) {
+    const count = new Set(authors).size;
+    return { count, label: count === 1 ? 'customer says this' : 'customers say this' };
   }
-  return one ? 'comment says this' : 'comments say this';
+  const count = evidence.length;
+  return { count, label: count === 1 ? 'comment says this' : 'comments say this' };
 }
 
-export const reasonLabel =(reason: DismissReason | null) =>
+export const reasonLabel = (reason: DismissReason | null) =>
   REMOVE_REASONS.find((r) => r.reason === reason)?.label ?? 'Removed';
 
 /** Acceptance criteria are one string on the API; the editor shows one line per criterion. */

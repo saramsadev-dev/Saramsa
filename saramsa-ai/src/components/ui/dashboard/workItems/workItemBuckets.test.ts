@@ -30,14 +30,19 @@ describe('acceptance criteria lines', () => {
 describe('evidenceLabel', () => {
   const quote = (author?: string | null) => ({ feedbackItemId: 'f', quote: 'q', attributes: {}, author });
 
-  test('says comments unless every quote has a known author', () => {
-    expect(evidenceLabel([quote(), quote(null), quote('ana')])).toBe('comments say this');
-    expect(evidenceLabel([quote(' ')])).toBe('comment says this');
-    expect(evidenceLabel([])).toBe('comments say this');
+  test('counts comments unless every quote has a known author', () => {
+    expect(evidenceLabel([quote(), quote(null), quote('ana')])).toEqual({ count: 3, label: 'comments say this' });
+    expect(evidenceLabel([quote(' ')])).toEqual({ count: 1, label: 'comment says this' });
+    expect(evidenceLabel([])).toEqual({ count: 0, label: 'comments say this' });
   });
 
-  test('says customers when every author is known', () => {
-    expect(evidenceLabel([quote('ana'), quote('ben')])).toBe('customers said this');
-    expect(evidenceLabel([quote('ana')])).toBe('customer said this');
+  test('counts distinct customers when every author is known', () => {
+    expect(evidenceLabel([quote('ana'), quote('ben')])).toEqual({ count: 2, label: 'customers say this' });
+    expect(evidenceLabel([quote('ana')])).toEqual({ count: 1, label: 'customer says this' });
+  });
+
+  test('one customer with several comments is one customer, whatever the case', () => {
+    expect(evidenceLabel([quote('Ana'), quote('ana '), quote('ANA')])).toEqual({ count: 1, label: 'customer says this' });
+    expect(evidenceLabel([quote('ana'), quote('Ana'), quote('ben')])).toEqual({ count: 2, label: 'customers say this' });
   });
 });
