@@ -5,6 +5,9 @@
                                        first account on a fresh database (registration is invite-only)
     python -m app.cli set-quota --owner-email E --kind KIND (--limit N | --default)
                                        override a monthly limit on the workspaces E owns
+    python -m app.cli seed-demo [--email E] [--password P]
+                                       staging/local only: a demo user, workspace and project
+                                       with a few synthetic feedback items (no real data)
 
 ``migrate`` runs ``alembic upgrade head`` while holding a PostgreSQL advisory lock,
 so instances that start together (several App Service instances, API + worker)
@@ -135,6 +138,70 @@ def set_quota(*, owner_email: str, kind: str, limit: int | None) -> int:
     return len(workspace_ids)
 
 
+DEMO_EMAIL = "demo@saramsa.example"
+DEMO_WORKSPACE = "Demo workspace"
+DEMO_PROJECT = "Demo project"
+DEMO_DATASET = "Demo feedback (synthetic)"
+# Invented comments about an invented product: no customer data, no personal data.
+DEMO_FEEDBACK: tuple[tuple[str, dict], ...] = (
+    ("The new dashboard loads much faster than before, great job.", {"plan": "pro", "rating": 5}),
+    ("Exporting a report to CSV fails every time with more than 1,000 rows.", {"plan": "team", "rating": 2}),
+    ("I cannot find where to change my notification settings.", {"plan": "free", "rating": 3}),
+    ("Dark mode would be really nice for late-night work.", {"plan": "pro", "rating": 4}),
+    ("Search does not find items when I type part of a word.", {"plan": "team", "rating": 2}),
+    ("Onboarding checklist was clear and helpful.", {"plan": "free", "rating": 5}),
+    ("The mobile app logs me out every day, very annoying.", {"plan": "pro", "rating": 1}),
+    ("Please add a way to share a board with read-only access.", {"plan": "team", "rating": 4}),
+    ("Billing page shows the wrong currency for my region.", {"plan": "pro", "rating": 2}),
+    ("Love the keyboard shortcuts, they save me a lot of time.", {"plan": "team", "rating": 5}),
+    ("Sync with the calendar integration is delayed by several hours.", {"plan": "pro", "rating": 2}),
+    ("Thanks for the quick reply from support yesterday!", {"plan": "free", "rating": 5}),
+)
+
+
+class SeedRefused(RuntimeError):
+    pass
+
+
+def seed_demo(*, email: str = DEMO_EMAIL, password: str) -> bool:
+    """Anonymised demo data for an empty staging (or local) database: a demo user who owns a
+    demo workspace with one project and a dataset of synthetic feedback. Refused in production.
+    Idempotent: returns False (and changes nothing) when the demo user exists already."""
+    from app.core.config import get_settings
+    from app.core.db import session_scope
+    from app.features.feedback.schemas import DatasetCreate, FeedbackItemIn
+    from app.features.feedback.service import create_dataset
+    from app.features.identity import create_user, get_user_by_email
+    from app.features.projects.schemas import ProjectCreate
+    from app.features.projects.service import create_project, resolve_project
+    from app.features.workspaces import create_workspace
+    from app.features.workspaces.service import resolve_workspace
+
+    if get_settings().is_production:
+        raise SeedRefused("seed-demo is for staging and local databases; refusing in production")
+    with session_scope() as session:
+        if get_user_by_email(session, email) is not None:
+            logger.info("Demo user %s exists already; nothing seeded", email)
+            return False
+        user = create_user(session, email=email, password=password, first_name="Demo", last_name="User")
+        workspace = create_workspace(session, user, name=DEMO_WORKSPACE, description="Synthetic demo data")
+        project = create_project(
+            session,
+            resolve_workspace(session, user, workspace.id),
+            ProjectCreate(name=DEMO_PROJECT, description="Synthetic feedback for trying the app"),
+        )
+        items = [
+            FeedbackItemIn(text=text, author=f"demo-customer-{n}", attributes=attributes)
+            for n, (text, attributes) in enumerate(DEMO_FEEDBACK, start=1)
+        ]
+        create_dataset(
+            session, resolve_project(session, user, project.id), DatasetCreate(name=DEMO_DATASET, items=items)
+        )
+    logger.info("Seeded %s: workspace %r, project %r, %d synthetic feedback items",
+                email, DEMO_WORKSPACE, DEMO_PROJECT, len(DEMO_FEEDBACK))
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -152,6 +219,9 @@ def main(argv: list[str] | None = None) -> int:
     limit = p_quota.add_mutually_exclusive_group(required=True)
     limit.add_argument("--limit", type=int, help="the new monthly limit (0 refuses all such work)")
     limit.add_argument("--default", action="store_true", help="remove the override")
+    p_seed = sub.add_parser("seed-demo", help="staging/local: demo user, workspace, project and synthetic feedback")
+    p_seed.add_argument("--email", default=DEMO_EMAIL)
+    p_seed.add_argument("--password", default=None, help="default: $DEMO_PASSWORD")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
@@ -178,6 +248,21 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if not changed:
             logger.error("%s owns no workspace", args.owner_email)
+            return 1
+    elif args.command == "seed-demo":
+        from app.core.errors import AppError
+
+        password = args.password or os.getenv("DEMO_PASSWORD", "")
+        if not password:
+            logger.error("seed-demo needs --password or DEMO_PASSWORD")
+            return 1
+        try:
+            seed_demo(email=args.email, password=password)
+        except SeedRefused as exc:
+            logger.error("%s", exc)
+            return 1
+        except AppError as exc:
+            logger.error("%s", exc.message)
             return 1
     return 0
 
