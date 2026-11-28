@@ -74,6 +74,11 @@ export function BillingSection() {
                 <div className="flex text-sm">
                   <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">{formatTokens(usage.llmTokens.used)}</span>
                   <span className="ml-1 font-mono tabular-nums text-zinc-500">/ {formatTokens(usage.llmTokens.limit)}</span>
+                  {usageLevel(pct) === 'over' && (
+                    <span className="ml-2 font-medium text-red-700 dark:text-red-400" data-testid="billing-over-limit">
+                      Over limit
+                    </span>
+                  )}
                   {resets && <span className={cn(subText, 'ml-auto')}>Resets {resets}</span>}
                 </div>
                 <div className="mt-2 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800">

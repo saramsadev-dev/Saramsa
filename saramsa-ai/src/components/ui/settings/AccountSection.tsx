@@ -7,7 +7,7 @@ import { requestPasswordReset } from '@/lib/auth';
 import { endpoints } from '@/lib/endpoints';
 import { useAuth } from '@/lib/useAuth';
 import { cn } from '@/components/ui/utils';
-import { Row, SectionTitle, btn, errorText, input, subText } from './ui';
+import { Row, SectionTitle, btn, btnPrimary, errorText, input, subText } from './ui';
 
 export function AccountSection() {
   const { user, refreshUser, logout } = useAuth();
@@ -15,7 +15,8 @@ export function AccountSection() {
   const [lastName, setLastName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reset, setReset] = useState<'idle' | 'sending' | 'sent'>('idle');
+  /** Password reset by email: ask first, then send, then confirm it went. */
+  const [reset, setReset] = useState<'idle' | 'confirm' | 'sending' | 'sent'>('idle');
 
   useEffect(() => {
     setFirstName(user?.firstName ?? '');
@@ -46,7 +47,7 @@ export function AccountSection() {
       await requestPasswordReset(user.email);
       setReset('sent');
     } catch (err) {
-      setReset('idle');
+      setReset('confirm');
       setError(err instanceof Error ? err.message : 'Could not send the reset link.');
     }
   };
@@ -95,12 +96,40 @@ export function AccountSection() {
           <div className="min-w-0 truncate text-sm text-zinc-800 dark:text-zinc-200">{user?.email}</div>
         </Row>
         <Row label="Password">
-          {reset === 'sent' && <div className={subText}>Reset link sent to your email</div>}
-          <div className="flex-1" />
-          {reset !== 'sent' && (
-            <button type="button" onClick={sendReset} disabled={reset === 'sending'} className={btn}>
-              {reset === 'sending' ? 'Sending…' : 'Change password'}
-            </button>
+          {reset === 'idle' && (
+            <>
+              <div className="flex-1" />
+              <button type="button" onClick={() => setReset('confirm')} className={btn}>
+                Email me a password reset link
+              </button>
+            </>
+          )}
+          {(reset === 'confirm' || reset === 'sending') && (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <div className="min-w-0 text-sm text-zinc-800 dark:text-zinc-200">
+                Send a reset link to <span className="font-medium">{user?.email}</span>?
+              </div>
+              <div className="flex-1" />
+              <button
+                type="button"
+                onClick={() => {
+                  setReset('idle');
+                  setError(null);
+                }}
+                disabled={reset === 'sending'}
+                className={btn}
+              >
+                Cancel
+              </button>
+              <button type="button" onClick={sendReset} disabled={reset === 'sending'} className={btnPrimary}>
+                {reset === 'sending' ? 'Sending…' : 'Send link'}
+              </button>
+            </div>
+          )}
+          {reset === 'sent' && (
+            <div role="status" className={subText}>
+              Reset link sent to {user?.email}. Follow it to choose a new password.
+            </div>
           )}
         </Row>
         <Row>
