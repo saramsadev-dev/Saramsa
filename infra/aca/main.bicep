@@ -91,6 +91,10 @@ param workerMaxReplicas int = 1
 param workerCpu string = '0.5'
 param workerMemory string = '1Gi'
 param workerSlots string = '10'
+@description('Seconds a worker replica gets between SIGTERM and SIGKILL when a deploy replaces it (Container Apps maximum: 600). The platform default of 30 kills in-flight Hatchet jobs.')
+@minValue(30)
+@maxValue(600)
+param workerTerminationGraceSeconds int = 600
 
 param webMinReplicas int = environmentName == 'production' ? 1 : 0
 param webMaxReplicas int = 2
@@ -414,6 +418,8 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
           ]
         }
       ]
+      // A deploy replaces the replica: give running jobs time to finish before SIGKILL.
+      terminationGracePeriodSeconds: workerTerminationGraceSeconds
       scale: {
         minReplicas: workerMinReplicas
         maxReplicas: workerMaxReplicas
