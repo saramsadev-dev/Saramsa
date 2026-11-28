@@ -18,6 +18,7 @@ export default defineConfig({
       '**/dist/**',
       '**/.next/**',
       'e2e/**',
+      'e2e-real/**', // the real-LLM Playwright smoke (npm run test:e2e:real)
     ],
     coverage: {
       // v8 is the built-in Node coverage provider; no extra dependency
