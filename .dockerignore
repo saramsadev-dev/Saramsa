@@ -2,12 +2,15 @@
 .git
 .gitignore
 
-# Python
-.venv
-venv
-__pycache__
-*.pyc
-*.pyo
+# Python (at any depth: a local backend/venv must never end up in an image)
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.env
+**/.env.*
 
 # Node
 **/node_modules
