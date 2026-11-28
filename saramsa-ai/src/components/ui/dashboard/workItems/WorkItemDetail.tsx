@@ -239,21 +239,42 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
   const readOnly = !canEdit || item.pushStatus === 'pushed' || item.status === 'dismissed';
   const shownCriteria = criteria.length > 0 ? criteria : [''];
 
+  /**
+   * Escape cancels an edit: put the field back to the saved value and leave it without saving.
+   * The blur that follows sees this flag and skips the save. Stopping propagation keeps the
+   * review's window-level Escape handler (close dialogs, blur) out of it.
+   */
+  const cancelling = useRef(false);
+  const cancelOnEscape = (revert: () => void) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Escape') return false;
+    e.preventDefault();
+    e.stopPropagation();
+    cancelling.current = true;
+    revert();
+    e.currentTarget.blur();
+    cancelling.current = false;
+    return true;
+  };
+
   const saveTitle = () => {
+    if (cancelling.current) return;
     const next = title.trim();
     if (!next) return setTitle(item.title);
     if (next !== item.title) void onSave({ title: next });
   };
   const saveDescription = () => {
+    if (cancelling.current) return;
     if (description !== item.description) void onSave({ description });
   };
   const saveCriteria = (e: React.FocusEvent) => {
+    if (cancelling.current) return;
     if (criteriaBox.current?.contains(e.relatedTarget as Node | null)) return;
     const next = joinCriteria(criteria);
     if (next !== joinCriteria(splitCriteria(item.acceptanceCriteria))) void onSave({ acceptanceCriteria: next });
   };
 
   const criteriaKey = (i: number) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (cancelOnEscape(() => setCriteria(splitCriteria(item.acceptanceCriteria)))(e)) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       setCriteria((c) => {
@@ -325,6 +346,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
         onChange={setTitle}
         onBlur={saveTitle}
         onKeyDown={(e) => {
+          if (cancelOnEscape(() => setTitle(item.title))(e)) return;
           if (e.key === 'Enter') {
             e.preventDefault();
             e.currentTarget.blur();
@@ -340,6 +362,9 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
         placeholder={readOnly ? '' : 'Add a description'}
         onChange={setDescription}
         onBlur={saveDescription}
+        onKeyDown={(e) => {
+          cancelOnEscape(() => setDescription(item.description))(e);
+        }}
         className="-mx-2 mt-1 px-2 py-1 text-[15px] leading-relaxed text-zinc-700 placeholder:text-zinc-500 dark:text-zinc-300 dark:placeholder:text-zinc-500"
       />
 
