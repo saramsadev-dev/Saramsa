@@ -105,6 +105,7 @@ def list_items(
     priority: str | None,
     limit: int,
     offset: int,
+    analysis_run_id: uuid.UUID | None = None,
 ) -> tuple[list[WorkItem], int]:
     where = [WorkItem.project_id == project_id]
     if status is None:
@@ -115,6 +116,11 @@ def list_items(
         where.append(WorkItem.feature_key == feature_key)
     if user_story_id is not None:
         where.append(WorkItem.user_story_id == user_story_id)
+    if analysis_run_id is not None:
+        # Every generation (user story) made from that run, not only the newest.
+        where.append(
+            WorkItem.user_story_id.in_(select(UserStory.id).where(UserStory.analysis_run_id == analysis_run_id))
+        )
     if priority is not None:
         where.append(WorkItem.priority == priority)
     total = session.scalar(select(func.count()).select_from(WorkItem).where(*where)) or 0

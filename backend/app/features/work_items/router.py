@@ -92,13 +92,14 @@ def list_items(
     status_: Annotated[ReviewStatus | None, Query(alias="status")] = None,
     feature_key: Annotated[str | None, Query(alias="featureKey", max_length=100)] = None,
     user_story_id: Annotated[uuid.UUID | None, Query(alias="userStoryId")] = None,
+    analysis_run_id: Annotated[uuid.UUID | None, Query(alias="analysisRunId")] = None,
     priority: Priority | None = None,
     limit: Limit = 50,
     offset: Offset = 0,
 ):
     return service.list_items(
         session, ctx, status=status_, feature_key=feature_key, user_story_id=user_story_id,
-        priority=priority, limit=limit, offset=offset,
+        priority=priority, limit=limit, offset=offset, analysis_run_id=analysis_run_id,
     )
 
 

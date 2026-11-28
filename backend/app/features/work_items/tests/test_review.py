@@ -199,6 +199,29 @@ def test_filters_by_feature_and_priority_order(wi):
     assert priorities == sorted(priorities, key=ranks.__getitem__)
 
 
+def test_filters_by_analysis_run_across_its_generations(wi):
+    first = wi.generated()
+    run_items = wi.items(analysisRunId=wi.run["id"])
+    assert run_items["total"] == wi.items()["total"] > 0
+    assert {i["userStoryId"] for i in run_items["items"]} == {first["id"]}
+
+    # A second analysis run and its own generation: each run's filter sees only its items.
+    resp = wi.setup.start(wi.setup.paste(items=[{"text": t} for t in ("Refunds take weeks", "Search is broken")]))
+    assert resp.status_code == 202, resp.text
+    other_run = resp.json()
+    other = wi.generate(run_id=other_run["id"])
+    assert other.status_code == 202, other.text
+    other_items = wi.items(analysisRunId=other_run["id"])
+    assert {i["userStoryId"] for i in other_items["items"]} <= {other.json()["id"]}
+    assert set(_ids(other_items)).isdisjoint(_ids(wi.items(analysisRunId=wi.run["id"])))
+    assert wi.items(analysisRunId=wi.run["id"])["total"] == run_items["total"]
+
+    # An unknown run has no items; a malformed id is a validation error.
+    assert wi.items(analysisRunId="00000000-0000-0000-0000-000000000000")["total"] == 0
+    bad = wi.client.get(f"{wi.url}/work-items", headers=wi.headers(), params={"analysisRunId": "nope"})
+    assert bad.status_code == 422
+
+
 def test_quality_rules_and_quality_check(wi):
     wi.generated()
     item_id = _ids(wi.items())[0]

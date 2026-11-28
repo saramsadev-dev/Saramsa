@@ -311,11 +311,12 @@ def list_items(
     priority: str | None,
     limit: int,
     offset: int,
+    analysis_run_id: uuid.UUID | None = None,
 ) -> dict:
     now = utcnow()
     rows, total = repo.list_items(
         session, ctx.id, now=now, status=status, feature_key=feature_key, user_story_id=user_story_id,
-        priority=priority, limit=limit, offset=offset,
+        priority=priority, limit=limit, offset=offset, analysis_run_id=analysis_run_id,
     )
     return {"items": [_item_out(i, now) for i in rows], "total": total, "limit": limit, "offset": offset}
 
