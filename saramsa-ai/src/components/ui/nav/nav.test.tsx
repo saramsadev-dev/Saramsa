@@ -10,10 +10,9 @@ vi.mock('next-themes', () => ({
   useTheme: () => ({ theme: 'dark', setTheme: vi.fn() }),
 }))
 
-import { encryptProjectId } from '@/lib/encryption'
 import type { User } from '@/lib/auth'
 import type { UsageSummary } from '@/lib/billingService'
-import { projectIdFromPath } from './project-switcher'
+import { projectIdFromPath } from '@/lib/projectRoutes'
 import { UsageRing } from './usage-ring'
 import { AccountMenu } from './account-menu'
 
@@ -26,7 +25,8 @@ describe('navbar', () => {
   test('the project crumb only appears inside a /projects/{id}/... route', () => {
     expect(projectIdFromPath('/projects')).toBeNull()
     expect(projectIdFromPath('/settings')).toBeNull()
-    expect(projectIdFromPath(`/projects/${encryptProjectId('p1')}/dashboard/`)).toBe('p1')
+    const id = '11d1d1ff-ec5a-4c7f-8b87-7a04d16a4c09'
+    expect(projectIdFromPath(`/projects/${id}/dashboard/`)).toBe(id)
   })
 
   test('the usage ring turns orange at 80%', () => {

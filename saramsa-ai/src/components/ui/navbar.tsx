@@ -7,7 +7,8 @@ import { shouldShowNavbar } from "@/lib/auth-pages";
 import { BrandLogo } from "./brand-logo";
 import { AccountMenu } from "./nav/account-menu";
 import { AnalysesMenu } from "./nav/analyses-menu";
-import { ProjectSwitcher, projectIdFromPath } from "./nav/project-switcher";
+import { ProjectSwitcher } from "./nav/project-switcher";
+import { projectIdFromPath } from "@/lib/projectRoutes";
 import { UsageRing, useUsage } from "./nav/usage-ring";
 import { WorkspaceSwitcher } from "./nav/workspace-switcher";
 

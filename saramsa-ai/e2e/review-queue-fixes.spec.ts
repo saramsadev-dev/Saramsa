@@ -117,8 +117,7 @@ async function setup(page: Page, onMerge?: (body: any) => void) {
     { name: 'saramsa_access_token', value: ACCESS_TOKEN, url: 'http://localhost:3001' },
   ])
 
-  // The route segment is normally an encrypted project id, but the page falls
-  // back to using the raw segment when it isn't valid ciphertext.
+  // The route segment is the plain project UUID.
   await page.goto(`/projects/${PROJECT_ID}/review/`)
   await expect(page.getByRole('heading', { level: 1, name: 'User Stories' })).toBeVisible()
   await expect(page.getByText('Candidate 1 —', { exact: false })).toBeVisible()

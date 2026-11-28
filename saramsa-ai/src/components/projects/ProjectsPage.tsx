@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
 import { cn } from '@/components/ui/utils';
 import { getApiErrorMessage } from '@/lib/apiRequest';
-import { encryptProjectId } from '@/lib/encryption';
+import { projectHref } from '@/lib/projectRoutes';
 import type { WorkProvider } from '@/lib/providers';
 import { listIntegrationAccounts } from '@/store/features/integrations/integrationsSlice';
 import { markProjectViewed } from '@/store/features/projects/projectsSlice';
@@ -129,13 +129,7 @@ export function ProjectsPage() {
 
   const openProject = (project: ApiProject) => {
     markProjectViewed(project.id);
-    let id = project.id;
-    try {
-      id = encryptProjectId(project.id);
-    } catch {
-      // Falls back to the plain id, which the project routes also accept.
-    }
-    router.push(`/projects/${id}/dashboard/`);
+    router.push(projectHref(project.id));
   };
 
   const removeProject = async (project: ApiProject) => {

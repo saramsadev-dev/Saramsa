@@ -7,24 +7,11 @@ import { FloatingPanel } from '@/components/ui/floating-panel';
 import { cn } from '@/components/ui/utils';
 import { getProject, listRecentProjects } from '@/components/projects/projectsApi';
 import { TRACKERS, isTracker } from '@/components/projects/trackers';
-import { decryptProjectId, encryptProjectId } from '@/lib/encryption';
+import { projectHref } from '@/lib/projectRoutes';
 import { markProjectViewed } from '@/store/features/projects/projectsSlice';
 import type { ApiProject } from '@/types/api';
 import { Chevron } from './chevron';
 import { crumbButton, menuDivider, menuItem, menuLabel, menuPanel } from './menu';
-
-/** The project id in a `/projects/{id}/...` route, decrypted; null outside a project. */
-export function projectIdFromPath(pathname: string | null): string | null {
-  const match = pathname?.match(/^\/projects\/([^/]+)/);
-  if (!match) return null;
-  const segment = decodeURIComponent(match[1]);
-  try {
-    return decryptProjectId(segment);
-  } catch {
-    // Project routes also accept the plain id.
-    return segment;
-  }
-}
 
 function TrackerMark({ project }: { project: ApiProject }) {
   const provider = project.externalLinks[0]?.provider;
@@ -67,13 +54,7 @@ export function ProjectSwitcher({ projectId }: { projectId: string }) {
     setOpen(false);
     if (project.id === projectId) return;
     markProjectViewed(project.id);
-    let id = project.id;
-    try {
-      id = encryptProjectId(project.id);
-    } catch {
-      // Falls back to the plain id, which the project routes also accept.
-    }
-    router.push(`/projects/${id}/dashboard/`);
+    router.push(projectHref(project.id));
   };
 
   const go = (href: string) => {

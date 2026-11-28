@@ -1,6 +1,6 @@
 import { apiRequest } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
-import { encryptProjectId } from '@/lib/encryption';
+import { projectHref } from '@/lib/projectRoutes';
 import type { AnalysisRunStatus } from '@/types/api';
 
 /** Fired on `window` when an analysis run was started, so the navbar's analyses menu refreshes. */
@@ -32,13 +32,7 @@ export async function getAnalysisActivity(): Promise<AnalysisActivity> {
 
 /** The project page with the run selected. */
 export function runHref(run: Pick<RunActivity, 'projectId' | 'runId'>): string {
-  let id = run.projectId;
-  try {
-    id = encryptProjectId(run.projectId);
-  } catch {
-    // Falls back to the plain id, which the project routes also accept.
-  }
-  return `/projects/${id}/dashboard/?analysisId=${encodeURIComponent(run.runId)}`;
+  return projectHref(run.projectId, { analysisId: run.runId });
 }
 
 export type FinishedNotice = {

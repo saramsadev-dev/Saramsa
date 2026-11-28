@@ -12,10 +12,7 @@ import {
 import { clearAnalysisData } from "@/store/features/analysis/analysisSlice";
 import { clearCurrentProjectUserStories } from "@/store/features/userStories/userStoriesSlice";
 import { DashboardComponent } from "@/components/ui/dashboard/Dashboard";
-import {
-  decryptProjectId,
-  isValidEncryptedId,
-} from "@/lib/encryption";
+import { isLegacyProjectSegment, resolveLegacyProjectSegment } from "@/lib/projectRoutes";
 import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 
@@ -41,32 +38,44 @@ export default function ProjectDashboardPage() {
   const initializedProjectRef = useRef<string | null>(null);
   const hasFetchedProjectsRef = useRef(false);
 
-  // Decrypt project ID from URL params
+  // The route segment is the project UUID. Old bookmarks carry an id from the
+  // retired encrypted-URL scheme: decode it and replace the URL with the
+  // canonical one, keeping the query string.
   useEffect(() => {
-    const encryptedId = params.id as string;
-
-    if (!encryptedId) {
+    const raw = params.id as string;
+    if (!raw) {
       setDecryptionError("No project ID provided");
       return;
     }
-
+    let segment = raw;
     try {
-      // Try to decrypt the ID
-      if (isValidEncryptedId(encryptedId)) {
-        const decryptedId = decryptProjectId(encryptedId);
-        setProjectId(decryptedId);
-        setDecryptionError(null);
-      } else {
-        // If decryption fails, treat as plain ID (fallback for development)
-        console.warn("Using unencrypted project ID as fallback");
-        setProjectId(encryptedId);
-        setDecryptionError(null);
-      }
-    } catch (error) {
-      console.error("Failed to decrypt project ID:", error);
-      setDecryptionError("Invalid project ID");
+      segment = decodeURIComponent(raw);
+    } catch {
+      // Keep the raw segment when it isn't valid percent-encoding.
     }
-  }, [params.id]);
+
+    if (!isLegacyProjectSegment(segment)) {
+      setProjectId(segment);
+      setDecryptionError(null);
+      return;
+    }
+
+    let cancelled = false;
+    resolveLegacyProjectSegment(segment).then((id) => {
+      if (cancelled) return;
+      if (!id) {
+        setDecryptionError("Invalid project ID");
+        return;
+      }
+      const query = searchParams.toString();
+      router.replace(`/projects/${encodeURIComponent(id)}/dashboard/${query ? `?${query}` : ""}`);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // searchParams is only read when redirecting; the route segment drives this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.id, router]);
 
   // Fetch projects if not already loaded
   useEffect(() => {
