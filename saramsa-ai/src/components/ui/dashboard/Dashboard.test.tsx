@@ -27,8 +27,12 @@ vi.mock('@/lib/apiRequest', () => ({
 }));
 
 vi.mock('./ProjectSettings', () => ({
-  ProjectSettings: ({ initialSection }: { initialSection?: string }) => (
-    <div data-testid="project-settings" data-section={initialSection ?? ''} />
+  ProjectSettings: ({ initialSection, onSectionChange }: { initialSection?: string; onSectionChange?: (s: string) => void }) => (
+    <div data-testid="project-settings" data-section={initialSection ?? ''}>
+      <button type="button" onClick={() => onSectionChange?.('sources')}>
+        Open sources
+      </button>
+    </div>
   ),
   parseSettingsSection: (raw: string | null) => (raw === 'sources' || raw === 'tool' ? raw : null),
 }));
@@ -162,6 +166,15 @@ describe('Dashboard on an empty project', () => {
 
     await user.click(screen.getByRole('button', { name: /Analyses/ }));
     expect(await screen.findByTestId('new-analysis')).toBeInTheDocument();
+  });
+
+  test('a settings section click goes into the URL', async () => {
+    const user = userEvent.setup();
+    renderDashboard({ initialTab: 'settings' });
+    await user.click(await screen.findByRole('button', { name: 'Open sources' }));
+    await waitFor(() =>
+      expect(replaceMock).toHaveBeenLastCalledWith('/projects/p1/dashboard/?tab=settings&section=sources', { scroll: false }),
+    );
   });
 
   test('an explicit ?tab=settings is kept', async () => {

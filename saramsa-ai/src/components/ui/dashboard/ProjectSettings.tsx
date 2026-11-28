@@ -55,7 +55,16 @@ const SOURCES_HREF = '/settings?tab=sources';
  * else on General. A changed `initialSection` prop switches the section. Sections the user can't see
  * (Quality rules for non-admins, Danger zone without delete rights) fall back to General.
  */
-export function ProjectSettings({ projectId, initialSection }: { projectId: string; initialSection?: SettingsSection }) {
+export function ProjectSettings({
+  projectId,
+  initialSection,
+  onSectionChange,
+}: {
+  projectId: string;
+  initialSection?: SettingsSection;
+  /** Called when the user opens a section, so the page can keep it in the URL (`?section=`). */
+  onSectionChange?: (section: SettingsSection) => void;
+}) {
   const dispatch = useDispatch<AppDispatch>();
   const searchParams = useSearchParams();
   const requested = initialSection ?? parseSettingsSection(searchParams?.get('section')) ?? 'general';
@@ -112,7 +121,10 @@ export function ProjectSettings({ projectId, initialSection }: { projectId: stri
               key={n.key}
               type="button"
               aria-current={on ? 'page' : undefined}
-              onClick={() => setSection(n.key)}
+              onClick={() => {
+                setSection(n.key);
+                onSectionChange?.(n.key);
+              }}
               className={cn(
                 'shrink-0 rounded-lg px-3 py-[7px] text-left text-sm whitespace-nowrap transition',
                 on

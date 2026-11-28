@@ -266,6 +266,22 @@ describe('UserStoriesTab', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: /Snoozed 1/ })).toBeInTheDocument());
   });
 
+  test('snoozing an approved story says it is no longer approved, and Undo re-approves it', async () => {
+    const user = userEvent.setup();
+    const approved = wi({ id: 'a', title: 'Fix refunds', priority: 'critical', status: 'approved' });
+    api.listAllWorkItems.mockResolvedValue([approved, ITEMS[1]]);
+    api.snoozeWorkItem.mockResolvedValue({ ...approved, status: 'snoozed', snoozedUntil: '2026-12-05T00:00:00Z' });
+    api.approveWorkItem.mockResolvedValue(approved);
+    renderTab();
+    await screen.findByRole('option', { name: /Fix refunds/ });
+    await user.click(await screen.findByRole('button', { name: /^Snooze/ }));
+    await user.click(await screen.findByRole('menuitem', { name: '7 days' }));
+    expect(await screen.findByText('Snoozed for 7 days; no longer approved')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(api.approveWorkItem).toHaveBeenCalledWith('p1', 'a'));
+    expect(api.reopenWorkItem).not.toHaveBeenCalled();
+  });
+
   test('All analyses shows the review queue: stats, filters, project-wide list', async () => {
     renderTab({ initialScope: 'all' });
     expect(await screen.findByRole('option', { name: /Fix refunds/ })).toBeInTheDocument();
@@ -275,6 +291,46 @@ describe('UserStoriesTab', () => {
     expect(screen.getByRole('combobox', { name: 'Filter by status' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Approve all/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Merge into…' })).toBeDisabled();
+  });
+
+  test('a deep link opened before the analysis is known switches to that analysis once it arrives', async () => {
+    const store = configureStore({ reducer: rootReducer, middleware: (g) => g({ serializableCheck: false }) });
+    const tab = (runId: string | null) => (
+      <Provider store={store}>
+        <UserStoriesTab projectId="p1" project={project(true)} analysisRunId={runId} canEdit featureNames={{ refunds: 'Refunds' }} />
+      </Provider>
+    );
+    const { rerender } = render(tab(null));
+    expect(await screen.findByRole('tab', { name: 'All analyses' })).toHaveAttribute('aria-selected', 'true');
+    rerender(tab('run1'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'This analysis' })).toHaveAttribute('aria-selected', 'true'));
+    expect(await screen.findByRole('button', { name: 'More actions' })).toBeInTheDocument();
+    await waitFor(() => expect(api.listAllWorkItems).toHaveBeenCalledWith('p1', { analysisRunId: 'run1' }));
+  });
+
+  test('an explicit ?scope=all stays on All analyses when the analysis arrives', async () => {
+    const store = configureStore({ reducer: rootReducer, middleware: (g) => g({ serializableCheck: false }) });
+    const tab = (runId: string | null) => (
+      <Provider store={store}>
+        <UserStoriesTab projectId="p1" project={project(true)} analysisRunId={runId} canEdit featureNames={{}} initialScope="all" />
+      </Provider>
+    );
+    const { rerender } = render(tab(null));
+    rerender(tab('run1'));
+    expect(await screen.findByRole('option', { name: /Fix refunds/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'All analyses' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Regenerate asks the API to regenerate', async () => {
+    const user = userEvent.setup();
+    api.startGeneration.mockResolvedValue({ id: 's2', status: 'queued' });
+    api.waitForUserStory.mockResolvedValue({ id: 's2', status: 'completed' });
+    renderTab();
+    await screen.findByRole('option', { name: /Fix refunds/ });
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Regenerate user stories/ }));
+    await user.click(screen.getByRole('button', { name: 'Regenerate' }));
+    await waitFor(() => expect(api.startGeneration).toHaveBeenCalledWith('p1', 'run1', { regenerate: true }));
   });
 
   test('an analysis without a generation offers Generate user stories', async () => {
@@ -289,6 +345,6 @@ describe('UserStoriesTab', () => {
     await screen.findByRole('option', { name: /Fix refunds/ });
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Push/ })).not.toBeInTheDocument();
-    expect(screen.getByText('You can view user stories in this project.')).toBeInTheDocument();
+    expect(await screen.findByText('You can view user stories in this project.')).toBeInTheDocument();
   });
 });

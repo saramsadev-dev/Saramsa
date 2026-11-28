@@ -71,10 +71,10 @@ function Box({ state }: { state: 'on' | 'off' | 'mixed' }) {
     >
       {state === 'on' && (
         <svg width="10" height="10" viewBox="0 0 10 10">
-          <path d="m2 5 2 2 4-4" stroke="#140a02" strokeWidth="1.7" fill="none" />
+          <path d="m2 5 2 2 4-4" stroke="#ffffff" strokeWidth="1.7" fill="none" />
         </svg>
       )}
-      {state === 'mixed' && <span className="h-[1.5px] w-2 bg-[#140a02]" />}
+      {state === 'mixed' && <span className="h-[1.5px] w-2 bg-white" />}
     </span>
   );
 }
@@ -190,6 +190,14 @@ export function UserStoriesTab({
 
   // ── scope & list ──────────────────────────────────────────────────────
   const [scope, setScope] = useState<StoryScope>(initialScope ?? (analysisRunId ? 'analysis' : 'all'));
+  /** Set once the scope comes from the URL (`?scope=`) or the user; until then it follows the analysis. */
+  const scopeChosenRef = useRef(!!initialScope);
+  // On a deep link or reload the analysis is often not known yet at mount, so the tab starts on
+  // "All analyses"; once the analysis arrives, show its stories (and Regenerate) unless the URL
+  // asked for all analyses.
+  useEffect(() => {
+    if (analysisRunId && !scopeChosenRef.current) setScope('analysis');
+  }, [analysisRunId]);
   const [filters, setFilters] = useState<QueueFilters>({});
   const list = useStoryList({ projectId, scope, analysisRunId, filters: scope === 'all' ? filters : undefined, isGenerating });
   const { items, merge: mergeList, drop: dropList } = list;
@@ -269,7 +277,8 @@ export function UserStoriesTab({
   const generate = async () => {
     if (!analysisRunId) return;
     setConfirmRegenerate(false);
-    const action = await dispatch(generateUserStories({ projectId, analysisRunId }));
+    // Generating again for an analysis that already has stories must say so: the API answers 409 otherwise.
+    const action = await dispatch(generateUserStories({ projectId, analysisRunId, regenerate: hasCompletedGeneration }));
     if (generateUserStories.fulfilled.match(action)) {
       setQuotaHit(null);
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('usage-updated'));
@@ -391,6 +400,7 @@ export function UserStoriesTab({
 
   const switchScope = (next: StoryScope) => {
     if (next === scope) return;
+    scopeChosenRef.current = true;
     setScope(next);
     setTicked(new Set());
     setFilter('todo');
@@ -477,11 +487,27 @@ export function UserStoriesTab({
     const next = neighbourOf(item.id);
     setBusy(true);
     try {
+      // A story has one review status: snoozing an approved story withdraws the approval (it counts
+      // as snoozed, not approved, and comes back for review when the snooze ends). Undo restores it
+      // exactly, approval included.
+      const wasApproved = item.status === 'approved';
       merge([await workItemsApi.snoozeWorkItem(projectId, item.id, days)]);
       setStatsKey((k) => k + 1);
       select(next?.id ?? null);
-      showToast(`Snoozed for ${days} days`, async () => {
-        if (await putBack([item.id])) {
+      showToast(wasApproved ? `Snoozed for ${days} days; no longer approved` : `Snoozed for ${days} days`, async () => {
+        let restored = false;
+        if (wasApproved) {
+          try {
+            merge([await workItemsApi.approveWorkItem(projectId, item.id)]);
+            setStatsKey((k) => k + 1);
+            restored = true;
+          } catch (err) {
+            showToast(getApiErrorMessage(err, 'Could not put it back.'));
+          }
+        } else {
+          restored = await putBack([item.id]);
+        }
+        if (restored) {
           setFilter('todo');
           select(item.id);
         }
@@ -667,7 +693,11 @@ export function UserStoriesTab({
     [runData, analysisRunId],
   );
   const insightsFor = (item: WorkItem) =>
-    getRelatedInsightsForWorkItem(insights, { id: item.id, title: item.title, description: item.description, tags: item.tags, featureArea: featureOf(item) }, 2)
+    getRelatedInsightsForWorkItem(
+      insights,
+      { id: item.id, title: item.title, description: item.description, tags: item.tags, featureArea: featureOf(item), type: item.type },
+      2,
+    )
       .filter((m) => m.score >= 2)
       .map((m) => m.item);
 
@@ -724,7 +754,7 @@ export function UserStoriesTab({
             </div>
           </div>
           <div className="flex-1" />
-          <div role="tablist" aria-label="Scope" className="grid grid-cols-2 rounded-lg bg-zinc-200/70 p-1 text-[13px] dark:bg-zinc-900">
+          <div role="tablist" aria-label="Scope" className="grid grid-cols-2 rounded-xl bg-secondary/60 p-1 text-[13px]">
             {(
               [
                 ['analysis', 'This analysis'],
@@ -738,10 +768,8 @@ export function UserStoriesTab({
                 aria-selected={scope === key}
                 disabled={key === 'analysis' && !analysisRunId}
                 onClick={() => switchScope(key)}
-                className={`rounded-md px-3 py-1 transition disabled:opacity-50 ${
-                  scope === key
-                    ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                className={`rounded-lg px-3 py-1 font-medium transition-all duration-200 disabled:opacity-50 ${
+                  scope === key ? 'bg-background/90 text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {label}

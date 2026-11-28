@@ -88,9 +88,8 @@ function timeAgo(iso: string | null | undefined): string {
 }
 
 const secondaryButton =
-  'h-9 rounded-lg px-4 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 disabled:opacity-60 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
-const linkButton =
-  'text-zinc-800 underline underline-offset-2 hover:text-zinc-950 disabled:opacity-60 dark:text-zinc-200 dark:hover:text-white';
+  'h-9 rounded-lg border border-border/70 px-4 text-sm font-medium text-foreground transition hover:bg-secondary/60 disabled:opacity-60';
+const linkButton = 'text-foreground underline underline-offset-2 hover:text-saramsa-brand disabled:opacity-60';
 
 /**
  * The project page: a sidebar (project name, Project settings gear, "+ New analysis", the
@@ -507,12 +506,12 @@ export function DashboardComponent({
     const waiting = currentTaskStatus === 'uploading' && isAnalyzingPlaceholder(selectedAnalysisId) ? 'Uploading the file…' : 'Starting the analysis…';
     return (
       <div data-state="running">
-        <div className="text-[15px] text-zinc-900 dark:text-zinc-100">Analysing {selectedEntry?.file_name || runName}</div>
-        <div className="mt-1 text-sm text-zinc-500" aria-live="polite">
-          {progressText ?? waiting} You can leave this page.
+        <div className="text-base font-semibold text-foreground">Analysing {selectedEntry?.file_name || runName}</div>
+        <div className="mt-1 text-sm text-muted-foreground" aria-live="polite">
+          {progressText ? `${progressText} · You can leave this page.` : `${waiting} You can leave this page.`}
         </div>
         <div
-          className="mt-5 h-1 w-80 max-w-full overflow-hidden rounded-sm bg-zinc-200 dark:bg-zinc-800"
+          className="mt-5 h-1.5 w-80 max-w-full overflow-hidden rounded-full bg-secondary"
           role="progressbar"
           aria-label="Analysis progress"
           aria-valuemin={0}
@@ -520,16 +519,16 @@ export function DashboardComponent({
           aria-valuenow={pct ?? undefined}
         >
           {pct !== null ? (
-            <span className="block h-full bg-orange-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+            <span className="block h-full bg-saramsa-brand transition-[width] duration-500" style={{ width: `${pct}%` }} />
           ) : (
-            <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-orange-500" />
+            <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-saramsa-brand" />
           )}
         </div>
         {selectedEntry?.task_id && canEdit && (
           <button
             type="button"
             onClick={() => void handleCancelTask(selectedEntry.id, selectedEntry.task_id!)}
-            className="mt-5 text-sm text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
+            className="mt-5 text-sm text-muted-foreground transition hover:text-foreground"
           >
             Cancel
           </button>
@@ -544,10 +543,10 @@ export function DashboardComponent({
       const failed = selectedEntry!.status === HISTORY_STATUS.FAILED;
       return (
         <div className={`p-5 ${card}`}>
-          <div className="text-sm text-zinc-900 dark:text-zinc-100">
+          <div className="text-sm font-medium text-foreground">
             {failed ? 'This analysis stopped before it finished.' : 'This analysis was cancelled.'}
           </div>
-          {failed && shownData?.error && <div className="mt-1 text-sm text-zinc-500">{shownData.error}</div>}
+          {failed && shownData?.error && <div className="mt-1 text-sm text-muted-foreground">{shownData.error}</div>}
           {canEdit && (
             <button type="button" disabled={retrying} onClick={() => void handleRetry(selectedEntry!.id)} className={`mt-4 ${secondaryButton}`}>
               {retrying ? 'Retrying…' : 'Retry'}
@@ -559,8 +558,8 @@ export function DashboardComponent({
     if (isLoadingRun || !shownData || !selectedRun || selectedRun.id !== shownData.id) {
       return (
         <div className="space-y-4" aria-busy="true">
-          <div className="h-[84px] animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />
-          <div className="h-64 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />
+          <div className="h-[84px] animate-pulse rounded-2xl border border-border/60 bg-secondary/40" />
+          <div className="h-64 animate-pulse rounded-2xl border border-border/60 bg-secondary/30" />
         </div>
       );
     }
@@ -578,41 +577,52 @@ export function DashboardComponent({
     if (skippedAll > 0) {
       return (
         <div className={`p-5 text-sm ${card}`} data-empty-state="not-feedback">
-          <div className="text-zinc-900 dark:text-zinc-100">Nothing to analyse in this file.</div>
-          <div className="mt-1 text-zinc-500">
+          <div className="font-medium text-foreground">Nothing to analyse in this file.</div>
+          <div className="mt-1 text-muted-foreground">
             All {skippedAll.toLocaleString('en-US')} {skippedAll === 1 ? 'line was' : 'lines were'} skipped as not
             customer feedback (bot messages, auto-replies, bare thanks and the like).
           </div>
         </div>
       );
     }
-    return <div className={`p-5 text-sm text-zinc-500 ${card}`}>No comment in this analysis could be analysed.</div>;
+    return <div className={`p-5 text-sm text-muted-foreground ${card}`}>No comment in this analysis could be analysed.</div>;
   };
 
+  // The original Insights | User stories switcher.
   const switcherClass = (on: boolean) =>
-    `h-8 rounded-md px-3 text-sm transition ${
-      on
-        ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-zinc-700'
-        : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
+    `rounded-lg px-4 py-1.5 text-sm font-medium transition-all duration-200 ${
+      on ? 'bg-background/90 text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
     }`;
 
   const renderAnalysis = () => {
     const viewTab = tab === 'user-stories' ? 'user-stories' : 'insights';
     const finishedAt = shownData && !isRunning ? shownData.completedAt ?? shownData.createdAt : null;
+    // A stopped run did not "analyse" anything: its header says how it ended.
+    const endedVerb =
+      selectedEntry?.status === HISTORY_STATUS.CANCELLED
+        ? 'Cancelled'
+        : selectedEntry?.status === HISTORY_STATUS.FAILED
+          ? 'Failed'
+          : 'Analysed';
+    const endedAt = finishedAt ?? (endedVerb !== 'Analysed' ? selectedEntry?.analysis_date ?? null : null);
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-2.5 sm:px-8 dark:border-zinc-800">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/40 px-4 py-2.5 sm:px-8">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
             {selectedEntry || shownData ? (
               <>
-                <h1 className="truncate text-[15px] text-zinc-900 dark:text-zinc-100">{runName}</h1>
-                {finishedAt && <span className="text-xs text-zinc-500">Analysed {timeAgo(finishedAt)}</span>}
+                <h1 className="truncate text-base font-semibold text-foreground">{runName}</h1>
+                {endedAt && (
+                  <span className="text-xs text-muted-foreground">
+                    {endedVerb} {timeAgo(endedAt)}
+                  </span>
+                )}
               </>
             ) : (
-              <span className="h-5 w-48 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />
+              <span className="h-5 w-48 animate-pulse rounded bg-secondary/50" />
             )}
           </div>
-          <div role="tablist" aria-label="Analysis" className="flex shrink-0 gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900">
+          <div role="tablist" aria-label="Analysis" className="flex shrink-0 rounded-xl bg-secondary/60 p-1">
             <button
               type="button"
               role="tab"
@@ -637,7 +647,7 @@ export function DashboardComponent({
         {(fetchError || storyGenerationNotice || shownData?.status === 'partial') && (
           <div className="shrink-0 space-y-3 px-4 pt-4 sm:px-8">
             {fetchError && (
-              <div className="flex items-start gap-3 text-sm text-red-600 dark:text-red-400" role="alert">
+              <div className="flex items-start gap-3 text-sm text-destructive" role="alert">
                 <span className="flex-1">{fetchError}</span>
                 <button
                   type="button"
@@ -645,7 +655,7 @@ export function DashboardComponent({
                     setTopError(null);
                     dispatch(clearError());
                   }}
-                  className="shrink-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
                 >
                   Dismiss
                 </button>
@@ -659,19 +669,19 @@ export function DashboardComponent({
                   onDismiss={() => dispatch(setStoryGenerationNoticeAction(null))}
                 />
               ) : (
-                <div className="flex items-start gap-3 text-sm text-zinc-600 dark:text-zinc-400" role="status">
+                <div className="flex items-start gap-3 text-sm text-muted-foreground" role="status">
                   <span className="flex-1">User stories were not generated: {storyGenerationNotice.message}</span>
                   <button
                     type="button"
                     onClick={() => dispatch(setStoryGenerationNoticeAction(null))}
-                    className="shrink-0 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
                   >
                     Dismiss
                   </button>
                 </div>
               ))}
             {shownData?.status === 'partial' && !isRunning && (
-              <div className="flex flex-wrap items-center gap-x-3 text-sm text-zinc-500" data-banner="partial">
+              <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground" data-banner="partial">
                 Some comments could not be analysed.
                 {canEdit && (
                   <button type="button" disabled={retrying} onClick={() => void handleRetry(shownData.id)} className={linkButton}>
@@ -699,7 +709,7 @@ export function DashboardComponent({
               initialWorkItemId={storiesTarget.workItemId}
             />
             ) : (
-              <div className="m-8 h-64 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" aria-busy="true" />
+              <div className="m-8 h-64 animate-pulse rounded-2xl border border-border/60 bg-secondary/30" aria-busy="true" />
             )}
           </div>
         )}
@@ -711,19 +721,19 @@ export function DashboardComponent({
     const section = parseSettingsSection(searchParams.get('section')) ?? settingsSection;
     return (
       <div className="relative flex h-full flex-col overflow-hidden bg-background">
-        <div className="flex h-12 shrink-0 items-center gap-3 border-b border-zinc-200 px-4 sm:px-6 dark:border-zinc-800">
+        <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border/40 px-4 sm:px-6">
           <button
             type="button"
             onClick={() => chooseTab(noRuns ? 'new' : lastAnalysisTab)}
-            className="text-sm text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
+            className="text-sm text-muted-foreground transition hover:text-foreground"
           >
             ← Analyses
           </button>
-          <span className="text-zinc-300 dark:text-zinc-700" aria-hidden="true">/</span>
-          <h1 className="truncate text-sm text-zinc-900 dark:text-zinc-100">Project settings</h1>
+          <span className="text-muted-foreground/50" aria-hidden="true">/</span>
+          <h1 className="truncate text-sm font-semibold text-foreground">Project settings</h1>
         </div>
         <div className="min-h-0 flex-1">
-          <ProjectSettings key={section ?? 'default'} projectId={projectId} initialSection={section} />
+          <ProjectSettings projectId={projectId} initialSection={section} onSectionChange={setSettingsSection} />
         </div>
       </div>
     );

@@ -62,7 +62,7 @@ function serve(role: string, extra: Route = () => undefined) {
   })
 }
 
-function renderSettings(props: { initialSection?: Parameters<typeof ProjectSettings>[0]['initialSection'] } = {}) {
+function renderSettings(props: Partial<Parameters<typeof ProjectSettings>[0]> = {}) {
   const store = configureStore({ reducer: rootReducer, middleware: (g) => g({ serializableCheck: false }) })
   return render(
     <Provider store={store}>
@@ -100,6 +100,17 @@ describe('ProjectSettings', () => {
     query = new URLSearchParams('section=members')
     serve('admin')
     renderSettings({ initialSection: 'sources' })
+    expect(await screen.findByRole('heading', { name: 'Feedback sources' })).toBeInTheDocument()
+  })
+
+  test('opening a section reports it, so the page can put it in the URL', async () => {
+    serve('admin')
+    const onSectionChange = vi.fn()
+    const user = userEvent.setup()
+    renderSettings({ onSectionChange })
+    await screen.findByRole('heading', { name: 'General' })
+    await user.click(navButton('Feedback sources'))
+    expect(onSectionChange).toHaveBeenCalledWith('sources')
     expect(await screen.findByRole('heading', { name: 'Feedback sources' })).toBeInTheDocument()
   })
 
