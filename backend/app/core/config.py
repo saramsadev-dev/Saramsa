@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     # JSON object {"model": {"input_per_1k": "...", "output_per_1k": "...", ...}}
     llm_pricing_json: str = ""
     llm_pricing_version: str = ""
+    # Opt-in deep probe GET /health/llm: one tiny real completion. Disabled (404) while empty;
+    # callers send the value in the X-Health-Token header. Results are reused for
+    # HEALTH_LLM_CACHE_SECONDS so a probe loop cannot run up a bill.
+    health_llm_token: str = ""
+    health_llm_cache_seconds: float = Field(60.0, ge=0)
 
     # Stripe (billing). Empty keys disable the Stripe endpoints (503 billing_not_configured).
     stripe_secret_key: str = ""
