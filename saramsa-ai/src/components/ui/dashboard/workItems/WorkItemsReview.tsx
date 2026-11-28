@@ -446,7 +446,7 @@ export function WorkItemsReview(props: WorkItemsReviewProps) {
                   type="button"
                   disabled={ticked.length === 0 || !!confirm}
                   onClick={() => void openSend()}
-                  className="h-10 w-full rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:bg-zinc-200 disabled:text-zinc-400 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                  className="h-10 w-full rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800"
                 >
                   {ticked.length ? `Send ${ticked.length} to ${tool.name}` : 'Tick items to send'}
                 </button>
@@ -690,7 +690,7 @@ function SendDialog({
             type="button"
             disabled={blocked || confirm.sending}
             onClick={onSend}
-            className="h-9 rounded-lg bg-orange-500 px-4 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:opacity-50"
+            className="h-9 rounded-lg bg-orange-500 px-4 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800"
           >
             {confirm.sending ? 'Sending…' : `Send ${items.length}`}
           </button>
