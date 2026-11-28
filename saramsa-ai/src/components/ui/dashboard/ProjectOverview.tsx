@@ -3,8 +3,8 @@
 import { useMemo } from 'react';
 import type { AnalysisData, FeatureSentiment, SentimentBreakdown } from '@/types/analysis';
 import type { WorkItem } from '@/types/api';
-import { buildCloudWords, sortFeaturesByPain } from './overviewData';
-import { countOf } from '@/lib/plural';
+import { sortFeaturesByPain } from './overviewData';
+import { KeywordClouds } from './insights/KeywordClouds';
 
 const POS = '#22c55e';
 const NEG = '#ef4444';
@@ -44,11 +44,12 @@ function Legend({ items }: { items: Array<[string, string]> }) {
 interface ProjectOverviewProps {
   analysis: AnalysisData;
   workItems: WorkItem[];
-  comments: string[] | null;
+  /** Unused: the keyword clouds no longer count mentions client-side. Kept until the dashboard stops passing it. */
+  comments?: string[] | null;
   onFeatureClick: (feature: FeatureSentiment) => void;
 }
 
-export function ProjectOverview({ analysis, workItems, comments, onFeatureClick }: ProjectOverviewProps) {
+export function ProjectOverview({ analysis, workItems, onFeatureClick }: ProjectOverviewProps) {
   const data = analysis.analysisData;
   const features = useMemo(() => sortFeaturesByPain(data.features), [data.features]);
   const sent = workItems.filter((w) => w.pushStatus === 'pushed').length;
@@ -124,7 +125,9 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <FeatureBars features={features} />
         <OverallDonut overall={data.overall} total={data.counts.total} />
-        <WordCloud negative={data.negative_keywords} positive={data.positive_keywords} comments={comments} />
+      </div>
+      <div className="mt-4">
+        <KeywordClouds positive={data.positive_keywords} negative={data.negative_keywords} />
       </div>
     </div>
   );
@@ -209,46 +212,6 @@ function OverallDonut({ overall, total }: { overall: SentimentBreakdown; total: 
           ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-function WordCloud({ negative, positive, comments }: { negative: string[]; positive: string[]; comments: string[] | null }) {
-  const words = useMemo(() => buildCloudWords(negative, positive, comments ?? []), [negative, positive, comments]);
-  const counts = words.map((w) => w.count);
-  const max = Math.max(1, ...counts);
-  // Size by count relative to the most mentioned keyword; when the counts don't
-  // differ (small datasets) every mentioned keyword gets the same middle size.
-  const varied = new Set(counts.filter((c) => c > 0)).size > 1;
-  const weight = (count: number) => (varied ? count / max : count > 0 ? 0.3 : 0);
-  return (
-    <div className={`p-5 lg:col-span-3 ${card}`}>
-      <div className="flex items-center">
-        <div className="text-sm text-zinc-800 dark:text-zinc-200">Word cloud</div>
-        <Legend items={[['Complaints', NEG], ['Praise', POS]]} />
-      </div>
-      {words.length === 0 ? (
-        <div className="grid min-h-[150px] place-items-center text-sm text-zinc-500">No keywords in this analysis</div>
-      ) : (
-        <div className="mt-4 flex min-h-[150px] flex-wrap content-center items-baseline justify-center gap-x-5 gap-y-2 px-4 text-center leading-none">
-          {words.map((w) => (
-            <span
-              key={`${w.tone}-${w.text}`}
-              title={w.count > 0 ? `${w.text}: ${countOf(w.count, 'mention')}` : w.text}
-              className={w.tone === 'negative' ? 'text-red-700 dark:text-red-400' : 'text-green-800 dark:text-green-400'}
-              style={{
-                // At least 13px and 85% opacity: the smallest words stay above 4.5:1.
-                fontSize: `${(13 + weight(w.count) * 19).toFixed(1)}px`,
-                opacity: 0.85 + weight(w.count) * 0.15,
-                fontWeight: weight(w.count) > 0.5 ? 500 : 400,
-                letterSpacing: '-0.01em',
-              }}
-            >
-              {w.text}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

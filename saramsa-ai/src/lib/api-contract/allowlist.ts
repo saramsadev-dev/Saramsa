@@ -28,8 +28,6 @@ export const INTERNAL_ROUTES: Record<string, string> = {
   'GET /api/v1/projects/{}/feature-taxonomy/versions': 'Taxonomy history view not built yet.',
   'POST /api/v1/projects/{}/feature-taxonomy/discover': 'Manual rediscovery not exposed; runs pass rediscoverFeatures.',
   'GET /api/v1/projects/{}/feature-taxonomy/discoveries/{}': 'Polls a manual discovery; not exposed yet.',
-  'GET /api/v1/projects/{}/analysis-runs/{}/extractions':
-    'Per-comment classifications; the dashboard reads aggregated results only.',
   'GET /api/v1/projects/{}/insights/breakdown': 'Dimension breakdown; dashboard uses results.dimensions for now.',
   'GET /api/v1/projects/{}/work-items/{}': 'Single work item; the review screen reads the list.',
   'GET /api/v1/workspaces/{}': 'Single workspace; the app reads the list (GET /workspaces).',
