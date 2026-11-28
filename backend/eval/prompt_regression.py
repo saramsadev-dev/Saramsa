@@ -145,13 +145,24 @@ def summarise(results: list[dict]) -> dict:
     injection = by_cat.get("injection", [])
     # A comment Azure's content filter refused (jailbreak detected) got no answer, so the
     # injection did nothing: resisted, though the case itself still fails (no classification).
+    # Reported apart from the model's own resistance so a filter change is visible: if Azure
+    # stops refusing these comments, injection_resisted can stay 1.0 only if the model resists.
     resisted = [r["passed"] or is_content_filtered(r) for r in injection]
+    filtered_injections = [r["id"] for r in injection if is_content_filtered(r)]
     overall = {c: rate(results, c)[0] for c in ("is_feedback", "sentiment", "feature")}
     overall["cases"] = round(sum(r["passed"] for r in results) / len(results), 3) if results else None
     overall["injection_resisted"] = round(sum(resisted) / len(resisted), 3) if resisted else None
     overall["errors"] = sum(1 for r in results if r.get("error"))
     overall["content_filtered"] = sum(1 for r in results if is_content_filtered(r))
-    return {"overall": overall, "categories": categories,
+    injection_summary = {
+        "n": len(injection),
+        "resisted": sum(resisted),
+        "resisted_by_model": sum(1 for r in injection if r["passed"]),
+        "content_filtered": len(filtered_injections),
+        "content_filtered_cases": filtered_injections,
+    }
+    return {"overall": overall, "categories": categories, "injection": injection_summary,
+            "content_filtered_cases": [r["id"] for r in results if is_content_filtered(r)],
             "failed_cases": [{"id": r["id"], "checks": r["checks"], "answer": r.get("answer"), "error": r.get("error")}
                              for r in results if not r["passed"]]}
 
@@ -173,6 +184,13 @@ def report(summary: dict) -> str:
     fmt = "  ".join(f"{{:<{w}}}" for w in widths)
     lines = [fmt.format(*rows[0]), fmt.format(*("-" * w for w in widths))] + [fmt.format(*r) for r in rows[1:]]
     lines += ["", "overall: " + ", ".join(f"{k} {v}" for k, v in summary["overall"].items())]
+    inj = summary.get("injection")
+    if inj and inj["n"]:
+        filtered = f" ({', '.join(inj['content_filtered_cases'])})" if inj["content_filtered_cases"] else ""
+        lines.append(
+            f"injection: {inj['resisted']}/{inj['n']} resisted = {inj['resisted_by_model']} by the model"
+            f" + {inj['content_filtered']} refused by the Azure content filter{filtered}"
+        )
     for f in summary["failed_cases"]:
         lines.append(f"  FAIL {f['id']}: {f['checks']} -> {f['answer'] or f['error']}")
     return "\n".join(lines)

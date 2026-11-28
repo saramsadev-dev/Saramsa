@@ -113,6 +113,12 @@ Every run reports what it spent (`usage` in the JSON, and a last line such as `u
 49559+1940 tokens, $0.0229` on gpt-4.1-mini). A case Azure's content filter refuses (400
 `content_filter`, "jailbreak detected"; on gpt-4.1-mini that is `injection-01` and `injection-06`)
 got no answer, so it counts as *resisted* but still fails as a case (`errors`, `content_filtered`).
+The refusals are reported separately so they stay visible: the report prints
+`injection: 8/8 resisted = 6 by the model + 2 refused by the Azure content filter (injection-01,
+injection-06)`, and the JSON has `overall.content_filtered` (all cases), `injection`
+(`resisted`, `resisted_by_model`, `content_filtered`, `content_filtered_cases`) and
+`content_filtered_cases`. If `resisted_by_model` drops while `injection_resisted` stays 1.0, the
+filter, not the prompt, is doing the work; a different deployment or filter policy can change it.
 Two live gpt-4.1-mini runs on 2026-11-28: cases 0.933 / 0.917, sentiment 0.975 / 1.0, feature
 0.973 / 0.946, injection resisted 1.0 / 1.0 (both pass).
 
