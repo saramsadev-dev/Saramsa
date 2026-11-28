@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
 import { cn } from '@/components/ui/utils';
 import { FloatingPanel } from '@/components/ui/floating-panel';
 import { getApiErrorMessage } from '@/lib/apiRequest';
 import type { WorkProvider } from '@/lib/providers';
-import type { ApiProject, ExternalProject } from '@/types/api';
+import type { ApiProject, ExternalProject, WorkItemQualityRules } from '@/types/api';
+import { getQualityRules, saveQualityRules } from '@/lib/workItemsApi';
 import {
   createFeedbackSource,
   deleteFeedbackSource,
@@ -24,15 +25,27 @@ import { TRACKERS, TRACKER_ORDER, isTracker } from '@/components/projects/tracke
 import { ProjectMembers } from './ProjectMembers';
 import { ErrorLine, btn, h2, inputClass, menuItem, panelClass, row } from './projectSettingsUi';
 
-export type SettingsSection = 'general' | 'sources' | 'tool' | 'members' | 'danger';
+export type SettingsSection = 'general' | 'sources' | 'tool' | 'quality' | 'members' | 'danger';
 
 const NAV: { key: SettingsSection; label: string }[] = [
   { key: 'general', label: 'General' },
   { key: 'sources', label: 'Feedback sources' },
   { key: 'tool', label: 'Work item tool' },
+  { key: 'quality', label: 'Quality rules' },
   { key: 'members', label: 'Members' },
   { key: 'danger', label: 'Danger zone' },
 ];
+
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = NAV.map((n) => n.key);
+
+/** `?section=` value → section, or null when missing/unknown (e.g. `parseSettingsSection('sources')`). */
+export function parseSettingsSection(raw: string | null | undefined): SettingsSection | null {
+  return raw && (SETTINGS_SECTIONS as readonly string[]).includes(raw) ? (raw as SettingsSection) : null;
+}
+
+/** Description limit enforced by the backend; the counter appears from 90% of it. */
+export const DESCRIPTION_MAX = 5000;
+const DESCRIPTION_COUNTER_FROM = 4500;
 
 const RANK: Record<string, number> = { viewer: 1, editor: 2, admin: 3, owner: 4 };
 const atLeast = (role: string | undefined, minimum: string) => (RANK[role ?? ''] ?? 0) >= RANK[minimum];
@@ -40,11 +53,22 @@ const atLeast = (role: string | undefined, minimum: string) => (RANK[role ?? '']
 const SOURCES_HREF = '/settings?tab=sources';
 const TOOLS_HREF = '/settings?tab=tools';
 
-export function ProjectSettings({ projectId, initialSection = 'general' }: { projectId: string; initialSection?: SettingsSection }) {
+/**
+ * Opens on `initialSection` when given, else on the URL's `?section=` (e.g. `?tab=settings&section=sources`),
+ * else on General. A changed `initialSection` prop switches the section. Sections the user can't see
+ * (Quality rules for non-admins, Danger zone without delete rights) fall back to General.
+ */
+export function ProjectSettings({ projectId, initialSection }: { projectId: string; initialSection?: SettingsSection }) {
   const dispatch = useDispatch<AppDispatch>();
+  const searchParams = useSearchParams();
+  const requested = initialSection ?? parseSettingsSection(searchParams?.get('section')) ?? 'general';
   const [project, setProject] = useState<ApiProject | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [section, setSection] = useState<SettingsSection>(initialSection);
+  const [section, setSection] = useState<SettingsSection>(requested);
+
+  useEffect(() => {
+    setSection(requested);
+  }, [requested]);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,16 +88,19 @@ export function ProjectSettings({ projectId, initialSection = 'general' }: { pro
 
   const isAdmin = atLeast(project?.role, 'admin');
   const canDelete = project?.canDelete ?? false;
-  const nav = NAV.filter((n) => n.key !== 'danger' || canDelete);
+  const nav = NAV.filter((n) => (n.key !== 'danger' || canDelete) && (n.key !== 'quality' || isAdmin));
+  // Until the project (and so the role) is known keep the requested section; then fall back if it's hidden.
+  const shown: SettingsSection = !project || nav.some((n) => n.key === section) ? section : 'general';
 
   let content: ReactNode = null;
   if (loadError) content = <ErrorLine error={loadError} />;
   else if (!project) content = null;
-  else if (section === 'general') content = <General project={project} canEdit={isAdmin} onSaved={setProject} />;
-  else if (section === 'sources') content = <Sources projectId={projectId} canEdit={atLeast(project.role, 'editor')} />;
-  else if (section === 'tool') content = <Tool project={project} canEdit={isAdmin} onSaved={setProject} />;
-  else if (section === 'members') content = <ProjectMembers project={project} canManage={isAdmin} />;
-  else if (section === 'danger' && canDelete) content = <Danger projectId={projectId} />;
+  else if (shown === 'general') content = <General project={project} canEdit={isAdmin} onSaved={setProject} />;
+  else if (shown === 'sources') content = <Sources projectId={projectId} canEdit={atLeast(project.role, 'editor')} />;
+  else if (shown === 'tool') content = <Tool project={project} canEdit={isAdmin} onSaved={setProject} />;
+  else if (shown === 'quality') content = <QualityRules projectId={projectId} />;
+  else if (shown === 'members') content = <ProjectMembers project={project} canManage={isAdmin} />;
+  else if (shown === 'danger' && canDelete) content = <Danger projectId={projectId} />;
 
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
@@ -82,7 +109,7 @@ export function ProjectSettings({ projectId, initialSection = 'general' }: { pro
         className="flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-3 py-2 md:w-[220px] md:flex-col md:overflow-visible md:border-r md:border-b-0 md:py-5 dark:border-zinc-800 dark:bg-card"
       >
         {nav.map((n) => {
-          const on = n.key === section;
+          const on = n.key === shown;
           return (
             <button
               key={n.key}
@@ -164,17 +191,32 @@ function General({ project, canEdit, onSaved }: { project: ApiProject; canEdit: 
           )}
         </div>
         <div className={cn(row, 'flex-wrap sm:flex-nowrap')}>
-          <label htmlFor="ps-description" className="w-36 shrink-0 text-[13px] text-zinc-500">
+          <label htmlFor="ps-description" className="w-36 shrink-0 self-start pt-2 text-[13px] text-zinc-500">
             Description
           </label>
-          <input
-            id="ps-description"
-            value={description}
-            maxLength={5000}
-            readOnly={!canEdit}
-            onChange={(e) => setDescription(e.target.value)}
-            className={cn(inputClass, 'h-9 sm:w-80')}
-          />
+          <div className="w-full sm:w-80">
+            <textarea
+              id="ps-description"
+              value={description}
+              maxLength={DESCRIPTION_MAX}
+              rows={4}
+              readOnly={!canEdit}
+              aria-describedby={description.length >= DESCRIPTION_COUNTER_FROM ? 'ps-description-count' : undefined}
+              onChange={(e) => setDescription(e.target.value)}
+              className={cn(inputClass, 'block min-h-[84px] resize-y py-2 leading-5')}
+            />
+            {description.length >= DESCRIPTION_COUNTER_FROM && (
+              <p
+                id="ps-description-count"
+                className={cn(
+                  'mt-1 text-right text-xs tabular-nums',
+                  description.length >= DESCRIPTION_MAX ? 'text-red-600 dark:text-red-400' : 'text-zinc-500',
+                )}
+              >
+                {description.length.toLocaleString('en-US')} / {DESCRIPTION_MAX.toLocaleString('en-US')}
+              </p>
+            )}
+          </div>
         </div>
       </div>
       <ErrorLine error={error} />
@@ -463,6 +505,134 @@ function TrackerName({ provider }: { provider: WorkProvider }) {
       <img src={tracker.logo} alt="" className={cn('h-5 w-5 shrink-0', tracker.logoClass)} />
       <span className="text-sm text-zinc-900 dark:text-zinc-100">{tracker.name}</span>
     </div>
+  );
+}
+
+const RULE_LIMIT = 5000;
+
+const DEFAULT_RULES: WorkItemQualityRules = {
+  requireAcceptanceCriteria: true,
+  minAcceptanceCriteriaLength: 20,
+  requirePriority: true,
+  requireTags: false,
+  minDescriptionLength: 30,
+  allowPushWithWarnings: false,
+};
+
+const RULE_KEYS = Object.keys(DEFAULT_RULES) as (keyof WorkItemQualityRules)[];
+const sameRules = (a: WorkItemQualityRules, b: WorkItemQualityRules) => RULE_KEYS.every((k) => a[k] === b[k]);
+
+type RuleFlag = 'requireAcceptanceCriteria' | 'requirePriority' | 'requireTags' | 'allowPushWithWarnings';
+type RuleLength = 'minAcceptanceCriteriaLength' | 'minDescriptionLength';
+
+/** Checks run on user stories before they're sent to the work item tool. Admins only (the nav hides it otherwise). */
+function QualityRules({ projectId }: { projectId: string }) {
+  const [saved, setSaved] = useState<WorkItemQualityRules | null>(null);
+  const [rules, setRules] = useState<WorkItemQualityRules>(DEFAULT_RULES);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getQualityRules(projectId)
+      .then((r) => {
+        if (cancelled) return;
+        setSaved(r);
+        setRules(r);
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(getApiErrorMessage(err, 'Could not load the quality rules.'));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  if (loadError) return <ErrorLine error={loadError} />;
+  if (!saved) return null;
+
+  const set = <K extends keyof WorkItemQualityRules>(key: K, value: WorkItemQualityRules[K]) =>
+    setRules((prev) => ({ ...prev, [key]: value }));
+  const clampLength = (raw: string) => Math.max(0, Math.min(RULE_LIMIT, Math.floor(Number(raw) || 0)));
+  const changed = !sameRules(rules, saved);
+
+  const save = async () => {
+    if (!changed || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await saveQualityRules(projectId, rules);
+      setSaved(next);
+      setRules(next);
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not save the quality rules.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const flag = (id: string, label: string, key: RuleFlag) => (
+    <div className={row}>
+      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm text-zinc-900 dark:text-zinc-100">
+        <input
+          id={id}
+          type="checkbox"
+          checked={rules[key]}
+          onChange={(e) => set(key, e.target.checked)}
+          className="h-4 w-4 shrink-0 accent-orange-500"
+        />
+        {label}
+      </label>
+    </div>
+  );
+
+  const length = (id: string, label: string, key: RuleLength, disabled = false) => (
+    <div className={cn(row, 'flex-wrap sm:flex-nowrap')}>
+      <label htmlFor={id} className={cn('min-w-0 flex-1 text-sm text-zinc-900 dark:text-zinc-100', disabled && 'opacity-50')}>
+        {label}
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={RULE_LIMIT}
+          disabled={disabled}
+          value={rules[key]}
+          onChange={(e) => set(key, clampLength(e.target.value))}
+          className={cn(inputClass, 'h-9 w-24 text-right tabular-nums disabled:opacity-50')}
+        />
+        <span className={cn('text-[13px] text-zinc-500', disabled && 'opacity-50')}>characters</span>
+      </div>
+    </div>
+  );
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <div className="flex items-center gap-4">
+        <h2 className={cn(h2, 'flex-1')}>Quality rules</h2>
+        <button type="submit" disabled={!changed || busy} className={btn}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+      <p className="mt-1 text-[13px] text-zinc-500">Checked on each user story before it&apos;s sent to the work item tool.</p>
+      <div className="mt-4">
+        {flag('qr-ac', 'Require acceptance criteria', 'requireAcceptanceCriteria')}
+        {length('qr-ac-min', 'Minimum acceptance criteria length', 'minAcceptanceCriteriaLength', !rules.requireAcceptanceCriteria)}
+        {length('qr-desc-min', 'Minimum description length', 'minDescriptionLength')}
+        {flag('qr-priority', 'Require a priority', 'requirePriority')}
+        {flag('qr-tags', 'Require tags', 'requireTags')}
+        {flag('qr-warnings', 'Allow sending with warnings', 'allowPushWithWarnings')}
+      </div>
+      <ErrorLine error={error} />
+    </form>
   );
 }
 

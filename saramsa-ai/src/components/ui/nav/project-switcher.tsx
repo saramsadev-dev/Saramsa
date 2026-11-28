@@ -6,7 +6,7 @@ import { Check } from 'lucide-react';
 import { FloatingPanel } from '@/components/ui/floating-panel';
 import { cn } from '@/components/ui/utils';
 import { getProject, listRecentProjects } from '@/components/projects/projectsApi';
-import { TRACKERS, isTracker } from '@/components/projects/trackers';
+import { TRACKERS, findTrackerLink } from '@/components/projects/trackers';
 import { projectHref } from '@/lib/projectRoutes';
 import { markProjectViewed } from '@/store/features/projects/projectsSlice';
 import type { ApiProject } from '@/types/api';
@@ -14,9 +14,9 @@ import { Chevron } from './chevron';
 import { crumbButton, menuDivider, menuItem, menuLabel, menuPanel } from './menu';
 
 function TrackerMark({ project }: { project: ApiProject }) {
-  const provider = project.externalLinks[0]?.provider;
-  if (provider && isTracker(provider)) {
-    const tracker = TRACKERS[provider];
+  const link = findTrackerLink(project.externalLinks);
+  if (link) {
+    const tracker = TRACKERS[link.provider];
     return <img src={tracker.logo} alt="" className={cn('h-3.5 w-3.5 shrink-0', tracker.logoClass)} />;
   }
   // No linked tool: the project's initial, styled like the workspace switcher's mark.

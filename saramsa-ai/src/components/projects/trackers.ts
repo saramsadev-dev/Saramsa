@@ -1,4 +1,5 @@
 import type { WorkProvider } from '@/lib/providers';
+import type { ProjectExternalLink } from '@/types/api';
 
 export interface Tracker {
   name: string;
@@ -18,3 +19,14 @@ export const TRACKERS: Record<WorkProvider, Tracker> = {
 
 export const isTracker = (provider: string): provider is WorkProvider =>
   (TRACKER_ORDER as string[]).includes(provider);
+
+export type TrackerLink = ProjectExternalLink & { provider: WorkProvider };
+
+/**
+ * The project's work item tool link: the first external link whose provider is a tracker
+ * (Jira, Azure DevOps, Asana, Linear). Use this rather than `externalLinks[0]`, which may be
+ * another kind of link.
+ */
+export function findTrackerLink(links: readonly ProjectExternalLink[] | null | undefined): TrackerLink | null {
+  return (links?.find((l) => isTracker(l.provider)) as TrackerLink | undefined) ?? null;
+}
