@@ -15,10 +15,10 @@ on:
   workflow_call:
     outputs:
       api_image:
-        description: API image by digest
+        description: API image digest (sha256:..., no repository; see _deploy.yml)
         value: ${{ jobs.build.outputs.api_image }}
       worker_image:
-        description: Worker image by digest
+        description: Worker image digest (sha256:..., no repository; see _deploy.yml)
         value: ${{ jobs.build.outputs.worker_image }}
 
 permissions:
@@ -99,7 +99,9 @@ jobs:
           api="docker.io/$API_REPO@$(digest "$API_REPO:$GITHUB_SHA")"
           worker="docker.io/$WORKER_REPO@$(digest "$WORKER_REPO:$GITHUB_SHA")"
           case "$api$worker" in *@sha256:*@sha256:*) ;; *) echo "::error::could not resolve digests ($api, $worker)"; exit 1 ;; esac
-          { echo "api_image=$api"; echo "worker_image=$worker"; } >> "$GITHUB_OUTPUT"
+          # Digest only (sha256:...): a job output containing a secret's value is dropped by GitHub, and the
+          # image names contain the Docker Hub username (a secret). _deploy.yml rebuilds the full reference.
+          { echo "api_image=${api#*@}"; echo "worker_image=${worker#*@}"; } >> "$GITHUB_OUTPUT"
           {
             echo "### Images for \`$GITHUB_SHA\`"
             echo "- API: \`$api\`"

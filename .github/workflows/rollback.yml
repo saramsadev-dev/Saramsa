@@ -63,7 +63,9 @@ jobs:
           if [ -z "$api" ] || [ -z "$worker" ]; then
             echo "::error::no images tagged $VERSION in Docker Hub ($API_REPO, $WORKER_REPO)"; exit 1
           fi
-          { echo "api_image=$API_REPO@$api"; echo "worker_image=$WORKER_REPO@$worker"; } >> "$GITHUB_OUTPUT"
+          # Digest only (sha256:...): a job output containing a secret's value is dropped by GitHub, and the
+          # image names contain the Docker Hub username (a secret). _deploy.yml rebuilds the full reference.
+          { echo "api_image=$api"; echo "worker_image=$worker"; } >> "$GITHUB_OUTPUT"
           echo "API    $API_REPO@$api"; echo "worker $WORKER_REPO@$worker"
 
   rollback:
