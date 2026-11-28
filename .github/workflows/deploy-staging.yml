@@ -54,6 +54,8 @@ jobs:
       run_migrations: true
       restore_point: false
       smoke: true
-      frontend: true
+      # The app frontend moves to Container Apps (no paid Vercel seats). Set the repo variable
+      # STAGING_FRONTEND_VERCEL=true only to keep deploying it to Vercel meanwhile.
+      frontend: ${{ vars.STAGING_FRONTEND_VERCEL == 'true' }}
       vercel_prod: false
       mark_verified: true
