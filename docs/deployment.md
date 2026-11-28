@@ -137,6 +137,18 @@ two reviewers reachable (see Open decisions).
 | Secret | Purpose |
 |---|---|
 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | push/re-tag images (already used by the legacy workflows). Use an access token scoped to the `saramsa/*` repositories, read/write. |
+
+
+**Docker Hub (kept for now; ACR is a later, small switch).** The `saramsa/*` repositories hold the
+backend code, so they must be **private**:
+
+- **Pull login for Container Apps:** set `registryUsername` in `infra/aca/staging.bicepparam` and
+  `production.bicepparam` to the Docker Hub account, and store a **read-only** Docker Hub access token
+  in each environment's Key Vault as secret `dockerhub-token` (`main.bicep` wires it as the apps'
+  registry credential). Keep it separate from the read-write `DOCKERHUB_TOKEN` GitHub uses to push.
+- **Retention:** every commit pushes a 1.4-2.3 GB image tagged `:<git-sha>`. Prune old `:<git-sha>`
+  tags periodically, but **never delete `v*` tags**: `rollback.yml` redeploys them.
+- Tags, digests, promote re-tagging and rollback work the same on Docker Hub and ACR.
 | `AZUREAPPSERVICE_*` (existing) | legacy App Service workflows only |
 | `AZURE_OPENAI_*` (existing) | `ai-quality.yml` live run |
 
