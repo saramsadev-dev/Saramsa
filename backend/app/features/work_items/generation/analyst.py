@@ -76,7 +76,7 @@ def propose(template: str, theme: Theme, records: list[EvidenceRecord], segment_
     extra_slot = critical_slot(theme)
     proposals: list[ProposedItem] = []
     strengths = 0
-    for raw in (raw_items or [])[:MAX_ITEMS]:
+    for raw in (raw_items if isinstance(raw_items, list) else [])[:MAX_ITEMS]:
         if not isinstance(raw, dict):
             continue
         if len(proposals) >= BASE_ITEMS and (not extra_slot or str(raw.get("severity")) != "critical"):

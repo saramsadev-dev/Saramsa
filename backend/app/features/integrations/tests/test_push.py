@@ -42,7 +42,7 @@ def test_push_to_azure_devops_sends_a_patch_document(client, db, fake_http, make
     assert request.headers["Content-Type"] == "application/json-patch+json"
     assert body(request) == [
         {"op": "add", "path": "/fields/System.Title", "value": "Checkout button unresponsive"},
-        {"op": "add", "path": "/fields/System.Description", "value": "Users tap Pay and nothing happens.\n\nSeen on Android."},
+        {"op": "add", "path": "/fields/System.Description", "value": "Users tap Pay and nothing happens.<br><br>Seen on Android."},
         {"op": "add", "path": "/fields/Microsoft.VSTS.Common.AcceptanceCriteria", "value": "Pay submits the order"},
         {"op": "add", "path": "/fields/System.Tags", "value": "Checkout flow; mobile"},
         {"op": "add", "path": "/fields/Microsoft.VSTS.Common.Priority", "value": 2},

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import html
 from urllib.parse import quote
 
 from app.features.integrations.providers._http import ProviderRejected, raise_for, send
@@ -19,6 +20,13 @@ API_VERSION = "7.1"
 # Work item types of the Agile process template.
 _TYPES = {"task": "Task", "bug": "Bug", "story": "User Story", "feature": "Feature"}
 _PRIORITIES = {"critical": 1, "high": 2, "medium": 3, "low": 4}
+
+
+def _html(text: str) -> str:
+    """Plain text for an HTML field (Description, Acceptance Criteria): Azure DevOps renders these
+    as HTML, so generated text is escaped (a comment quoted as "<img onerror=...>" stays text) and
+    line breaks are kept as <br>."""
+    return html.escape(text, quote=False).replace("\r\n", "\n").replace("\n", "<br>")
 
 
 class AzureDevOpsClient:
@@ -77,9 +85,9 @@ class AzureDevOpsClient:
 
         document = [field("System.Title", payload.title)]
         if payload.description.strip():
-            document.append(field("System.Description", payload.description.strip()))
+            document.append(field("System.Description", _html(payload.description.strip())))
         if payload.acceptance_criteria.strip():
-            document.append(field("Microsoft.VSTS.Common.AcceptanceCriteria", payload.acceptance_criteria.strip()))
+            document.append(field("Microsoft.VSTS.Common.AcceptanceCriteria", _html(payload.acceptance_criteria.strip())))
         tags = clean_tags(payload.tags)
         if tags:
             document.append(field("System.Tags", "; ".join(tags)))

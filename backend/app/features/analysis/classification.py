@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import Sequence
@@ -29,6 +30,11 @@ logger = logging.getLogger(__name__)
 
 TASK_TYPE = "analysis_classification"
 CONFIDENCES = ("high", "medium", "low")
+#: Three or more double quotes in a row (straight or curly): the comment block's delimiter.
+_DELIMITER = re.compile(r'["“”]{3,}')
+#: A Markdown code fence around the JSON answer (JSON mode rarely adds one; when it does, the
+#: answer is still the model's).
+_FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
 
 def _norm(value: Any) -> str:
     return " ".join(str(value).lower().split())
@@ -119,6 +125,9 @@ class Classifier:
         )
 
     def messages(self, text: str) -> list[dict[str, str]]:
+        # The comment is data between triple quotes: one that contains a triple quote could close
+        # the block early and pass the rest off as instructions, so those become single quotes.
+        text = _DELIMITER.sub("'''", text)
         user = (
             f'Feature categories (answer with their "name" values):\n{self._feature_list}\n\n'
             f'Feedback comment:\n"""\n{text}\n"""\n\n'
@@ -132,7 +141,7 @@ class Classifier:
     def parse(self, content: str) -> Classification:
         """Read the model's answer. Unreadable JSON counts as "about no feature, no opinion"."""
         try:
-            data = json.loads(content)
+            data = json.loads(_FENCE.sub("", content.strip()))
         except ValueError:
             data = None
         if not isinstance(data, dict):
