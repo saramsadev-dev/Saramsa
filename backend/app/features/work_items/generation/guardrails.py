@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.features.work_items.generation.priority import PLAN_COLUMN, rating, score_and_prioritize
+from app.features.work_items.generation.priority import PLAN_COLUMN, prioritize, rating, score_item
 from app.features.work_items.generation.schemas import (
     CATEGORIES,
     CATEGORY_FALLBACK,
@@ -125,10 +125,21 @@ def validate_and_merge(
         merged[index] = merge_proposals([existing, item], base)
         report["merged_pairs"].append({"kept": existing.title, "merged": item.title})
 
+    # Score each item on its own, keep the best MAX_ITEMS, then prioritize them against each other:
+    # the rationed Critical/High slots are relative to the items actually saved.
+    scored = sorted(
+        ((item, score_item(item.severity, item.category, item.type, [records[ref] for ref in item.evidence_refs])) for item in merged),
+        key=lambda pair: pair[1].score,
+        reverse=True,
+    )
+    if len(scored) > MAX_ITEMS:
+        report["capped_dropped"] = len(scored) - MAX_ITEMS
+        scored = scored[:MAX_ITEMS]
+    priorities = prioritize([score for _, score in scored])
+
     items: list[GeneratedItem] = []
-    for item in merged:
+    for (item, _), (priority, breakdown) in zip(scored, priorities):
         evidence = [records[ref] for ref in item.evidence_refs]
-        priority, breakdown = score_and_prioritize(item.severity, item.category, item.type, evidence)
         items.append(
             GeneratedItem(
                 title=item.title,
@@ -146,8 +157,4 @@ def validate_and_merge(
             )
         )
 
-    items.sort(key=lambda i: i.priority_breakdown.score, reverse=True)
-    if len(items) > MAX_ITEMS:
-        report["capped_dropped"] = len(items) - MAX_ITEMS
-        items = items[:MAX_ITEMS]
     return items, report

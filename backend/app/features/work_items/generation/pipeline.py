@@ -8,7 +8,8 @@ The model decides *what* and *how bad* (reading real comments); code decides *ho
 2. Analyst (``work_items`` prompt): one call per feature with 2+ comments or a non-positive one,
    in parallel. The model cites comments by short id (``C12``) and never quotes them itself.
 3. Semantic merge: one call groups same-root-cause drafts; code merges them.
-4. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, score priority, cap at 25.
+4. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, score each item, cap at 25,
+   then prioritize the kept items against each other (Critical and High are rationed per generation).
 """
 
 from __future__ import annotations

@@ -55,9 +55,11 @@ def test_generation_creates_a_user_story_with_work_items_grounded_in_the_runs_co
     assert breakdown["nEvidence"] == 3
     assert breakdown["paidShare"] == round(1 / 3, 4)
     assert breakdown["lowRatingShare"] == round(1 / 3, 4)
-    # major (3) x volume 1 + log2(4)/2 = 2 x segments 1 + 0.5/3 + 0.3/3 = 7.6 → high.
-    assert breakdown["score"] == 7.6
+    # major (4) x volume 1 + log2(4)/2 = 2 x segments 1 + 0.5/3 + 0.3/3 = 10.13 → high: under the
+    # 12 a Critical needs, so this run of major issues has none.
+    assert breakdown["score"] == 10.1333
     assert delivery["priority"] == "high"
+    assert "Ranked 1 of 4 in this generation" in breakdown["explanation"]
     unmapped = items[None]
     assert [e["quote"] for e in unmapped["evidence"]] == [FEEDBACK[4]]
     assert unmapped["tags"] == ["reliability"]
