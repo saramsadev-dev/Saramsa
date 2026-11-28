@@ -635,6 +635,13 @@ def push_items(session: Session, ctx: ProjectContext, body: BulkPushIn) -> BulkP
         target = _push_target(session, ctx, body.provider)
         _gate(session, ctx, todo)
         for item in todo:
+            # Lock and re-read the row, as push_item does: a push of the same item running in
+            # another request (a double click, a single push) holds it until it commits, and is
+            # then seen as pushed instead of creating a second issue.
+            session.refresh(item, with_for_update=True)
+            if not _pushable(item):
+                session.commit()
+                continue
             if _push(session, ctx, item, target) is None:
                 pushed += 1
             else:
@@ -642,5 +649,5 @@ def push_items(session: Session, ctx: ProjectContext, body: BulkPushIn) -> BulkP
             session.commit()
     now = utcnow()
     return BulkPushOut(
-        items=[_item_out(i, now) for i in ordered], pushed=pushed, failed=failed, skipped=len(ordered) - len(todo)
+        items=[_item_out(i, now) for i in ordered], pushed=pushed, failed=failed, skipped=len(ordered) - pushed - failed
     )
