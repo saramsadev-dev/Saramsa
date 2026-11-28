@@ -1,0 +1,3502 @@
+[
+ {
+  "text": "Can you explain your exchange rate policy? I don't think I received the correct amount of cash in my ATM transaction.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "Are there any extras for exchanging currency?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "Can you tell me what I need to do for the identity check process?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "Can you explain the transfer fee to me?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "Why didn't I receive the correct exchange rate for an item that I purchased?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "I want to get an item refunded",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "request_refund"
+ },
+ {
+  "text": "The ATM didn't give me the card back!",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "I purchased something about one to two weeks ago but for some reason the payment was returned to my account today even though I've already received one of the items. Can you tell me what's going on?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "It has been a couple of hours but I do not see my balance updated, can you help?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "balance_not_updated_after_bank_transfer"
+ },
+ {
+  "text": "How can I get a physical card",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "When do I receive my PIN",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "Why is the transfer still pending?  Can I do something?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "pending_transfer"
+ },
+ {
+  "text": "Help!  I think my phone may be stolen or lost!",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "Is there somewhere I can send a check to add to my account?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_by_cash_or_cheque"
+ },
+ {
+  "text": "I'm having difficulties changing AUD for GBP. How do I do this?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "exchange_via_app"
+ },
+ {
+  "text": "I need help from someone in your department with finding my nearest ATM.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "I believe my top up did not work.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "My funds are low, can I auto top up?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "automatic_top_up"
+ },
+ {
+  "text": "If my top-up didn't transfer, what went wrong?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "Why have I been charged twice?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "transaction_charged_twice"
+ },
+ {
+  "text": "How many times can I make a top-up?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_limits"
+ },
+ {
+  "text": "Why does my identity need to be verified?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "I tried taking out 30 pounds from the ATM just now and it only gave me 10. Why would it do that? I need the 30 pounds now!",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "Why is my identity verification process not working?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "I see an unfamiliar payment on my statement.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_payment_not_recognised"
+ },
+ {
+  "text": "Can you please identify the problem with my bank card?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "How can I fix my contactless?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "contactless_not_working"
+ },
+ {
+  "text": "I need to know how much it costs to transfer funds.",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "My card is not working when I try to use it.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "there is money in my account that i didnt put there",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "cash_withdrawal_not_recognised"
+ },
+ {
+  "text": "Show me how to verify my identity?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "Someone needs to make me aware when there are extra charges for payments. I happened to be looking at the app earlier and noticed a charge associated to a payment that was extra that no one made me aware of before at all.",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "What's the U.S. Delivery time?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_delivery_estimate"
+ },
+ {
+  "text": "Can I purchase extra non-virtual cards?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "getting_spare_card"
+ },
+ {
+  "text": "why hasn't my virtual card arrived?",
+  "topics": [
+   "virtual_cards"
+  ],
+  "intent": "getting_virtual_card"
+ },
+ {
+  "text": "with what can I verify my identity?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "Do you know if there is a tracking number for the new card you sent me?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_arrival"
+ },
+ {
+  "text": "Can you please help me with this exchange?  I am trying to get crypto and the app won't let me.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "Why can I not choose the card i want?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "Can I add money to my card automatically during a trip?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "automatic_top_up"
+ },
+ {
+  "text": "My credit card was declined.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "declined_card_payment"
+ },
+ {
+  "text": "I withdrew  money from the ATM and was overcharged.  It said nothing about an extra fee.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "I believe my card has been stolen, what can I do about this situation? It's urgent.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_card"
+ },
+ {
+  "text": "What steps do I take to receive another passcode?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "passcode_forgotten"
+ },
+ {
+  "text": "Where can I get a new passcode?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "passcode_forgotten"
+ },
+ {
+  "text": "Why do I have to pay extra for using my card?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "It does not appear that my message went through.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "What other currencies can I hang onto?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "fiat_currency_support"
+ },
+ {
+  "text": "Can I transfer my salary onto here?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "receiving_money"
+ },
+ {
+  "text": "Help me verify my identify?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "I transferred some money but the receiver can't pick it up for some reason.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "Help me.  My card doesn't work.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "withdrawal pending meaning?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "Are both Visa and Mastercard offered?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "Somebody used my card to make a purchase",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_payment_not_recognised"
+ },
+ {
+  "text": "My bank transfer is still not showing up in my account.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "balance_not_updated_after_bank_transfer"
+ },
+ {
+  "text": "An ATM machine didn't return my card.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "Where are the cards delivered to",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "How do I know where my money comes from?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "what are exchange rates",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "exchange_rate"
+ },
+ {
+  "text": "Is the card welcomed by everybody?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_acceptance"
+ },
+ {
+  "text": "How long do I wait for my PIN",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "Is it possible to have more than one disposable card?",
+  "topics": [
+   "virtual_cards"
+  ],
+  "intent": "disposable_card_limits"
+ },
+ {
+  "text": "Is there a way to link cards if I have one of yours?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "How do I go about getting a refund?",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "request_refund"
+ },
+ {
+  "text": "I cannot verify my identity",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "I wasn't applied the correct exchange rate when getting cash",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "How do I verify a top-up?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "I believe someone is using my card without my agreement!",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "How would my friend be able to send me money?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "receiving_money"
+ },
+ {
+  "text": "Please tell me, do you use Visa or Mastercard?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "My top up has failed",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "I recently bought something in foreign currency and I am unsure of the exchange rate. Is this rate applied correctly?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "I was charged for a cash withdrawal, why?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "cash_withdrawal_charge"
+ },
+ {
+  "text": "The exchange rate was wrong when I bought something outside the country.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "help me obtain a virtual card",
+  "topics": [
+   "virtual_cards"
+  ],
+  "intent": "getting_virtual_card"
+ },
+ {
+  "text": "Why am I still waiting for a transfer?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "balance_not_updated_after_bank_transfer"
+ },
+ {
+  "text": "Where is the nearest Mastercard ATM?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "How fast can I transfer something from China?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_timing"
+ },
+ {
+  "text": "Please list what fiat currencies are supported for both holding and exchanging.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "fiat_currency_support"
+ },
+ {
+  "text": "Why didn't I receive all the cash I requested?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "I would like to have a Mastercard.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "Can I get a new card?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "Where is my top-up verification code?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "I use this card all the time so why did it get declined at the store today?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "declined_card_payment"
+ },
+ {
+  "text": "I have done a transfer within the country a couple days ago, but it's still not there yet. Can you please check what's going on with that, the account number definitely is the right one, I've checked that several times already.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "are transfers to a beneficiary possible",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "Why did you charge me for a cash withdrawal?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "cash_withdrawal_charge"
+ },
+ {
+  "text": "When will my deposit be processed?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "balance_not_updated_after_cheque_or_cash_deposit"
+ },
+ {
+  "text": "Hey, I tried to withdraw some cash earlier and it's saying it's pending? Will I be charged for this?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "Hello. I looked at my account and see that a transaction I tried to do is pending, but I did not complete that transaction. When I was at the ATM, the machine declined my card. Can you make sure that transaction does not go through because I definitely did not receive the money.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "Do I need any kind of proof for the identity check?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "I made a cash withdrawal but the pending status is taking forever.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "Is PIN delivered separately?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "Can you refund my purchase?",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "request_refund"
+ },
+ {
+  "text": "My order hasn't shown up yet, what can I do?",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "request_refund"
+ },
+ {
+  "text": "There's a cash withdrawal on my account that I didn't make",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "cash_withdrawal_not_recognised"
+ },
+ {
+  "text": "Is there any way to see my card in the app?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "I need an ATM right now!",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "I tried to transfer some money and it hasn't done it yet - what's going on?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "The ATM at Metro bank on High St. Kensington didn't return my card, and the bank is now closed. How do I get back a card swallowed by an ATM?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "Your card pin can be changed at any Visa or MasterCard ATM with Pin services, excluding countries such as Belgium, Luxembourg, Austria, Germany, Spain, and France.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "Where do I go to fill out the identity form?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "Can i top up by card?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "topping_up_by_card"
+ },
+ {
+  "text": "Why has my card been charged an extra pound?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "Why can't I withdraw cash from this ATM?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "declined_cash_withdrawal"
+ },
+ {
+  "text": "I topped up about half an hour ago and the charge is still pending. I'm a new customer and today is my first time doing this. Can you fix it? It doesn't seem to be working.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "pending_top_up"
+ },
+ {
+  "text": "I would like to change my PIN but I am not currently in the country.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "What do I need in regards to identification?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "I need to transfer some money to a friend who is in urgent need of some fast cash. How long will it take before she can use that money?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "How do I contact customer support about a transfer?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "declined_transfer"
+ },
+ {
+  "text": "Why caused my top up to not work?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "My transfer to beneficiary didn't go through",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "Why did I get blocked?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "Is my card ready for use or does it need activated and if so how?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "activate_my_card"
+ },
+ {
+  "text": "How long do transfers from Europe take?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_timing"
+ },
+ {
+  "text": "I am still awaiting the completion of the transaction.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "Tell me where I can find the auto top up feature and a little bit about it please.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "automatic_top_up"
+ },
+ {
+  "text": "Why is the payment on my card still pending?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "I made an online purchase and the order has not shown up. Give me my money back.",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "request_refund"
+ },
+ {
+  "text": "Who else can top up my account",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "topping_up_by_card"
+ },
+ {
+  "text": "How can I use my American Express to add money into my account?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "supported_cards_and_currencies"
+ },
+ {
+  "text": "What is the length of a transaction completion?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "I received less cash than the amount I specified in the ATM.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "Why do you need so much id info from me?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "Where can I use this card at an ATM?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "How old do you need to be to have an account?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "age_limit"
+ },
+ {
+  "text": "My new pin needs to be set.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "I didn't receive all the cash I asked for",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "Can I use my card for online payments?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_acceptance"
+ },
+ {
+  "text": "I'm not sure if my pop-up went through.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "I no longer want to transfer funds, can we cancel that transaction?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "cancel_transfer"
+ },
+ {
+  "text": "I did not receive my full withdrawal amount",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "What should I do if the atm eats my card?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "There are transactions that I did not make on my account, I think someone has my information.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "Is it possible to obtain both a Visa and a Mastercard from you?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "I have made 5 attempts to make a very standard survey, yet I can't get it to work. What is the problem? Is there an issue related to your system?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "failed_transfer"
+ },
+ {
+  "text": "Hi, I'm in progress of purchasing a flat and am trying to make to make a payment.  An error is appearing, and I need assistance.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "failed_transfer"
+ },
+ {
+  "text": "How long does a payment show as pending before i should worry about it?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "The card I thought I lost was in my jacket pocket this morning, so can I reactivate that?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "Are there fees for receiving a SEPA transfer?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_bank_transfer_charge"
+ },
+ {
+  "text": "Why am I required to do an identity check?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "I cannot find my phone, what should I do?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "My transfer did not seem to work.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "failed_transfer"
+ },
+ {
+  "text": "Using an ATM caused me to incur an additional fee. Why?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "cash_withdrawal_charge"
+ },
+ {
+  "text": "Can I use my account now, even though my identity verification has not gone through yet?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "What I topped up was reverted by the app.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "I asked for a certain amount of money from the ATM, but it gave me a different amount. Less than what I asked for.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "Can I verify the source of my funds?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "The card I've got seems to be broken.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "Where do I find the verification code for the card I'm topping up?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "My card still hasn't arrived after two weeks, now what?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_arrival"
+ },
+ {
+  "text": "My salary is in GBP; how can I note this in the app?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "receiving_money"
+ },
+ {
+  "text": "Can I change my PIN at any cash machines?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "If I exchange currencies on a regular basis, is there a discount?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "Is there a fee for physical cards?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "My PIN is blocked, what do I do?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "How can I get my physical card to work?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "I used foreign currency to buy something and I think the rate applied is incorrect.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "I am having trouble to verify my identity",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "Do you also have this extra fee on your statement?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "I've deposited a check but the cash isn't showing that it's there yet.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "balance_not_updated_after_cheque_or_cash_deposit"
+ },
+ {
+  "text": "Is it permissible to hold money in multiple currencies?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "fiat_currency_support"
+ },
+ {
+  "text": "I want to cancel a transaction from this morning.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "cancel_transfer"
+ },
+ {
+  "text": "I have been charged way to much so something is apparently wrong with my exchange. I changed Russian Ruble into UK pounds.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "Is there any limit to the amount I can add to a card at a time?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_limits"
+ },
+ {
+  "text": "One of my payments was doubled",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "transaction_charged_twice"
+ },
+ {
+  "text": "What does it mean if it says that my payment is pending?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "Why was there a transfer fee on my account?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "Is it possible to purchase more physical cards with my account?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "getting_spare_card"
+ },
+ {
+  "text": "How do I receive money from someone?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "receiving_money"
+ },
+ {
+  "text": "My card payment is just showing up as pending since forever, what's going on with that, when should it be going through?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "An item I bought had the wrong exchange rate applied.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "can you tell me what cards and currencies you take?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "supported_cards_and_currencies"
+ },
+ {
+  "text": "How can I unlock the pin?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "I made a payment but the app reverted the payment.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "What locations are you in?",
+  "topics": [
+   "account_management"
+  ],
+  "intent": "country_support"
+ },
+ {
+  "text": "How do I request a disposable virtual card?",
+  "topics": [
+   "virtual_cards"
+  ],
+  "intent": "get_disposable_virtual_card"
+ },
+ {
+  "text": "Why did my payment fail?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "declined_card_payment"
+ },
+ {
+  "text": "Can I have a card even if I am not living in the UK?",
+  "topics": [
+   "account_management"
+  ],
+  "intent": "country_support"
+ },
+ {
+  "text": "Please assist me in activating the card.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "activate_my_card"
+ },
+ {
+  "text": "How do I link my card",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "My disposable virtual card wouldn't process my payment?",
+  "topics": [
+   "virtual_cards"
+  ],
+  "intent": "virtual_card_not_working"
+ },
+ {
+  "text": "If my cash withdrawal is still not showing, is something wrong?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "What ATMs accept my card?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "I have not received the completed transaction.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "There's a cash withdrawal that  didn't make that is showing up.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "cash_withdrawal_not_recognised"
+ },
+ {
+  "text": "Can I use my card everywhere?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_acceptance"
+ },
+ {
+  "text": "Can I use my social security card as a form of identity?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "Is there a charge for physical cards",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "I've use this account all the time, including over this past month, to pay for things from my new place abroad. I'm a really good customer, so why do I suddenly have new fees? I should be rewarded instead of charged more fees.",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "Do you charge anything for topping up?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_bank_transfer_charge"
+ },
+ {
+  "text": "Hi, I was just checking over my card transactions and notice I was charged twice for a restaurant visit this week. Can you please remove one of these false charges from my account?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "transaction_charged_twice"
+ },
+ {
+  "text": "What's the limit for disposable virtual cards?",
+  "topics": [
+   "virtual_cards"
+  ],
+  "intent": "disposable_card_limits"
+ },
+ {
+  "text": "I paid with card and I was charged a fee",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "There is  an extra 1\u00a3 charge on my app. Why did it charge me extra?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "After I used my card I saw I was charged a fee for using it",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "Why is the transaction to my friend still pending?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "In what way can I change my PIN and where do I need to be?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "How old must I be to open an account?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "age_limit"
+ },
+ {
+  "text": "How can I lookup the source for my available money?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "Looking at my account I've noticed a charge that appears to still be in progress. I had attempted to get money out of the machine earlier but the machine seemed to have been broken. I never received my money so will you please look into this for me? I don't want to be charged for money I never actually received.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "My funding to my card didn't go through.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "Who can top up my accounts?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "topping_up_by_card"
+ },
+ {
+  "text": "My cash transaction isn't showing on my receipt",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "Is a SWIFT transfer acceptable?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_bank_transfer_charge"
+ },
+ {
+  "text": "Questionable transactions on my account.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "Can I give a second card to my daughter?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "getting_spare_card"
+ },
+ {
+  "text": "Where do I look for cash top up?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_by_cash_or_cheque"
+ },
+ {
+  "text": "Give me my card, I need it now!",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_delivery_estimate"
+ },
+ {
+  "text": "The cash deposit I made this morning has not been credited to my account",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "balance_not_updated_after_cheque_or_cash_deposit"
+ },
+ {
+  "text": "Is it okay to hold money in multiple currencies?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "fiat_currency_support"
+ },
+ {
+  "text": "I don't remember my password",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "passcode_forgotten"
+ },
+ {
+  "text": "I don't know my PIN, how can I find that out?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "In the app, how can I make it show the new card that arrived?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "Is there something wrong with my card payment? It's been pending a really, really long time.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "I withdrew cash and I think the exchange rate is wrong.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "What do I need to do for a refund?",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "request_refund"
+ },
+ {
+  "text": "I want to change my PIN.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "Why isn't my id verified?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "Is there anything to do because my phone was stolen?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "Can you tell me what currencies I can use to add money?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "supported_cards_and_currencies"
+ },
+ {
+  "text": "Please double check my card - withdrawal was working fine so far, but this morning on the way to work it suddenly got declined!",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "declined_cash_withdrawal"
+ },
+ {
+  "text": "I think that the exchange rate for the withdrawal of my cash is not right.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "Where do your cards get delivered to?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "How can I fix this?  There is a double charge on my account.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "transaction_charged_twice"
+ },
+ {
+  "text": "I have my card now how do I activate it?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "activate_my_card"
+ },
+ {
+  "text": "how to get virtual card",
+  "topics": [
+   "virtual_cards"
+  ],
+  "intent": "getting_virtual_card"
+ },
+ {
+  "text": "I really need to know how to change my pin.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "I haven't gotten my credit card in the mail.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_arrival"
+ },
+ {
+  "text": "Help, my phone was stolen, please advise!",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "How long does it take for me to get my pin",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "What method do you use for the exchange rate?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "exchange_rate"
+ },
+ {
+  "text": "Can I revive a physical card.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "Is there any cost to change foreign money to local?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "It appears my top-ups have been canceled.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "I used this account a lot during the last month to manage my payments for my new place abroad. Seems that suddenly fees have increased? Shouldn't you instead reward your frequent customers instead of putting an additional fee suddenly?!",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "My card payment was not successful.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "declined_card_payment"
+ },
+ {
+  "text": "What caused my top-up to be returned?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "Help my verify my id.",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "Someone I don't know has used my card without permission.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "Why is there a fee for my transfer?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "There is a suspicious cash withdraw on the account.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "cash_withdrawal_not_recognised"
+ },
+ {
+  "text": "The app doesn't believe that I am myself",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "Can you help me activate my card",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "activate_my_card"
+ },
+ {
+  "text": "How can I fix my bank transfer to show up on my bank account?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "balance_not_updated_after_bank_transfer"
+ },
+ {
+  "text": "What is the charge for topping up a card?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_card_charge"
+ },
+ {
+  "text": "What should I do to top up using my Apple Watch?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "apple_pay_or_google_pay"
+ },
+ {
+  "text": "I need to dispute a direct debit.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "direct_debit_payment_not_recognised"
+ },
+ {
+  "text": "Do EU transfers happen quickly? I purchased something a few days ago and the seller hasn't received my money yet.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "pending_transfer"
+ },
+ {
+  "text": "Several items I have charged this week are appearing twice.  Please review my statement and remove any duplicate charges.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "transaction_charged_twice"
+ },
+ {
+  "text": "What do I need to show who I am?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "I  see an extra 1\u00a3 charge on my app. Why did It charge me extra?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "If I exchange currencies frequently, is there a discount?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "What is needed for my daughter to open an account?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "age_limit"
+ },
+ {
+  "text": "Does it cost money to top up?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_card_charge"
+ },
+ {
+  "text": "The ATM won't give me my card back.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "I make payments for my place abroad using this account and since i use it so frequently I was wondering why did the fees increase suddenly rather than decreasing? I would think customers like me should receive incentives for using your service",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "Can top ups be done from an apple watch.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "apple_pay_or_google_pay"
+ },
+ {
+  "text": "My card is about to expired what will happen?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_about_to_expire"
+ },
+ {
+  "text": "I need help fixing my contactless. It's not working anywhere I go today.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "contactless_not_working"
+ },
+ {
+  "text": "Will you please help me get my card back?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "I was double charged, and the second charge is showing as \"pending\". How long will it be before I get my money back once the second charge has been refunded?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "Do you offer cards for those in other countries?",
+  "topics": [
+   "account_management"
+  ],
+  "intent": "country_support"
+ },
+ {
+  "text": "I made a transfer and the receiver did not get the right amount its lesser than what it should be,Now I have to transfer more money to make up for the missing amount . Can you please help me about this, what should be done",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "I tried using my card, but it doesn't work.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "There are funds showing in my app that I did not receive.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "cash_withdrawal_not_recognised"
+ },
+ {
+  "text": "Can you help me find top up by cash deposit?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_by_cash_or_cheque"
+ },
+ {
+  "text": "Please verify my top-up card",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "How can I stop someone from using my card after I lost it yesterday.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "The currency exchange rate was wrong for a purchase I made.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "If my kids wanted to use your service how old would they have to be?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "age_limit"
+ },
+ {
+  "text": "I think someone saw my PIN and I am on vacation in Spain, can I change it locally at an ATM?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "Can someone else use my account if they have my phone?  I lost mine.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "Why did I get charged for withdrawing cash?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "cash_withdrawal_charge"
+ },
+ {
+  "text": "I have a payment listed as cancelled.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "Can exchanged be made to EUR?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "fiat_currency_support"
+ },
+ {
+  "text": "How do I add my new card?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "When the time is right will this automatically replenish my balance?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "automatic_top_up"
+ },
+ {
+  "text": "How do I go about unlocking a pin?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "How do I prove I am who I am?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "Where did this extra \u20ac1 fee on my statement come from?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "What's the exchange fee?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "If you to to account, hit activate, and follow the instructions, you can activate it in just a few seconds.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "activate_my_card"
+ },
+ {
+  "text": "Why was I overcharged a pound!?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "What are the charges for receiving a SEPA transfer?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_bank_transfer_charge"
+ },
+ {
+  "text": "Does it cost anything and how long would it take to get a card if I need a new one? My card is about to expire.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_about_to_expire"
+ },
+ {
+  "text": "My phone was left behind.  Can I still use my card?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "I am not sure where my phone is.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "I didn't initiate a direct debit that I see on my account",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "direct_debit_payment_not_recognised"
+ },
+ {
+  "text": "I haven't been able to complete any transactions on my card today. Do you know what's wrong?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "I still don't have my card after 2 weeks.  What should I do?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_arrival"
+ },
+ {
+  "text": "I can't get the top-up to work! What's going on here.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "My top-up was supposed to be done, but now the money is gone! Is there a glitch in your system?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "top up cancellation",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "My transaction needs to be canceled.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "cancel_transfer"
+ },
+ {
+  "text": "What is a pending payment?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "Which ATMs accept this placard ?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "There is unusual activity on my account and I believe someone took my card.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "Do you charge if I use a European bank card for top up?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_card_charge"
+ },
+ {
+  "text": "What's the procedure for getting a card?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "I want to use a cheque to pay.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_by_cash_or_cheque"
+ },
+ {
+  "text": "I need my PIN unlocked.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "Why is  my balance not updated?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "balance_not_updated_after_bank_transfer"
+ },
+ {
+  "text": "Is there a location where I can change my PIN?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "I forgot my phone at the hotel, so I can't access the app.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "Do you accept other currencies besides US Dollars?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "supported_cards_and_currencies"
+ },
+ {
+  "text": "Is there a reason there's an extra fee on my statement?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "Change of location, need to change details",
+  "topics": [
+   "account_management"
+  ],
+  "intent": "edit_personal_details"
+ },
+ {
+  "text": "If my card is trapped in the ATM, what do I do?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "How much is a cross currency exchange, and can I check to see if I have any discounts available?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "My card won't work.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "I need to top up, but I have to use an international card.  Is there a cost for that?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_card_charge"
+ },
+ {
+  "text": "Is there a problem with the top up system? My transaction hasn't gone through properly",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "pending_top_up"
+ },
+ {
+  "text": "If I need to top up with cash where should I look?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_by_cash_or_cheque"
+ },
+ {
+  "text": "I bought something overseas and the wrong exchange rate is on my statement.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "Will a beneficiary not accept a transfer?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "Are new cards available from China?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_about_to_expire"
+ },
+ {
+  "text": "Will I get charged for topping up with an international card?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_card_charge"
+ },
+ {
+  "text": "A foreign purchase I made has the incorrect rate applied to it.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "The ATM stole my card!",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "card_swallowed"
+ },
+ {
+  "text": "what is the time frame for transfers",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_timing"
+ },
+ {
+  "text": "I asked for a refund last week but nothing has happened yet, can you help me please?",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "Refund_not_showing_up"
+ },
+ {
+  "text": "How can I request cash back? The ATM just gave me a different amount than what I've been charged though...",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "Why is my identity not verified?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "I want to top up with my Apple Watch.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "apple_pay_or_google_pay"
+ },
+ {
+  "text": "My cash in the ATM is still pending",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "My card's expiration is approaching, how do I replace it.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_about_to_expire"
+ },
+ {
+  "text": "I tried to top up, but it didn't finish.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "pending_top_up"
+ },
+ {
+  "text": "When I received my cash, the exchange rate was wrong.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "Does this program take SWIFT transfers?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_bank_transfer_charge"
+ },
+ {
+  "text": "The ATM machines keep declining my card and I don't know why. I thought I had money in my account. Why is this happening?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "declined_cash_withdrawal"
+ },
+ {
+  "text": "Why does my statement show a $1 charge on my account?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "extra_charge_on_statement"
+ },
+ {
+  "text": "I would like to not have to do the identity verification.",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "I was charged a fee when making this transfer, and I don't think I should have been!",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "There are incorrect charges on my account, there was a WD that was made by someone else.  I still have my card though.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "cash_withdrawal_not_recognised"
+ },
+ {
+  "text": "Is there anywhere I can't use my card?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_acceptance"
+ },
+ {
+  "text": "I would like to dispute a direct debit transaction",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "direct_debit_payment_not_recognised"
+ },
+ {
+  "text": "Is my account accessible even though my verification of my identity has not passed yet?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "Please tell me why the purchase I made online returned payment. I really wanted this item and I've been trying for 2 weeks.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "Whats the transfer process",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_into_account"
+ },
+ {
+  "text": "May I choose between Visa and Mastercard?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "I forgot the passcode on my app.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "passcode_forgotten"
+ },
+ {
+  "text": "What is the source of funds for my money?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "Is there a fee for withdrawing cash?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "cash_withdrawal_charge"
+ },
+ {
+  "text": "You will hear back from us about your verification results in 10 minutes to a one hour timeframe.  If these verification results do fail, please double-check to make sure your images are clear and have no glare or blur; your photos need to be fully readable.  You need to be 18 years of age or older and a resident of Switzerland or the European Economic Area to create an account.",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "Help me activate my card.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "activate_my_card"
+ },
+ {
+  "text": "I deposited a cheque a week ago but have yet to receive the cash.",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "balance_not_updated_after_cheque_or_cash_deposit"
+ },
+ {
+  "text": "My daughter needs an acount.",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "age_limit"
+ },
+ {
+  "text": "Why should I verify the top-up?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "Why do you charge fees on card payments?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "My transfer hasn't gone through yet.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "pending_transfer"
+ },
+ {
+  "text": "The account transfer I was trying to do failed.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "I made a payment that seems to be stuck. It's been a couple of days already. Can you tell me how long it will take?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "How do I activate and link my new card?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "the transfer went through but now it has been pending for quite a while. i need this to go through already",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "pending_transfer"
+ },
+ {
+  "text": "I don't think I made this charge on my debit statement.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "direct_debit_payment_not_recognised"
+ },
+ {
+  "text": "What does it mean by pending payment?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "What kind of security protects my money?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "How do I see my card in the app?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "Where can I find my fund information?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "The app reverted my top up",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "Is it possible to access my phone from the hotel/",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "When I tried to access my cash, I wasn't allowed!",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "declined_cash_withdrawal"
+ },
+ {
+  "text": "May I use my account now, even though the identity verification has not gone through yet?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "Will you guys charge me for topping up by transfer?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_bank_transfer_charge"
+ },
+ {
+  "text": "There is a withdrawal waiting.",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "pending_cash_withdrawal"
+ },
+ {
+  "text": "I got some items this morning but the payment says pending",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "pending_card_payment"
+ },
+ {
+  "text": "I need to know which flat currencies are supported by you.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "fiat_currency_support"
+ },
+ {
+  "text": "Can you freeze my card it was stolen",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_card"
+ },
+ {
+  "text": "Why are top-ups being verified?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "Can my children have an account?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "age_limit"
+ },
+ {
+  "text": "Could you please help me?  I made my rent payment and have double checked that I sent it to the right account.  The person receiving it says he has not received it but it shows complete on my side.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "What do I do to unblock my PIN?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "I want to withdraw money, where can I go?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "How do I unlock my account after typing in the wrong PIN too many times?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "Why hasn't the money transfer arrived yet?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "there were two of the same charge to my account",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "transaction_charged_twice"
+ },
+ {
+  "text": "What cash stations take this card?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "atm_support"
+ },
+ {
+  "text": "Are there any limits on where I can use my card?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_acceptance"
+ },
+ {
+  "text": "I could not get my transfer to happen correctly and was wondering why?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "failed_transfer"
+ },
+ {
+  "text": "I don't recognize some of the transactions on my card, I think someone must have gotten my card info and used it.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "My things were stolen yesterday and I can't use any apps or anything, so I am going to need some help.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "There are fraudulent charges that I didn't make on my card. Can you please put in the safeguards necessary to stop this from happening anymore?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "I want to know where the funds come from.",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "I punched in the wrong pin too many times and I'm locked out.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "Does the exchange rate change each day for purchases? There is a different rate on my purchase.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "Can I use app to freeze my card and dispute fraud?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "Can you give me a visa?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "Will you accept my credit card?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "supported_cards_and_currencies"
+ },
+ {
+  "text": "I bought something and received it, but the payment went back to my account. Is the seller okay?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "I want to buy cryptocurrency, but your app doesn't let me. Why?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "How long will my most recent transfer take to go through? The recipient needs the money urgently.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "Why did it cost money to transfer funds?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "I would like to get both a Visa and MasterCard?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "Could you please tell me why my card payment didn't work?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "declined_card_payment"
+ },
+ {
+  "text": "How to order my card?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "Why was I chaged twice for the same thing?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "transaction_charged_twice"
+ },
+ {
+  "text": "Can I change my PIN without being physically present?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "I checked the exchange rate when I withdrew cash. But the actual rate that you applied was different.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "My transfer seems to be too expensive.",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "Which currencies are allowed?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "fiat_currency_support"
+ },
+ {
+  "text": "Why am I being charged extra when I withdrew money?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "cash_withdrawal_charge"
+ },
+ {
+  "text": "I just found out from the seller that my money didn't go through. I checked my account and it was deducted at first but now it's back in my account. Can you  please fix this for me quickly?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "Google pay top up not working.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "apple_pay_or_google_pay"
+ },
+ {
+  "text": "No option to top up with a cheque ?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_by_cash_or_cheque"
+ },
+ {
+  "text": "Where is the transfer that I did?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "balance_not_updated_after_bank_transfer"
+ },
+ {
+  "text": "I think I lost my card . I dont know how long it has been missing. Can you see if maybe someone else has been using it?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_card"
+ },
+ {
+  "text": "Are you able to unblock my pin?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "pin_blocked"
+ },
+ {
+  "text": "Is it a good time to exchange?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "exchange_rate"
+ },
+ {
+  "text": "I made a mistake on the last transfer I made, who must I speak with to cancel?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "cancel_transfer"
+ },
+ {
+  "text": "How can I change my information?",
+  "topics": [
+   "account_management"
+  ],
+  "intent": "edit_personal_details"
+ },
+ {
+  "text": "Can the exchange rate change while I am in the process of making a withdrawal?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "The atm didn't give me all my cash",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "What is the verification code for my top up card?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "Is there a fee for currency exchange?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "I tried to buy something online yesterday and was told declined. I got the same error today after trying again. What is the problem?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "declined_transfer"
+ },
+ {
+  "text": "The ATM keeps declining my card! I tried two different ATMs already can you please check if everything is alright with my account??",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "declined_cash_withdrawal"
+ },
+ {
+  "text": "Does it cost to add money to my card?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_card_charge"
+ },
+ {
+  "text": "Is it possible to get both a Visa and a Mastercard?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "A transfer to an account was not allowed",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "My payment was declined",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "declined_card_payment"
+ },
+ {
+  "text": "How much will it be in order to pay with a bank transfer using SEPA?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "top_up_by_bank_transfer_charge"
+ },
+ {
+  "text": "I already have an account. Why can't I use it unless my identity is verified?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "Do you offer a discount for those who perform frequent currency exchanges?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "exchange_charge"
+ },
+ {
+  "text": "How will I know what the exchange rate is?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "exchange_rate"
+ },
+ {
+  "text": "Can you tell me what i need for the identity check?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "One of my card payments, I don't recognise the name of the merchant.",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_payment_not_recognised"
+ },
+ {
+  "text": "This fee shouldn't be there after I paid with a card.",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "what is going on with my cash withdrawal? the exchange rate is wrong",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "wrong_exchange_rate_for_cash_withdrawal"
+ },
+ {
+  "text": "I topped up but the app declined it",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "Why do we need to verify top-ups?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "verify_top_up"
+ },
+ {
+  "text": "stolen phone, what should i do",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "Is there a charge for getting more cards?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "getting_spare_card"
+ },
+ {
+  "text": "Are there any express fees if i want my new card faster?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_about_to_expire"
+ },
+ {
+  "text": "Please check my payment from last Saturday as I feel I have been overcharged on the exchange rate.  Thank you.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "Do physical cards cost money?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "how do i find out about transfers",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "receiving_money"
+ },
+ {
+  "text": "Please let me know how to change my PIN?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "change_pin"
+ },
+ {
+  "text": "When are cards delivered?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_delivery_estimate"
+ },
+ {
+  "text": "Why is my last transfer pending?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "pending_transfer"
+ },
+ {
+  "text": "My transfer has been declined and I know it should have went through.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "declined_transfer"
+ },
+ {
+  "text": "How can I top up with Google Pay?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "apple_pay_or_google_pay"
+ },
+ {
+  "text": "I finally got my new card and was very excited to use it today. However, my payment kept declining. What is happening?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "declined_card_payment"
+ },
+ {
+  "text": "Could you please tell me your exchange rates?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "exchange_rate"
+ },
+ {
+  "text": "Why is there a fee when I thought there would be no fees?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "I usually don't get charged for transfers, why was I this month?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "My money has gone missing. I had recently added money in, and saw it was there and went through. Now it's missing. What is happening?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_reverted"
+ },
+ {
+  "text": "Where is the option to top up with a cheque?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_by_cash_or_cheque"
+ },
+ {
+  "text": "Does the PIN come under separate cover?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "Do i have to wait to get the pin or can i set up a pin",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "I keep being asked to verify my identity. Is this normal?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "why_verify_identity"
+ },
+ {
+  "text": "Tell me how to top up my account using bank transfer.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_into_account"
+ },
+ {
+  "text": "What forms of ID do you need for identity verification?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_my_identity"
+ },
+ {
+  "text": "What are then rules on beneficiaries?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "Does every place of business accept this card?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_acceptance"
+ },
+ {
+  "text": "Where do you deliver cards to?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ },
+ {
+  "text": "How long does it take for a card to arrive?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_delivery_estimate"
+ },
+ {
+  "text": "What reason did my top-up fail for?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "Where is the tracking number for the card you sent me?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_arrival"
+ },
+ {
+  "text": "Transfer could not be completed due to being declined.",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "declined_transfer"
+ },
+ {
+  "text": "Why is my beneficiary not being allowed to get payment services?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "beneficiary_not_allowed"
+ },
+ {
+  "text": "I didn't make these transactions. Is someone else using my card?",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "I can't prove my identity.",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "unable_to_verify_identity"
+ },
+ {
+  "text": "Where do I go to get my new card linked?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "What should I do if I think someone is using my card.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "compromised_card"
+ },
+ {
+  "text": "I made a purchase and was charged at the wrong foreign exchange rate.",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "card_payment_wrong_exchange_rate"
+ },
+ {
+  "text": "Do you have an age limit?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "age_limit"
+ },
+ {
+  "text": "My cash withdrawal was declined, why?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "declined_cash_withdrawal"
+ },
+ {
+  "text": "My card is about to expire and I need to know how much it costs and how long it takes to get a new one.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_about_to_expire"
+ },
+ {
+  "text": "Why is my deposit still pending?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "balance_not_updated_after_cheque_or_cash_deposit"
+ },
+ {
+  "text": "My transfer was wrong, are you able to stop it before it goes through please?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "cancel_transfer"
+ },
+ {
+  "text": "Do you use Mastercard or Visa?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "how do I get my card to show in the app?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "card_linking"
+ },
+ {
+  "text": "I need help as fast as possible! I made a mistake on my most recent transfer; can you please stop it before it goes through?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "cancel_transfer"
+ },
+ {
+  "text": "How can I check the source of funds?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "I withdrew money from an ATM today, and now my account is showing a different amount than what I withdrew. I checked the amount the ATM gave me, and it looks like it gave me the wrong amount of money. What is the best thin for me to do to get this fixed?",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "I need my PIN",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "get_physical_card"
+ },
+ {
+  "text": "I made a transfer and according to the receiver \"they haven't received the right amount\" Its lesser than it should be.Now I have to transfer more money to make up for the missing amount . Can you please help me about this, what should be done ?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "I lost my phone and need help securing it.",
+  "topics": [
+   "card_security"
+  ],
+  "intent": "lost_or_stolen_phone"
+ },
+ {
+  "text": "How can I tell if my card payment is reverted?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "Are my friends able to top up my account?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "topping_up_by_card"
+ },
+ {
+  "text": "Can I get paid in a different currency?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "receiving_money"
+ },
+ {
+  "text": "How does your app transfer the money",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_into_account"
+ },
+ {
+  "text": "My account balance has not gone up even though I just transferred money into it",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "balance_not_updated_after_bank_transfer"
+ },
+ {
+  "text": "Top-up is not working",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "I was charged a fee for a transfer.",
+  "topics": [
+   "fees"
+  ],
+  "intent": "transfer_fee_charged"
+ },
+ {
+  "text": "Heyy I tried to top up with my card today but it failed! I just got the couple days before but it has worked last time. What's going on, can you double check please?",
+  "topics": [
+   "top_up"
+  ],
+  "intent": "top_up_failed"
+ },
+ {
+  "text": "How can I check the source for my funds?",
+  "topics": [
+   "identity_verification"
+  ],
+  "intent": "verify_source_of_funds"
+ },
+ {
+  "text": "I made a transfer 12 hours ago. Why is it still listed as pending?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "pending_transfer"
+ },
+ {
+  "text": "Can you tell me why my refund is not showing in my statement?",
+  "topics": [
+   "refunds"
+  ],
+  "intent": "Refund_not_showing_up"
+ },
+ {
+  "text": "The atm didn'y give me all the cash",
+  "topics": [
+   "cash_atm"
+  ],
+  "intent": "wrong_amount_of_cash_received"
+ },
+ {
+  "text": "I'd like more information about choosing a Visa or Mastercard.",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "visa_or_mastercard"
+ },
+ {
+  "text": "How can I resolve a problem where my card won't go through at all?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "card_not_working"
+ },
+ {
+  "text": "Who charged me a fee for paying by card?",
+  "topics": [
+   "fees"
+  ],
+  "intent": "card_payment_fee_charged"
+ },
+ {
+  "text": "Will my money be of equal value when I travel abroad?",
+  "topics": [
+   "exchange_rates"
+  ],
+  "intent": "exchange_rate"
+ },
+ {
+  "text": "Where did the money transfer go?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "transfer_not_received_by_recipient"
+ },
+ {
+  "text": "What do I do if it says my card payment has been cancelled?",
+  "topics": [
+   "card_payments"
+  ],
+  "intent": "reverted_card_payment?"
+ },
+ {
+  "text": "May I get my salary paid out in a different currency?",
+  "topics": [
+   "transfers"
+  ],
+  "intent": "receiving_money"
+ },
+ {
+  "text": "I really want a physical card. How do I get one?",
+  "topics": [
+   "card_delivery"
+  ],
+  "intent": "order_physical_card"
+ }
+]

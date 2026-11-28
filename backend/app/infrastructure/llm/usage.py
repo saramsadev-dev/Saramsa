@@ -55,6 +55,8 @@ class LlmCallRecord:
     latency_ms: float
     success: bool = True
     error: str | None = None
+    #: Fixed category of a failure (``rate_limited``, ``timeout_or_network``...); see ``error_type``.
+    error_type: str | None = None
 
     @property
     def task_type(self) -> str:
@@ -94,6 +96,7 @@ def build_record(
     total_tokens: int | None = None,
     error: str | None = None,
     provider: str = PROVIDER_AZURE_OPENAI,
+    error_type: str | None = None,
 ) -> LlmCallRecord:
     cost = compute_cost(
         model,
@@ -121,6 +124,7 @@ def build_record(
         latency_ms=latency_ms,
         success=error is None,
         error=error,
+        error_type=error_type,
     )
 
 

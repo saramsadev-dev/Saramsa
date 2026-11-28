@@ -33,6 +33,7 @@ MODEL_MODULES: list[str] = [
     "app.features.product_features.models",
     "app.features.analysis.models",
     "app.features.work_items.models",
+    "app.features.audit.models",
 ]
 JOB_MODULES: list[str] = [
     "app.features.billing.listeners",

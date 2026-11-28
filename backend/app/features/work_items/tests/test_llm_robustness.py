@@ -40,7 +40,7 @@ def test_the_analyst_keeps_at_most_the_allowed_items_and_skips_non_objects():
     records = _records(5)
     answer = {"work_items": ["not an item", None, 7] + [_item(title=f"Item {i}", severity="minor") for i in range(10)]}
 
-    proposals = analyst.propose(TEMPLATE, _theme(records), records, {}, lambda prompt, max_tokens: answer)
+    proposals = analyst.propose(TEMPLATE, _theme(records), records, {}, lambda prompt: answer)
 
     # Only the first MAX_ITEMS entries are read, and past BASE_ITEMS only a critical one is kept.
     assert len(proposals) <= analyst.BASE_ITEMS
@@ -51,14 +51,14 @@ def test_the_analyst_keeps_at_most_the_allowed_items_and_skips_non_objects():
 def test_an_answer_without_a_list_of_items_proposes_nothing(answer):
     records = _records(3)
 
-    assert analyst.propose(TEMPLATE, _theme(records), records, {}, lambda p, m: answer) == []
+    assert analyst.propose(TEMPLATE, _theme(records), records, {}, lambda p: answer) == []
 
 
 def test_evidence_ids_of_other_types_are_dropped_and_lists_become_bullets():
     records = _records(3)
     answer = {"work_items": [_item(evidence_ids=["C1", 2, {"id": "C3"}, ["C2"], None])]}
 
-    [proposal] = analyst.propose(TEMPLATE, _theme(records), records, {}, lambda p, m: answer)
+    [proposal] = analyst.propose(TEMPLATE, _theme(records), records, {}, lambda p: answer)
 
     assert proposal.evidence_refs == ["C1", "2"]
     assert proposal.acceptance_criteria == "- a\n- b"
@@ -68,7 +68,7 @@ def test_strengths_are_refused_for_a_mostly_negative_feature():
     records = _records(4)
     answer = {"work_items": [_item(type="strength", title="Users love checkout")]}
 
-    assert analyst.propose(TEMPLATE, _theme(records), records, {}, lambda p, m: answer) == []
+    assert analyst.propose(TEMPLATE, _theme(records), records, {}, lambda p: answer) == []
 
 
 def test_invented_evidence_ids_are_stripped_and_uncited_items_dropped():
@@ -97,7 +97,7 @@ def test_a_fenced_reply_is_read(fake_azure):  # noqa: F811
 
     llm = JsonModel().bind(UsageContext(task_type="work_item_generation"))
 
-    assert llm("prompt", 100)["work_items"][0]["title"] == "Fix checkout"
+    assert llm("prompt")["work_items"][0]["title"] == "Fix checkout"
 
 
 def test_a_non_json_reply_is_asked_for_once_more_then_fails(fake_azure):  # noqa: F811
@@ -106,7 +106,7 @@ def test_a_non_json_reply_is_asked_for_once_more_then_fails(fake_azure):  # noqa
     model = JsonModel()
 
     with pytest.raises(GenerationFailed):
-        model.bind(UsageContext(task_type="work_item_generation"))("prompt", 100)
+        model.bind(UsageContext(task_type="work_item_generation"))("prompt")
 
     assert model.calls == 2
     assert "Return ONLY valid JSON" in fake_azure.request_json(-1)["messages"][0]["content"]
@@ -115,4 +115,4 @@ def test_a_non_json_reply_is_asked_for_once_more_then_fails(fake_azure):  # noqa
 def test_a_json_reply_that_is_not_an_object_counts_as_no_items(fake_azure):  # noqa: F811
     fake_azure.reply(200, chat_body(json.dumps([_item()])))
 
-    assert JsonModel().bind(UsageContext(task_type="work_item_generation"))("prompt", 100) == {}
+    assert JsonModel().bind(UsageContext(task_type="work_item_generation"))("prompt") == {}

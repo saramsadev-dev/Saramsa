@@ -3,7 +3,7 @@ feature, from the aggregates and a few sample comments.
 
 The ``narration`` template (admins may override it) gets the JSON input in place of
 ``{narration_input}``. The answer is validated against the input: features the input didn't
-have are dropped. gpt-5-mini sometimes returns empty or incomplete JSON, so a bad answer is
+have are dropped. The model sometimes returns empty or incomplete JSON, so a bad answer is
 retried with a larger token budget (``NARRATION_MAX_ATTEMPTS``, ``NARRATION_RETRY_TOKEN_STEP``).
 Sample comments and evidence carry each comment's context attributes as a bracket prefix
 (``[Plan: Pro | Platform: iOS]``), as legacy's enriched comments did, so the summary can say who
@@ -170,9 +170,8 @@ def narrate(
     allowed = {f["key"] for f in results["features"]}
     problem = "no attempt made"
     for attempt in range(settings.narration_max_attempts):
-        max_tokens = settings.narration_max_tokens + attempt * settings.narration_retry_token_step
         try:
-            result = complete(prompt, context=context, max_tokens=max_tokens, json_mode=True)
+            result = complete(prompt, context=context, json_mode=True)
         except LlmError as exc:
             problem = exc.message
             logger.warning("Narration attempt %d failed: %s", attempt + 1, problem)

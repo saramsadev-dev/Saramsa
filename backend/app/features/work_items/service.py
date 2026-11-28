@@ -428,7 +428,7 @@ def rewrite_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body
     context = UsageContext(task_type=REWRITE_TASK, workspace_id=ctx.workspace_id, project_id=ctx.id, user_id=ctx.user.id)
     session.commit()  # no transaction held open across the model call
     try:
-        answer = JsonModel().bind(context)(prompt, rewriting.MAX_TOKENS)
+        answer = JsonModel().bind(context)(prompt)
     except GenerationFailed as exc:
         raise UpstreamError("The language model did not return a rewrite") from exc
     return rewriting.parse_answer(answer, item)

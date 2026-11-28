@@ -60,6 +60,17 @@ def test_discovery_from_a_dataset_creates_the_first_active_version(setup, discov
     assert usage_records[0].context.user_id == setup.owner.id
 
 
+def test_discovery_keeps_every_feature_the_model_finds(setup, discovery_reply, fake_azure):
+    dataset_id = setup.paste(FEEDBACK)
+    many = [{"name": f"Area {i}", "description": f"topic {i}"} for i in range(1, 41)]
+    discovery_reply(aspects=many)
+
+    assert setup.discover(dataset_id).json()["status"] == "succeeded"
+
+    assert [f["name"] for f in setup.active().json()["features"]] == [a["name"] for a in many]
+    assert "8-14" not in json.dumps(fake_azure.request_json(0)["messages"])
+
+
 def test_discovery_status_can_be_read_back(setup, discovery_reply):
     dataset_id = setup.paste(FEEDBACK)
     discovery_reply(aspects=DELIVERY_AREAS)
@@ -84,14 +95,13 @@ def test_a_reply_wrapped_in_a_code_fence_is_still_read(setup, discovery_reply):
     assert len(setup.active().json()["features"]) == len(DELIVERY_AREAS)
 
 
-def test_an_unreadable_reply_is_retried_once_with_a_larger_budget(setup, discovery_reply, fake_azure):
+def test_an_unreadable_reply_is_retried_once(setup, discovery_reply, fake_azure):
     dataset_id = setup.paste(FEEDBACK)
     discovery_reply(raw="Sorry, I cannot produce JSON for this")
     discovery_reply(aspects=DELIVERY_AREAS)
 
     assert setup.discover(dataset_id).json()["status"] == "succeeded"
-    budgets = [fake_azure.request_json(i)["max_completion_tokens"] for i in range(2)]
-    assert budgets[1] > budgets[0]
+    assert len(fake_azure.requests) == 2
 
 
 def test_an_empty_reply_is_retried_once(setup, discovery_reply, fake_azure):

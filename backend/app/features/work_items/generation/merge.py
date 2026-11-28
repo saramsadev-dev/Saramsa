@@ -14,7 +14,6 @@ from app.features.work_items.generation.schemas import ProposedItem
 
 logger = logging.getLogger(__name__)
 
-MAX_TOKENS = 4000
 
 PROMPT = """These are draft work items generated from customer feedback.
 
@@ -36,7 +35,7 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm) -> tuple[list[Pro
         for i, p in enumerate(proposed)
     )
     try:
-        parsed = llm(PROMPT.format(lines=lines), MAX_TOKENS)
+        parsed = llm(PROMPT.format(lines=lines))
     except Exception:
         logger.warning("Work-item merge call failed; keeping the items unmerged", exc_info=True)
         return proposed, []

@@ -16,13 +16,14 @@ from datetime import datetime, timezone
 from typing import Any
 
 import stripe
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict
 from app.features.billing import repository as repo
-from app.features.billing.models import ACTIVE_STATUSES, ENDED_STATUSES, Subscription
+from app.features.billing.models import ACTIVE_STATUSES, ENDED_STATUSES, LlmUsage, Subscription
 from app.features.billing.quota import QuotaKind, current_period, get_limits, get_usage
 from app.features.billing.schemas import (
     CheckoutSessionOut,
@@ -61,6 +62,33 @@ def usage_summary(session: Session, workspace_id: uuid.UUID) -> UsageSummary:
         work_item_generation=quota(QuotaKind.WORK_ITEM_GENERATION),
         llm_tokens=quota(QuotaKind.LLM_TOKENS),
     )
+
+
+def run_usage(session: Session, run_id: str) -> dict[str, Any]:
+    """LLM calls, tokens and cost of one background run (``llm_usage.run_id``), in total and per
+    task type."""
+    rows = session.execute(
+        select(
+            LlmUsage.task_type,
+            func.count(),
+            func.sum(case((LlmUsage.success.is_(False), 1), else_=0)),
+            func.sum(LlmUsage.input_tokens),
+            func.sum(LlmUsage.output_tokens),
+            func.sum(LlmUsage.reasoning_tokens),
+            func.sum(LlmUsage.total_cost),
+        )
+        .where(LlmUsage.run_id == str(run_id))
+        .group_by(LlmUsage.task_type)
+    ).all()
+    by_task = {
+        task: {"calls": calls, "failed": int(failed or 0), "input_tokens": int(inp or 0),
+               "output_tokens": int(out or 0), "reasoning_tokens": int(reason or 0), "cost_usd": float(cost or 0)}
+        for task, calls, failed, inp, out, reason, cost in rows
+    }
+    total = {key: sum(t[key] for t in by_task.values())
+             for key in ("calls", "failed", "input_tokens", "output_tokens", "reasoning_tokens", "cost_usd")}
+    total["cost_usd"] = round(total["cost_usd"], 6)
+    return {**total, "by_task": by_task}
 
 
 def _subscription_out(row: Subscription | None) -> SubscriptionOut:

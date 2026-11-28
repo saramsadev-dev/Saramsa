@@ -2,16 +2,18 @@
 
 Two methods, chosen by ``DISCOVERY_METHOD``:
 
-- ``sample`` (default): one call over a deterministic, de-duplicated, evenly spread sample of up
-  to 300 comments (each cut to 300 characters). An empty or unreadable answer is retried once
-  with a larger token budget (gpt-5-mini can spend a small budget entirely on reasoning).
-- ``cluster``: every comment is embedded, reduced with UMAP and clustered with HDBSCAN; the
-  model names each cluster, mines the outliers for rare topics, then merges near-duplicates and
-  names the domain. Below ``DISCOVERY_MIN_FOR_CLUSTER`` comments it asks the model directly
-  (``direct``). Embeddings and the model are API calls; UMAP/HDBSCAN are local math.
+- ``cluster`` (default): every comment is embedded, reduced with UMAP and clustered with
+  HDBSCAN; then ONE model call sees every cluster (its size and a few example comments) plus a
+  sample of the outliers, and returns the final feature list: clusters about the same feature
+  merged, small distinct topics kept. Below ``DISCOVERY_MIN_FOR_CLUSTER`` comments, or when no
+  cluster forms, it asks the model directly (``direct``). Embeddings and the model are API calls;
+  UMAP/HDBSCAN are local math.
+- ``sample``: one call over a deterministic, de-duplicated, evenly spread sample of up to 300
+  comments (each cut to 300 characters). An empty or unreadable answer is retried once.
 
-Both return features named in the customers' own words, exactly as the model wrote them (only
-odd Unicode hyphens are normalised), never comment-type buckets such as "Feature Requests".
+There is no cap on the number of features, so rare topics are kept. Features are named in the
+customers' own words, exactly as the model wrote them (only odd Unicode hyphens are normalised),
+never comment-type buckets such as "Feature Requests".
 """
 
 from __future__ import annotations
@@ -34,11 +36,11 @@ TASK_TYPE = "taxonomy_discovery"
 
 SAMPLE_SIZE = 300
 SAMPLE_CHARS = 300
-TOKEN_BUDGETS = (12000, 20000)
-MAX_FEATURES = 15
-LABEL_SAMPLE = 15
-OUTLIER_MIN = 8
-CLUSTER_MAX_TOKENS = 2000
+SAMPLE_ATTEMPTS = 2
+#: Cluster method: example comments shown per cluster and outliers shown, each cut to EXAMPLE_CHARS.
+GROUP_EXAMPLES = 5
+OUTLIER_EXAMPLES = 20
+EXAMPLE_CHARS = 200
 
 #: Comment types and vague catch-alls: never product areas.
 GENERIC_TERMS = {
@@ -104,9 +106,9 @@ def clean_keywords(raw: Any) -> tuple[str, ...]:
     return tuple(out)
 
 
-def clean_features(raw: Any, *, limit: int = MAX_FEATURES) -> list[FeatureDraft]:
+def clean_features(raw: Any) -> list[FeatureDraft]:
     """Usable features from ``[{"name", "description", "keywords"}]`` or plain names: generic and
-    case-duplicate names dropped, at most ``limit``."""
+    case-duplicate names dropped."""
     if not isinstance(raw, list):
         return []
     out: list[FeatureDraft] = []
@@ -126,16 +128,14 @@ def clean_features(raw: Any, *, limit: int = MAX_FEATURES) -> list[FeatureDraft]
             continue
         seen.add(folded)
         out.append(FeatureDraft(name=name, description=description, keywords=keywords))
-    if len(out) > limit:
-        logger.warning("Discovery returned %d features; keeping the first %d", len(out), limit)
-    return out[:limit]
+    return out
 
 
-def _answer_features(answer: dict[str, Any], *, limit: int = MAX_FEATURES) -> list[FeatureDraft]:
+def _answer_features(answer: dict[str, Any]) -> list[FeatureDraft]:
     raw = answer.get("aspects")
     if raw is None:
         raw = answer.get("suggested_aspects")
-    return clean_features(raw, limit=limit)
+    return clean_features(raw)
 
 
 def _domain(answer: dict[str, Any]) -> str | None:
@@ -200,7 +200,8 @@ NAMING RULES:
 - Use the terminology that appears IN the comments
 - Merge synonyms; don't split one area into near-duplicates
 
-Generate 8-14 areas depending on the variety of topics.
+Generate one area for every distinct topic customers discuss, however many that is; keep small
+topics as their own areas.
 
 Customer comments:
 {comments}
@@ -220,11 +221,11 @@ def _discover_by_sample(comments: list[str], context: UsageContext) -> Discovery
     sample = sample_comments(comments)
     prompt = _sample_prompt(sample)
     problem = ""
-    for attempt, budget in enumerate(TOKEN_BUDGETS, start=1):
+    for attempt in range(1, SAMPLE_ATTEMPTS + 1):
         try:
-            result = complete(prompt, context=context, max_tokens=budget, json_mode=True)
+            result = complete(prompt, context=context, json_mode=True)
         except LlmEmptyResponse:
-            logger.warning("Discovery attempt %d returned no text (max_tokens=%d)", attempt, budget)
+            logger.warning("Discovery attempt %d returned no text", attempt)
             problem = "the model returned no text"
             continue
         answer = parse_json_object(result.text)
@@ -252,7 +253,6 @@ def _llm_json(system: str, user: str, context: UsageContext) -> dict[str, Any]:
     result = complete(
         [{"role": "system", "content": system}, {"role": "user", "content": user}],
         context=context,
-        max_tokens=CLUSTER_MAX_TOKENS,
         json_mode=True,
         reasoning_effort="low",
     )
@@ -262,7 +262,7 @@ def _llm_json(system: str, user: str, context: UsageContext) -> dict[str, Any]:
     return answer
 
 
-def _pick(items: list[str], k: int, rng: random.Random) -> list[str]:
+def _pick(items: list[int], k: int, rng: random.Random) -> list[int]:
     return items if len(items) <= k else rng.sample(items, k)
 
 
@@ -292,79 +292,60 @@ def _cluster(reduced) -> list[int]:
     return [int(label) for label in clusterer.fit_predict(reduced)]
 
 
-def _label_cluster(sample: list[str], context: UsageContext) -> FeatureDraft | None:
-    system = (
-        "You label a cluster of similar customer-feedback comments with ONE aspect category "
-        "(the feature/area/topic they share).\n"
-        "Rules: use the customers' own terminology; 2-4 word noun phrase; specific, not generic "
-        "(avoid 'Experience', 'Quality', 'Service', 'Feature Requests', 'Bugs'). "
-        'Respond as JSON: {"name": "<aspect>", "description": "<one line>", "keywords": ["<up to 5 customer words>"]}.'
-    )
-    user = "Comments in this cluster:\n" + "\n".join(f"- {c}" for c in sample)
-    try:
-        features = clean_features([_llm_json(system, user, context)], limit=1)
-    except AppError:
-        logger.exception("Failed to label a cluster; skipping it")
-        return None
-    return features[0] if features else None
+NAMING_SYSTEM = (
+    "You build the feature/aspect list for a product-feedback analysis. The customer comments "
+    "were grouped by meaning; you get every group with its size and a few example comments, plus "
+    "some comments that fitted no group.\n"
+    "Return the final list of product features/areas customers talk about:\n"
+    "- Merge groups that are about the same feature into one aspect.\n"
+    "- Keep a small group as its own aspect when its topic is distinct from the others: rare "
+    "topics matter.\n"
+    "- Use the outliers only to add topics no group covers.\n"
+    "- Skip groups with no product topic (greetings, thanks, gibberish).\n"
+    "- No fixed number of aspects: as many as there are distinct features.\n"
+    "- Names: 1-4 word noun phrases in the customers' terminology; specific, not generic "
+    "(avoid 'Experience', 'Quality', 'Service', 'Feature Requests', 'Bugs').\n"
+    'Respond as JSON: {"identified_domain": "...", "aspects": [{"name": "...", '
+    '"description": "<one line: what comments about it discuss>", '
+    '"keywords": ["<up to 5 customer words>"]}]}'
+)
 
 
-def _mine_outliers(outliers: list[str], context: UsageContext) -> list[FeatureDraft]:
-    system = (
-        "These customer comments did not fit the main themes. Identify any additional distinct "
-        "aspect categories they describe (the rare/niche topics). Use customer terminology; 2-4 word "
-        "noun phrases; skip generic categories. "
-        'Respond as JSON: {"aspects": [{"name": "...", "description": "...", "keywords": ["..."]}]}.'
-    )
-    user = "Unmatched comments:\n" + "\n".join(f"- {c}" for c in outliers)
-    try:
-        return _answer_features(_llm_json(system, user, context))
-    except AppError:
-        logger.exception("Failed to mine outlier comments")
-        return []
+def _short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= EXAMPLE_CHARS else text[:EXAMPLE_CHARS].rsplit(" ", 1)[0] + "..."
 
 
-def _refine(candidates: list[FeatureDraft], context: UsageContext) -> tuple[str | None, list[FeatureDraft]]:
-    """Merge near-duplicate candidates, drop generic ones, cap, and name the domain. The merged
-    names keep the description and keywords of the candidate they came from."""
-    max_features = get_settings().discovery_max_features
-    system = (
-        "You finalize an aspect taxonomy for customer feedback. Given candidate aspects (some "
-        "overlapping or redundant), merge near-duplicates into one, drop overly generic ones, and "
-        f"return the {max_features} most useful distinct aspects, most important first. Also "
-        "identify the overall domain. Keep customer terminology, 2-4 word names. "
-        'Respond as JSON: {"identified_domain": "...", "aspects": ["...", ...]}.'
-    )
-    listing = "\n".join(f"- {c.name}: {c.description}" for c in candidates)
-    answer = _llm_json(system, "Candidate aspects:\n" + listing, context)
-    by_name = {c.name.lower(): c for c in candidates}
-    names = _answer_features(answer, limit=max_features) or clean_features(
-        [c.name for c in candidates], limit=max_features
-    )
-    features = []
-    for f in names:
-        source = by_name.get(f.name.lower())
-        features.append(
-            FeatureDraft(
-                name=f.name,
-                description=f.description or (source.description if source else ""),
-                keywords=f.keywords or (source.keywords if source else ()),
-            )
-        )
-    return _domain(answer), features
+def groups_prompt(comments: list[str], labels: list[int]) -> str:
+    """Every cluster, largest first, with its size and up to ``GROUP_EXAMPLES`` example comments,
+    then up to ``OUTLIER_EXAMPLES`` of the comments that fitted no cluster (label -1)."""
+    groups: dict[int, list[int]] = defaultdict(list)
+    for index, label in enumerate(labels):
+        groups[label].append(index)
+    rng = random.Random(42)
+    parts = []
+    clusters = sorted((members for label, members in groups.items() if label != -1), key=len, reverse=True)
+    for number, members in enumerate(clusters, start=1):
+        lines = "\n".join(f"  - {_short(comments[i])}" for i in _pick(members, GROUP_EXAMPLES, rng))
+        parts.append(f"Group {number} ({len(members)} comments):\n{lines}")
+    outliers = groups.get(-1, [])
+    if outliers:
+        shown = _pick(outliers, OUTLIER_EXAMPLES, rng)
+        lines = "\n".join(f"  - {_short(comments[i])}" for i in shown)
+        parts.append(f"Outliers ({len(outliers)} comments fitted no group; {len(shown)} shown):\n{lines}")
+    return "\n\n".join(parts)
 
 
 def _induce_directly(comments: list[str], context: UsageContext) -> tuple[str | None, list[FeatureDraft]]:
-    max_features = get_settings().discovery_max_features
     system = (
         "Identify the domain and the recurring aspect categories in these customer comments. "
         "Extract aspects from what users actually discuss (their terminology), 2-4 word noun phrases, "
-        f"specific not generic, at most {max_features}. "
+        "specific not generic, one per distinct topic. "
         'Respond as JSON: {"identified_domain": "...", "aspects": '
         '[{"name": "...", "description": "<one line>", "keywords": ["..."]}]}.'
     )
     answer = _llm_json(system, "Comments:\n" + "\n".join(f"- {c}" for c in comments), context)
-    features = _answer_features(answer, limit=max_features)
+    features = _answer_features(answer)
     if not features:
         raise DiscoveryFailed("Could not discover features: the model returned no usable features")
     return _domain(answer), features
@@ -378,31 +359,19 @@ def _discover_by_clusters(comments: list[str], context: UsageContext) -> Discove
         return DiscoveryResult(domain, features, "direct", {**stats, "clusters": 0, "outliers": 0})
 
     labels = _cluster(_reduce(embed(work, context=context)))
-    groups: dict[int, list[int]] = defaultdict(list)
-    for index, label in enumerate(labels):
-        groups[label].append(index)
-
-    rng = random.Random(42)
-    candidates: list[FeatureDraft] = []
-    for label, members in sorted(groups.items()):
-        if label == -1:
-            continue
-        feature = _label_cluster(_pick([work[i] for i in members], LABEL_SAMPLE, rng), context)
-        if feature:
-            candidates.append(feature)
-    outliers = groups.get(-1, [])
-    if len(outliers) >= OUTLIER_MIN:
-        candidates.extend(_mine_outliers(_pick([work[i] for i in outliers], LABEL_SAMPLE * 2, rng), context))
-    stats.update({"clusters": len([k for k in groups if k != -1]), "outliers": len(outliers)})
-
-    if not candidates:
-        logger.warning("Clustering produced no named features; asking the model directly")
+    clusters = len({label for label in labels if label != -1})
+    stats.update({"clusters": clusters, "outliers": labels.count(-1)})
+    if not clusters:
+        logger.warning("Clustering found no groups; asking the model directly")
         domain, features = _induce_directly(work, context)
         return DiscoveryResult(domain, features, "direct", stats)
 
-    domain, features = _refine(candidates, context)
+    answer = _llm_json(NAMING_SYSTEM, groups_prompt(work, labels), context)
+    features = _answer_features(answer)
+    if not features:
+        raise DiscoveryFailed("Could not discover features: the model returned no usable features")
     logger.info("Cluster discovery found %d features", len(features), extra=stats)
-    return DiscoveryResult(domain, features, "cluster", stats)
+    return DiscoveryResult(_domain(answer), features, "cluster", stats)
 
 
 def discover_features(comments: list[str], *, context: UsageContext) -> DiscoveryResult:

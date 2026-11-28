@@ -1,7 +1,8 @@
 """GenAI telemetry: a span and metrics per LLM call, fed by the LLM usage listener.
 
-Attributes follow the OpenTelemetry GenAI semantic conventions where they
-exist, plus ``saramsa.*`` dimensions for workspace / project / task.
+Span attributes follow the OpenTelemetry GenAI semantic conventions (still "Development"
+status; names as of the semantic-conventions-genai repo, 2026-11), plus ``saramsa.*`` attributes
+for cost, task and tenant. Metric dimensions stay low-cardinality: no user ids.
 """
 
 from __future__ import annotations
@@ -31,28 +32,41 @@ def _dimensions(record: LlmCallRecord) -> dict[str, str]:
     dims = {"model": record.model, "provider": record.provider, "task_type": record.task_type,
             "operation": record.operation, "success": str(record.success).lower()}
     ctx = record.context
-    for key, value in (("workspace_id", ctx.workspace_id), ("project_id", ctx.project_id), ("user_id", ctx.user_id)):
-        if value is not None:
-            dims[key] = str(value)
+    if ctx.workspace_id is not None:
+        dims["workspace_id"] = str(ctx.workspace_id)
+    if record.error_type:
+        dims["error_type"] = record.error_type
     return dims
+
+
+_OPERATIONS = {"chat": "chat", "embedding": "embeddings"}
 
 
 def record_call(record: LlmCallRecord) -> None:
     dims = _dimensions(record)
     tracer = trace.get_tracer("saramsa.genai", "1.0.0")
-    with tracer.start_as_current_span(f"genai.{record.operation}") as span:
-        span.set_attributes(
-            {
-                "gen_ai.system": record.provider,
-                "gen_ai.operation.name": record.operation,
-                "gen_ai.request.model": record.model,
-                "gen_ai.usage.input_tokens": record.input_tokens,
-                "gen_ai.usage.output_tokens": record.output_tokens,
-                "gen_ai.usage.cost_usd": float(record.total_cost),
-                "gen_ai.latency_ms": record.latency_ms,
-                **{f"saramsa.{k}": v for k, v in dims.items() if k not in ("model", "provider", "operation")},
-            }
-        )
+    operation = _OPERATIONS.get(record.operation, record.operation)
+    ctx = record.context
+    with tracer.start_as_current_span(f"{operation} {record.model}") as span:
+        attributes = {
+            "gen_ai.operation.name": operation,
+            "gen_ai.provider.name": "azure.ai.openai",
+            "gen_ai.request.model": record.model,
+            "gen_ai.usage.input_tokens": record.input_tokens,
+            "gen_ai.usage.output_tokens": record.output_tokens,
+            "gen_ai.usage.reasoning.output_tokens": record.reasoning_tokens,
+            "gen_ai.usage.cache_read.input_tokens": record.cached_input_tokens,
+            "saramsa.cost_usd": float(record.total_cost),
+            "saramsa.latency_ms": record.latency_ms,
+            "saramsa.task_type": record.task_type,
+        }
+        for key, value in (("workspace_id", ctx.workspace_id), ("project_id", ctx.project_id), ("user_id", ctx.user_id)):
+            if value is not None:
+                attributes[f"saramsa.{key}"] = str(value)
+        if record.error_type:
+            attributes["error.type"] = record.error_type
+            span.set_status(trace.StatusCode.ERROR)
+        span.set_attributes(attributes)
     if not _instruments:
         return
     if record.input_tokens:

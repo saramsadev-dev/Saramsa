@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.core import log_context
 from app.core.db import get_session
 from app.features.identity import CurrentUser
 from app.features.projects import service
@@ -26,7 +27,9 @@ def require_project_role(minimum: str = "viewer"):
     def dependency(
         project_id: uuid.UUID, user: CurrentUser, session: Annotated[Session, Depends(get_session)]
     ) -> ProjectContext:
-        return service.resolve_project(session, user, project_id, minimum)
+        ctx = service.resolve_project(session, user, project_id, minimum)
+        log_context.bind(workspace_id=ctx.workspace_id, project_id=ctx.id)
+        return ctx
 
     return dependency
 

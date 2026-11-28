@@ -224,7 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     p_seed.add_argument("--password", default=None, help="default: $DEMO_PASSWORD")
     args = parser.parse_args(argv)
 
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+    from app.core.logging_setup import configure_logging
+
+    configure_logging()
     if args.command == "migrate":
         try:
             migrate(args.target)

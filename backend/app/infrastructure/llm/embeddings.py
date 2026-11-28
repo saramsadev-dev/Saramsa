@@ -8,7 +8,7 @@ from typing import Any
 from app.core.config import get_settings
 from app.infrastructure.llm import fake
 from app.infrastructure.llm.client import get_embedding_client
-from app.infrastructure.llm.errors import CircuitOpenError, LlmError
+from app.infrastructure.llm.errors import CircuitOpenError, LlmError, error_type
 from app.infrastructure.llm.guard import call_azure
 from app.infrastructure.llm.usage import UsageContext, build_record, emit
 
@@ -16,10 +16,11 @@ from app.infrastructure.llm.usage import UsageContext, build_record, emit
 def embed(texts: list[str], *, context: UsageContext) -> list[list[float]]:
     """One vector per input text, in input order.
 
-    Inputs are sent in batches of ``embedding_batch_size``; each batch reports
-    one usage record. Empty strings are sent as a single space (the API rejects
-    them) so the output stays aligned with the input. ``embedding_dimensions``
-    truncates vectors where the deployment supports it.
+    Inputs are sent in batches of at most ``embedding_batch_size`` texts and about
+    ``EMBEDDING_BATCH_TOKENS`` tokens (the API caps the tokens of one request); each
+    batch reports one usage record. Empty strings are sent as a single space (the
+    API rejects them) so the output stays aligned with the input.
+    ``embedding_dimensions`` truncates vectors where the deployment supports it.
     """
     if not texts:
         return []
@@ -28,10 +29,31 @@ def embed(texts: list[str], *, context: UsageContext) -> list[list[float]]:
         return _fake_embed(texts, context)
     client = get_embedding_client().with_options(timeout=settings.llm_request_timeout_seconds)
     vectors: list[list[float]] = []
-    for start in range(0, len(texts), settings.embedding_batch_size):
-        batch = [t if t and t.strip() else " " for t in texts[start : start + settings.embedding_batch_size]]
+    for batch in _batches([t if t and t.strip() else " " for t in texts], settings.embedding_batch_size):
         vectors.extend(_embed_batch(client, batch, context))
     return vectors
+
+
+#: Token budget of one embeddings request, kept well under the API's ~300k cap.
+EMBEDDING_BATCH_TOKENS = 200_000
+
+
+def _batches(texts: list[str], max_items: int) -> list[list[str]]:
+    """Consecutive batches of at most ``max_items`` texts and about ``EMBEDDING_BATCH_TOKENS``
+    tokens, estimated at 4 characters per token."""
+    batches: list[list[str]] = []
+    current: list[str] = []
+    tokens = 0
+    for text in texts:
+        estimate = len(text) // 4 + 1
+        if current and (len(current) >= max_items or tokens + estimate > EMBEDDING_BATCH_TOKENS):
+            batches.append(current)
+            current, tokens = [], 0
+        current.append(text)
+        tokens += estimate
+    if current:
+        batches.append(current)
+    return batches
 
 
 def _embed_batch(client: Any, batch: list[str], context: UsageContext) -> list[list[float]]:
@@ -55,7 +77,7 @@ def _embed_batch(client: Any, batch: list[str], context: UsageContext) -> list[l
         if not isinstance(exc, CircuitOpenError):
             emit(build_record(
                 context=context, model=deployment, operation="embedding",
-                latency_ms=(time.perf_counter() - started) * 1000, error=str(exc)[:2000],
+                latency_ms=(time.perf_counter() - started) * 1000, error=str(exc)[:2000], error_type=error_type(exc),
             ))
         raise
 

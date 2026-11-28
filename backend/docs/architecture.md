@@ -266,8 +266,9 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
 - `discover_taxonomy(session, project_id, dataset_id, *, context, extend=False)` discovers the
   features in a dataset and saves a new active version (no commit). With no taxonomy yet, an
   upload's category column (2-30 labels, `DatasetInfo.category_key`) is used without a model call.
-  `DISCOVERY_METHOD=sample` (default: one call over an evenly spread 300-comment sample) or
-  `cluster` (embed every comment, UMAP + HDBSCAN, name each cluster; `DISCOVERY_*` settings).
+  `DISCOVERY_METHOD=cluster` (default: embed every comment, UMAP + HDBSCAN, then one call names the
+  features from every cluster's size and examples; `DISCOVERY_*` settings) or `sample` (one call
+  over an evenly spread 300-comment sample). No cap on the number of features.
 - After classifying, `should_regenerate(taxonomy, mapping_rate, force=...)` says `KEEP` (70%+
   mapped), `EXTEND` (30-70%, or 10-30% during the cooldown) or `REPLACE` (10-30% after it, under
   10% always). Replacing an existing taxonomy starts a cooldown: 24 hours and 3 analyses
@@ -282,6 +283,8 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   features + sentiment per feature, on the comment text alone, plus `is_feedback`: false for text
   that is not customer feedback at all, which is stored but left out of every count except
   `totals.not_feedback`; a missing or unreadable answer counts as feedback), in
+  `rediscoverFeatures`), classifies each comment with one chat-model call (`classification` prompt:
+  features + sentiment per feature, on the comment text alone), in
   batches of `ANALYSIS_BATCH_SIZE`, `ANALYSIS_CONCURRENCY` batches at a time. Every finished batch
   commits its `comment_extractions` rows: that table is the checkpoint, so a re-run job or
   `POST .../retry` only classifies items without a row. Cancellation is checked between batches.
