@@ -21,6 +21,13 @@ A run is started over HTTP (editor+, one ``ANALYSIS`` quota unit) and executed b
 
 The quota is charged when a run starts and never refunded; retries continue the same run and are
 not charged again (their model calls still count as LLM tokens).
+
+A run reads one dataset, or several analysed as one (``datasetIds``: e.g. Slack channels synced
+together); the largest one seeds feature discovery. When the run asked for it
+(``generateUserStories``, the default), finishing as ``completed`` or ``partial`` enqueues
+``work_items.generate_for_run``, which charges and queues the user-story generation like
+``POST /user-stories`` and records the outcome on the run (``user_story_generation``); a quota
+refusal never changes the run's status.
 """
 
 from __future__ import annotations
@@ -48,7 +55,7 @@ from app.features.analysis.aggregation import (
 )
 from app.features.analysis.classification import TASK_TYPE as CLASSIFY_TASK
 from app.features.analysis.classification import BatchOutcome, Classifier, WorkItem
-from app.features.analysis.models import ACTIVE_STATUSES, RETRYABLE_STATUSES, AnalysisRun
+from app.features.analysis.models import ACTIVE_STATUSES, FINISHED_STATUSES, RETRYABLE_STATUSES, AnalysisRun
 from app.features.analysis.schemas import (
     ExtractionFeature,
     ExtractionOut,
@@ -58,9 +65,10 @@ from app.features.analysis.schemas import (
     RunRename,
     RunResults,
     RunSummaryOut,
+    UserStoryGenerationOut,
 )
 from app.features.billing import QuotaKind, check_quota, check_token_budget, consume_quota
-from app.features.feedback import FeedbackItemInfo, get_dataset, get_items, iter_items
+from app.features.feedback import DatasetInfo, FeedbackItemInfo, get_dataset, get_items, iter_items
 from app.features.product_features import (
     Regeneration,
     TaxonomyInfo,
@@ -78,6 +86,9 @@ from app.jobs import enqueue
 logger = logging.getLogger(__name__)
 
 RUN_JOB = "analysis.run"
+#: Registered by the work_items slice: ``{"analysis_run_id", "project_id"}`` -> charge and queue a
+#: user-story generation for the finished run (named, not imported: work_items depends on analysis).
+GENERATE_USER_STORIES_JOB = "work_items.generate_for_run"
 #: Below this share of mapped comments the run asks ``should_regenerate`` what to do.
 AUTO_REGENERATE_BELOW = 0.30
 #: LLM tokens a run is expected to spend per comment, checked against the month's budget
@@ -116,6 +127,7 @@ class RunInfo:
     results: dict | None
     created_at: datetime
     completed_at: datetime | None
+    requested_by_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -147,7 +159,7 @@ def _info(run: AnalysisRun) -> RunInfo:
         id=run.id, project_id=run.project_id, dataset_id=run.dataset_id, taxonomy_id=run.taxonomy_id,
         display_number=run.display_number, name=run.name, status=run.status, items_total=run.items_total,
         items_classified=run.items_classified, items_failed=run.items_failed, results=run.results,
-        created_at=run.created_at, completed_at=run.completed_at,
+        created_at=run.created_at, completed_at=run.completed_at, requested_by_id=run.requested_by_id,
     )
 
 
@@ -172,6 +184,14 @@ class LatestRunSummary:
     positive: int
     neutral: int
     negative: int
+
+
+def record_user_story_generation(session: Session, run_id: uuid.UUID, outcome: dict) -> None:
+    """Store what became of the run's user-story generation request (snake_case keys of
+    ``schemas.UserStoryGenerationOut``). Does not commit; a deleted run is ignored."""
+    run = repo.get_run(session, run_id)
+    if run is not None:
+        run.user_story_generation = dict(outcome)
 
 
 def latest_run_summaries(session: Session, project_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, LatestRunSummary]:
@@ -275,11 +295,32 @@ def _progress(run: AnalysisRun) -> ProgressOut:
     )
 
 
+def _dataset_ids(run: AnalysisRun) -> list[uuid.UUID]:
+    """Every dataset the run reads (some may have been deleted since)."""
+    if run.dataset_ids:
+        return [uuid.UUID(str(i)) for i in run.dataset_ids]
+    return [run.dataset_id] if run.dataset_id is not None else []
+
+
+def _existing_datasets(session: Session, run: AnalysisRun) -> list[DatasetInfo]:
+    datasets = []
+    for dataset_id in _dataset_ids(run):
+        try:
+            datasets.append(get_dataset(session, dataset_id, project_id=run.project_id))
+        except NotFound:
+            continue
+    return datasets
+
+
 def _summary_fields(run: AnalysisRun) -> dict:
+    generation = run.user_story_generation
     return dict(
-        id=run.id, project_id=run.project_id, dataset_id=run.dataset_id, taxonomy_id=run.taxonomy_id,
-        display_number=run.display_number, name=run.name, status=run.status, error=run.error,
-        rediscover_features=run.rediscover_features, progress=_progress(run), requested_by_id=run.requested_by_id,
+        id=run.id, project_id=run.project_id, dataset_id=run.dataset_id, dataset_ids=_dataset_ids(run),
+        taxonomy_id=run.taxonomy_id, display_number=run.display_number, name=run.name, status=run.status,
+        error=run.error, rediscover_features=run.rediscover_features,
+        generate_user_stories=run.generate_user_stories,
+        user_story_generation=UserStoryGenerationOut.model_validate(generation) if generation else None,
+        progress=_progress(run), requested_by_id=run.requested_by_id,
         started_at=run.started_at, completed_at=run.completed_at, created_at=run.created_at, updated_at=run.updated_at,
     )
 
@@ -297,27 +338,33 @@ def _run_or_404(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> Ana
 
 
 def start_run(session: Session, ctx: ProjectContext, body: RunIn) -> RunOut:
-    """Create a run of a dataset, charge the analysis quota and queue the job.
+    """Create a run of one dataset or several (analysed as one), charge one analysis quota unit
+    and queue the job. Every dataset must belong to the project (404 otherwise).
 
     Refused (429) when the analysis count is used up, or when the run's estimated
     tokens exceed what is left this month: once started, its spending is never refused.
     """
-    dataset = get_dataset(session, body.dataset_id, project_id=ctx.id)
-    if dataset.item_count == 0:
-        raise ValidationFailed("This dataset has no feedback yet")
+    datasets = [get_dataset(session, dataset_id, project_id=ctx.id) for dataset_id in body.all_dataset_ids()]
+    item_count = sum(d.item_count for d in datasets)
+    if item_count == 0:
+        raise ValidationFailed(
+            "This dataset has no feedback yet" if len(datasets) == 1 else "These datasets have no feedback yet"
+        )
     check_quota(session, ctx.workspace_id, QuotaKind.ANALYSIS)
     check_token_budget(
-        session, ctx.workspace_id, dataset.item_count * ESTIMATED_TOKENS_PER_COMMENT, work="This analysis"
+        session, ctx.workspace_id, item_count * ESTIMATED_TOKENS_PER_COMMENT, work="This analysis"
     )
     display_number = repo.next_display_number(session, ctx.id)
     run = AnalysisRun(
         project_id=ctx.id,
-        dataset_id=dataset.id,
+        dataset_id=datasets[0].id,
+        dataset_ids=[str(d.id) for d in datasets] if len(datasets) > 1 else None,
         display_number=display_number,
         name=body.name or f"Analysis #{display_number}",
         status="queued",
         rediscover_features=body.rediscover_features,
-        items_total=dataset.item_count,
+        generate_user_stories=body.generate_user_stories,
+        items_total=item_count,
         requested_by_id=ctx.user.id,
     )
     repo.add(session, run)
@@ -373,12 +420,13 @@ def retry_run(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> RunOu
     run = _run_or_404(session, ctx, run_id)
     if run.status not in RETRYABLE_STATUSES:
         raise Conflict(f"A {run.status} run can't be retried", details={"status": run.status})
-    if run.dataset_id is None:
+    if not _existing_datasets(session, run):
         raise ValidationFailed("The run's dataset was deleted")
     check_quota(session, ctx.workspace_id, QuotaKind.LLM_TOKENS)
     run.status = "queued"
     run.error = None
     run.completed_at = None
+    run.user_story_generation = None  # the retried run asks for a fresh generation when it finishes
     session.commit()
     enqueue(RUN_JOB, {"analysis_run_id": str(run.id)})
     session.refresh(run)
@@ -453,7 +501,29 @@ def execute_run(session: Session, run_id: uuid.UUID) -> str | None:
         _finish(session, run_id, "failed", error=message[:2000])
     status = repo.current_status(session, run_id)
     session.commit()
+    if status in FINISHED_STATUSES:
+        _request_user_stories(session, run_id)
     return status
+
+
+def _request_user_stories(session: Session, run_id: uuid.UUID) -> None:
+    """Queue the user-story generation of a run that just finished, if it asked for one and has
+    none recorded yet. Never raises: the run's own outcome stands whatever happens here."""
+    run = repo.get_run(session, run_id)
+    wanted = run is not None and run.generate_user_stories and not run.user_story_generation
+    project_id = run.project_id if run is not None else None
+    session.commit()
+    if not wanted:
+        return
+    try:
+        enqueue(GENERATE_USER_STORIES_JOB, {"analysis_run_id": str(run_id), "project_id": str(project_id)})
+    except Exception:
+        session.rollback()
+        logger.exception("Could not queue the user-story generation", extra={"analysis_run_id": str(run_id)})
+        record_user_story_generation(
+            session, run_id, {"status": "failed", "message": "The user-story generation could not be queued"}
+        )
+        session.commit()
 
 
 def _finish(session: Session, run_id: uuid.UUID, status: str, **values) -> bool:
@@ -478,16 +548,18 @@ def _pipeline(session: Session, run: AnalysisRun) -> None:
     project = get_project(session, run.project_id)
     if project is None:
         raise NotFound("The project no longer exists")
-    if run.dataset_id is None:
+    datasets = _existing_datasets(session, run)
+    if not datasets:
         raise AnalysisFailed("The run's dataset was deleted")
-    dataset = get_dataset(session, run.dataset_id, project_id=run.project_id)
+    # Feature discovery samples one dataset: the largest of a combined run.
+    dataset = max(datasets, key=lambda d: d.item_count)
 
     def context(task_type: str) -> UsageContext:
         return UsageContext(
             task_type=task_type, workspace_id=project.workspace_id, project_id=project.id, user_id=run.requested_by_id
         )
 
-    items = list(iter_items(session, dataset.id))
+    items = [item for d in datasets for item in iter_items(session, d.id)]
     if not items:
         raise AnalysisFailed("The dataset has no feedback")
     run.items_total = len(items)

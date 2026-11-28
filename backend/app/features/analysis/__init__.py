@@ -8,7 +8,7 @@ Public interface for other slices (trends, work_items, project_overview read ana
   that project. ``RunInfo``: ``id``, ``project_id``, ``dataset_id``, ``taxonomy_id``,
   ``display_number``, ``name``, ``status`` (``queued`` / ``running`` / ``completed`` / ``partial`` /
   ``failed`` / ``cancelled``), ``items_total``, ``items_classified``, ``items_failed``, ``results``,
-  ``created_at``, ``completed_at``.
+  ``created_at``, ``completed_at``, ``requested_by_id``.
 - ``list_finished_runs(session, project_id, *, limit=20) -> list[RunInfo]``: the ``completed`` /
   ``partial`` runs, newest first.
 - ``latest_run_summaries(session, project_ids) -> dict[project_id, LatestRunSummary]``: one query
@@ -20,6 +20,11 @@ Public interface for other slices (trends, work_items, project_overview read ana
   ``started_at``, ``ended_at``) of every ``queued`` / ``running`` run, oldest first, and of the
   ``recent_limit`` runs that ended last (``completed`` / ``partial`` / ``failed`` / ``cancelled``).
   No access check: callers filter the project ids first.
+- ``record_user_story_generation(session, run_id, outcome: dict) -> None``: store what became of
+  the user-story generation a finished run asked for (``{"status": "queued", "user_story_id"}`` or
+  ``{"status": "refused" | "failed", "code", "message", "quota_kind"}``). Does not commit. The
+  ``analysis.run`` job enqueues ``work_items.generate_for_run`` ``{analysis_run_id, project_id}``
+  (by name) when a run that asked for user stories finishes as ``completed`` / ``partial``.
 - ``RunInfo.results``: the aggregated results (snake_case JSON, shape of ``RunResults``):
   ``totals``, ``overall`` (sentiment shares), ``features`` (per feature: ``key``, ``name``,
   ``description``, ``comment_count``, ``sentiment_counts``, ``sentiment`` shares, ``keywords``,
@@ -44,6 +49,7 @@ from app.features.analysis.service import (
     iter_extractions,
     latest_run_summaries,
     list_finished_runs,
+    record_user_story_generation,
     run_activity,
 )
 
@@ -58,5 +64,6 @@ __all__ = [
     "iter_extractions",
     "latest_run_summaries",
     "list_finished_runs",
+    "record_user_story_generation",
     "run_activity",
 ]

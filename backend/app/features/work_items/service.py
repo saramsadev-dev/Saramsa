@@ -2,7 +2,10 @@
 project's linked tracker.
 
 Generation is a job (``work_items.generate`` ``{user_story_id}``): ``POST .../user-stories`` checks
-the ``WORK_ITEM_GENERATION`` quota, creates a queued user story, charges one unit and enqueues. The
+the ``WORK_ITEM_GENERATION`` quota, creates a queued user story, charges one unit and enqueues.
+A finished analysis run that asked for user stories does the same through the
+``work_items.generate_for_run`` job (enqueued by the analysis job, by name); its outcome, including
+a quota refusal, is recorded on the run (``analysis.record_user_story_generation``). The
 job reads the run's classified comments through the analysis exports and runs
 ``generation.pipeline``; the items and the ``completed`` status are written in one commit, so a
 crashed job leaves no partial set and a re-run starts clean. The quota is not refunded when a
@@ -29,8 +32,8 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.db import utcnow
-from app.core.errors import AppError, Conflict, NotFound, UpstreamError, ValidationFailed
-from app.features.analysis import get_run, iter_extractions
+from app.core.errors import AppError, Conflict, NotFound, QuotaExceeded, UpstreamError, ValidationFailed
+from app.features.analysis import RunInfo, get_run, iter_extractions, record_user_story_generation
 from app.features.billing import QuotaKind, check_quota, consume_quota
 from app.features.integrations import WorkItemPayload, find_account, push_work_item
 from app.features.projects import ProjectContext, get_project
@@ -71,6 +74,8 @@ from app.jobs import enqueue
 logger = logging.getLogger(__name__)
 
 GENERATE_JOB = "work_items.generate"
+#: Enqueued by the analysis job when a run that asked for user stories finishes.
+GENERATE_FOR_RUN_JOB = "work_items.generate_for_run"
 ANALYST_TASK = "work_item_generation"
 MERGE_TASK = "work_item_merge"
 REWRITE_TASK = "work_item_rewrite"
@@ -143,21 +148,64 @@ def start_generation(session: Session, ctx: ProjectContext, body: UserStoryIn) -
     run = get_run(session, body.analysis_run_id, project_id=ctx.id)
     if run.status not in FINISHED_RUN_STATUSES:
         raise ValidationFailed("Work items can only be generated from a finished analysis run")
-    check_quota(session, ctx.workspace_id, QuotaKind.WORK_ITEM_GENERATION)
-    check_quota(session, ctx.workspace_id, QuotaKind.LLM_TOKENS)
-    story = UserStory(
-        project_id=ctx.id,
-        analysis_run_id=run.id,
-        title=body.title or f"Work items from {run.name}",
-        status="queued",
-        requested_by_id=ctx.user.id,
-    )
-    repo.add(session, story)
-    consume_quota(session, ctx.workspace_id, QuotaKind.WORK_ITEM_GENERATION)
+    story = _charge_and_create_story(session, ctx.workspace_id, run, requested_by_id=ctx.user.id, title=body.title)
     session.commit()
     enqueue(GENERATE_JOB, {"user_story_id": str(story.id)})
     session.refresh(story)  # an inline runner has already run it
     return _story_out(story, repo.item_counts(session, [story.id]).get(story.id, 0))
+
+
+def _charge_and_create_story(
+    session: Session, workspace_id: uuid.UUID, run: RunInfo, *, requested_by_id: uuid.UUID | None, title: str | None
+) -> UserStory:
+    """Check the quotas (``QuotaExceeded`` when used up), add a queued story and charge one
+    generation. Does not commit."""
+    check_quota(session, workspace_id, QuotaKind.WORK_ITEM_GENERATION)
+    check_quota(session, workspace_id, QuotaKind.LLM_TOKENS)
+    story = UserStory(
+        project_id=run.project_id,
+        analysis_run_id=run.id,
+        title=title or f"Work items from {run.name}",
+        status="queued",
+        requested_by_id=requested_by_id,
+    )
+    repo.add(session, story)
+    consume_quota(session, workspace_id, QuotaKind.WORK_ITEM_GENERATION)
+    return story
+
+
+def generate_for_finished_run(session: Session, run_id: uuid.UUID, project_id: uuid.UUID) -> str:
+    """The ``work_items.generate_for_run`` job: charge and queue a user story for a run that just
+    finished, recording the outcome on the run. Idempotent: a story created since the run last
+    finished counts as done. Returns ``queued`` / ``refused`` / ``exists`` / ``skipped``."""
+    try:
+        run = get_run(session, run_id, project_id=project_id)
+    except NotFound:
+        session.rollback()
+        return "skipped"
+    project = get_project(session, project_id)
+    if project is None or run.status not in FINISHED_RUN_STATUSES:
+        session.rollback()
+        return "skipped"
+    latest, _ = repo.list_stories(session, project_id, analysis_run_id=run.id, limit=1, offset=0)
+    if latest and run.completed_at is not None and latest[0].created_at >= run.completed_at:
+        record_user_story_generation(session, run.id, {"status": "queued", "user_story_id": str(latest[0].id)})
+        session.commit()
+        return "exists"
+    try:
+        story = _charge_and_create_story(session, project.workspace_id, run, requested_by_id=run.requested_by_id, title=None)
+    except QuotaExceeded as exc:
+        session.rollback()
+        record_user_story_generation(session, run.id, {
+            "status": "refused", "code": exc.code, "message": exc.message, "quota_kind": exc.details.get("kind"),
+        })
+        session.commit()
+        logger.info("User-story generation refused: %s", exc.message, extra={"analysis_run_id": str(run_id)})
+        return "refused"
+    record_user_story_generation(session, run.id, {"status": "queued", "user_story_id": str(story.id)})
+    session.commit()
+    enqueue(GENERATE_JOB, {"user_story_id": str(story.id)})
+    return "queued"
 
 
 def list_stories(session: Session, ctx: ProjectContext, *, analysis_run_id: uuid.UUID | None, limit: int, offset: int) -> dict:

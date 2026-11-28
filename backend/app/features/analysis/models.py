@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,6 +38,10 @@ class AnalysisRun(TimestampMixin, Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     #: Null once the dataset is deleted (its extractions go with it; the results stay).
     dataset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("feedback_datasets.id", ondelete="SET NULL"))
+    #: Every dataset of a combined run (e.g. several Slack channels analysed as one), as id strings
+    #: in the order given; ``dataset_id`` is the first. Null for a single-dataset run. Datasets
+    #: deleted since are skipped.
+    dataset_ids: Mapped[list | None] = mapped_column(JSONB)
     #: The feature-taxonomy version the comments were classified against; set when the run starts.
     taxonomy_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("feature_taxonomies.id", ondelete="SET NULL"))
     #: 1, 2, 3... per project ("Analysis #3").
@@ -57,6 +61,14 @@ class AnalysisRun(TimestampMixin, Base):
     batches_total: Mapped[int] = mapped_column(Integer, default=0)
     batches_done: Mapped[int] = mapped_column(Integer, default=0)
     batches_failed: Mapped[int] = mapped_column(Integer, default=0)
+
+    #: Queue a user-story generation (``work_items``) each time the run completes or partially
+    #: completes. Off for runs from before the flag existed.
+    generate_user_stories: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    #: What became of that generation request (``schemas.UserStoryGenerationOut``, snake_case):
+    #: ``queued`` with the user story id, or ``refused`` (quota) / ``failed`` with a message.
+    #: Reset when the run is retried; null until requested.
+    user_story_generation: Mapped[dict | None] = mapped_column(JSONB)
 
     #: Aggregates, narration and dimensions (see ``schemas.RunResults``); null until finished.
     results: Mapped[dict | None] = mapped_column(JSONB)

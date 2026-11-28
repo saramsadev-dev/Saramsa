@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 from app.core.schemas import ApiModel
 
@@ -12,12 +12,35 @@ Sentiment = Literal["positive", "negative", "neutral", "none"]
 RunName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
+#: Most datasets one combined run may analyse.
+MAX_RUN_DATASETS = 50
+
+
 class RunIn(ApiModel):
-    dataset_id: uuid.UUID
+    """Exactly one of ``dataset_id`` (one dataset) or ``dataset_ids`` (1..50 datasets of the
+    project analysed together as one run, e.g. several Slack channels)."""
+
+    dataset_id: uuid.UUID | None = None
+    dataset_ids: list[uuid.UUID] | None = Field(None, min_length=1, max_length=MAX_RUN_DATASETS)
     name: RunName | None = None
     #: Discover the product features again (replacing the current ones, ignoring the cooldown)
     #: before classifying.
     rediscover_features: bool = False
+    #: Queue a user-story generation when the run completes or partially completes (also after a
+    #: retry). Charged like ``POST /user-stories``; a refusal is recorded in
+    #: ``userStoryGeneration`` and never fails the run.
+    generate_user_stories: bool = True
+
+    @model_validator(mode="after")
+    def _one_dataset_field(self) -> "RunIn":
+        if (self.dataset_id is None) == (self.dataset_ids is None):
+            raise ValueError("Give exactly one of datasetId or datasetIds")
+        return self
+
+    def all_dataset_ids(self) -> list[uuid.UUID]:
+        """The datasets to analyse, duplicates dropped, in the order given."""
+        ids = [self.dataset_id] if self.dataset_id is not None else list(self.dataset_ids or [])
+        return list(dict.fromkeys(ids))
 
 
 class RunRename(ApiModel):
@@ -101,16 +124,32 @@ class RunResults(ApiModel):
     domain: str | None = None
 
 
+class UserStoryGenerationOut(ApiModel):
+    """The user-story generation a finished run asked for. ``queued``: ``user_story_id`` was
+    created (poll ``GET /user-stories/{id}`` for its progress); ``refused``: a quota was used up
+    (``code`` ``quota_exceeded``, ``quota_kind`` which one); ``failed``: it could not be queued."""
+
+    status: Literal["queued", "refused", "failed"]
+    user_story_id: uuid.UUID | None = None
+    code: str | None = None
+    message: str | None = None
+    quota_kind: str | None = None
+
+
 class RunSummaryOut(ApiModel):
     id: uuid.UUID
     project_id: uuid.UUID
+    #: The first dataset (null once deleted); ``dataset_ids`` lists all of a combined run.
     dataset_id: uuid.UUID | None
+    dataset_ids: list[uuid.UUID]
     taxonomy_id: uuid.UUID | None
     display_number: int
     name: str
     status: str
     error: str | None
     rediscover_features: bool
+    generate_user_stories: bool
+    user_story_generation: UserStoryGenerationOut | None
     progress: ProgressOut
     requested_by_id: uuid.UUID | None
     started_at: datetime | None

@@ -191,10 +191,14 @@ class Setup:
         assert resp.status_code == 201, resp.text
         return resp.json()["id"]
 
-    def start(self, dataset_id: str, *, user=None, **body):
-        return self.client.post(
-            f"{self.url}/analysis-runs", headers=self.headers(user), json={"datasetId": dataset_id, **body}
-        )
+    def start(self, dataset_id: str | None, *, user=None, **body):
+        """Start a run. Unlike the API default, no user stories are generated unless the test
+        passes ``generateUserStories=True`` (the analysis fakes don't answer work-item prompts).
+        ``dataset_id=None`` with ``datasetIds=[...]`` starts a combined run."""
+        payload = {"generateUserStories": False, **body}
+        if dataset_id is not None:
+            payload["datasetId"] = dataset_id
+        return self.client.post(f"{self.url}/analysis-runs", headers=self.headers(user), json=payload)
 
     def get(self, run_id: str, *, user=None):
         return self.client.get(f"{self.url}/analysis-runs/{run_id}", headers=self.headers(user))

@@ -204,7 +204,7 @@ def build_world(client, monkeypatch) -> World:
     ok(client.put(f"{p}/feature-taxonomy", headers=h, json={"features": FEATURES}))
     dataset_id = ok(client.post(f"{p}/feedback-datasets", headers=h,
                                 json={"name": "Pasted", "items": [{"text": t} for t in FEEDBACK]}), 201)["id"]
-    run = ok(client.post(f"{p}/analysis-runs", headers=h, json={"datasetId": dataset_id}), 202)
+    run = ok(client.post(f"{p}/analysis-runs", headers=h, json={"datasetId": dataset_id, "generateUserStories": False}), 202)
     assert run["status"] == "completed", run
     story = ok(client.post(f"{p}/user-stories", headers=h, json={"analysisRunId": run["id"]}), 202)
     assert story["status"] == "completed", story
@@ -277,7 +277,7 @@ def body(route: ScopedRoute, ids: dict[str, str]):
             "provider": "slack", "integrationAccountId": ids["account_id"], "channelId": "C9", "channelName": "x"},
         ("PUT", "/projects/{project_id}/feature-taxonomy"): {"features": FEATURES},
         ("POST", "/projects/{project_id}/feature-taxonomy/discover"): {"datasetId": ids["dataset_id"]},
-        ("POST", "/projects/{project_id}/analysis-runs"): {"datasetId": ids["dataset_id"]},
+        ("POST", "/projects/{project_id}/analysis-runs"): {"datasetId": ids["dataset_id"], "generateUserStories": False},
         ("PATCH", "/projects/{project_id}/analysis-runs/{run_id}"): {"name": "Renamed"},
         ("POST", "/projects/{project_id}/user-stories"): {"analysisRunId": ids["run_id"]},
         ("POST", "/projects/{project_id}/user-stories/bulk-delete"): {"ids": [ids["story_id"]]},

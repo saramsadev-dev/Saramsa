@@ -350,16 +350,34 @@ export type RunProgress = {
   batchesFailed: number;
 };
 
+/**
+ * The user-story generation a finished run asked for (`generateUserStories`). `queued`: the
+ * story `userStoryId` exists (poll `GET /user-stories/{id}`); `refused`: a quota was used up
+ * (`code` `quota_exceeded`, `quotaKind` which one); `failed`: it could not be queued.
+ */
+export type UserStoryGeneration = {
+  status: 'queued' | 'refused' | 'failed';
+  userStoryId: string | null;
+  code: string | null;
+  message: string | null;
+  quotaKind: string | null;
+};
+
 export type AnalysisRunSummary = {
   id: string;
   projectId: string;
+  /** The first dataset (null once deleted); `datasetIds` lists every dataset of a combined run. */
   datasetId: string | null;
+  datasetIds: string[];
   taxonomyId: string | null;
   displayNumber: number;
   name: string;
   status: AnalysisRunStatus;
   error: string | null;
   rediscoverFeatures: boolean;
+  /** The backend queues a user-story generation when the run completes or partially completes. */
+  generateUserStories: boolean;
+  userStoryGeneration: UserStoryGeneration | null;
   progress: RunProgress;
   requestedById: string | null;
   startedAt: string | null;

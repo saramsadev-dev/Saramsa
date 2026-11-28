@@ -1,4 +1,4 @@
-"""Work-items jobs: generating a user story's work items."""
+"""Work-items jobs: generating a user story's work items, and starting one for a finished run."""
 
 from __future__ import annotations
 
@@ -16,3 +16,15 @@ def generate_work_items(payload: dict) -> dict:
     with session_scope() as session:
         status = service.execute_generation(session, uuid.UUID(payload["user_story_id"]))
     return {"status": status}
+
+
+@job(service.GENERATE_FOR_RUN_JOB, timeout_seconds=5 * 60, retries=2)
+def generate_for_finished_run(payload: dict) -> dict:
+    """``{"analysis_run_id": ..., "project_id": ...}``: charge and queue the user-story generation a
+    finished run asked for, recording the outcome (or a quota refusal) on the run. Idempotent: a
+    story created since the run last finished counts as done."""
+    with session_scope() as session:
+        outcome = service.generate_for_finished_run(
+            session, uuid.UUID(payload["analysis_run_id"]), uuid.UUID(payload["project_id"])
+        )
+    return {"outcome": outcome}
