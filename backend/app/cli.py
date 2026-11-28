@@ -89,14 +89,24 @@ def _migrate_locked(engine: Engine, target: str, lock_id: int | None, timeout: f
     timeout = timeout if timeout is not None else float(os.getenv("MIGRATION_LOCK_TIMEOUT", "300"))
     poll_interval = poll_interval if poll_interval is not None else float(os.getenv("MIGRATION_POLL_INTERVAL", "5"))
 
+    # The previous release keeps serving while this runs. Without a lock_timeout a DDL statement
+    # that waits behind a long transaction makes every later query on that table wait behind it
+    # (an outage until the migration job times out). With it the migration fails fast instead:
+    # nothing is applied (one transaction), nothing is rolled out, and the deploy can be re-run.
+    ddl_lock_timeout = os.getenv("MIGRATION_DDL_LOCK_TIMEOUT", "10s")
+
     with engine.connect() as conn:
         _acquire_lock(conn, lock_id, timeout, poll_interval)
         try:
+            conn.execute(text("SELECT set_config('lock_timeout', :v, false)"), {"v": ddl_lock_timeout})
+            conn.commit()
             command.upgrade(_alembic_config(conn), target)
             conn.commit()
             logger.info("Database is at %s", target)
         finally:
             conn.rollback()
+            # Session settings outlive the transaction: reset before the connection is reused.
+            conn.execute(text("SELECT set_config('lock_timeout', '0', false)"))
             conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": lock_id})
             conn.commit()
 
