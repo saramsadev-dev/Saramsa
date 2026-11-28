@@ -269,6 +269,7 @@ function LoginPageInner() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
+              role="alert"
               className="bg-destructive/10 border border-destructive/20 rounded-2xl p-4"
             >
               <p className="text-sm text-destructive">{error}</p>
@@ -315,6 +316,8 @@ function LoginPageInner() {
                   <Button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
                     variant="ghost"
                     size="icon"
                     className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-saramsa-brand"

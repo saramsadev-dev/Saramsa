@@ -370,7 +370,7 @@ export function IntegrationSetup() {
         </button>
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 py-10 short:gap-4 short:py-6 shorter:gap-3 shorter:py-3">
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10 short:gap-4 short:py-6 shorter:gap-3 shorter:py-3">
         <h1 className="text-center text-[26px] font-medium tracking-tight text-zinc-900 sm:text-[30px] short:sm:text-[26px] shorter:sm:text-[22px] dark:text-zinc-50">
           Send work items to{' '}
           <span key={current} className={cn('inline-block', styles.fade)}>
@@ -581,7 +581,7 @@ export function IntegrationSetup() {
             </AnimatePresence>
           </div>
         </LayoutGroup>
-      </main>
+      </div>
     </div>
   );
 }

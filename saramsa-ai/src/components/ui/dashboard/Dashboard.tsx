@@ -253,11 +253,12 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
     dispatch(fetchAnalysisHistory({ projectId })).finally(() => setHistoryReady(true));
   }, [projectId, dispatch]);
 
-  // Show the newest analysis when nothing is selected; with none, open "New analysis".
+  // Show the newest analysis when nothing is selected; with none, the overview has nothing to
+  // show, so open "New analysis" (Work items and Settings stay reachable).
   useEffect(() => {
     if (!historyReady || selectedAnalysisId || tab === 'new') return;
     if (analysisHistory.length > 0) dispatch(setSelectedAnalysisId(analysisHistory[0].id));
-    else setTab('new');
+    else if (tab === 'overview') setTab('new');
   }, [historyReady, selectedAnalysisId, analysisHistory, tab, dispatch]);
 
   // Whenever the selected analysis changes, drop the previous run's work items

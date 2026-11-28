@@ -90,7 +90,7 @@ export default function SettingsPage() {
         </div>
       </nav>
 
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 lg:px-12">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 lg:px-12">
         <div className={activeTab === "members" ? "max-w-[1060px]" : "max-w-[720px]"}>
           {activeTab === "account" && <AccountSection />}
           {activeTab === "workspace" && <WorkspaceSection />}
@@ -100,7 +100,7 @@ export default function SettingsPage() {
           {activeTab === "tools" && <WorkItemToolsSection />}
           {activeTab === "prompts" && canSeePrompts && <PromptSettingsPage />}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

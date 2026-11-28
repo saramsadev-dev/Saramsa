@@ -62,8 +62,28 @@ describe('LoginPage — rendering', () => {
 
     // Wait for the inner Suspense to mount the form
     expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /login/i })).toBeInTheDocument()
+  })
+
+  test('the password visibility toggle is a named button', async () => {
+    const user = userEvent.setup()
+    render(<LoginPage />)
+    const toggle = await screen.findByRole('button', { name: 'Show password' })
+    expect(screen.getByLabelText(/^password$/i)).toHaveAttribute('type', 'password')
+    await user.click(toggle)
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText(/^password$/i)).toHaveAttribute('type', 'text')
+  })
+
+  test('a server error is announced as an alert', async () => {
+    loginMock.mockResolvedValue({ success: false, error: 'Invalid credentials' })
+    const user = userEvent.setup()
+    render(<LoginPage />)
+    await user.type(await screen.findByLabelText(/email address/i), 'a@b.com')
+    await user.type(screen.getByLabelText(/^password$/i), 'secret123')
+    await user.click(screen.getByRole('button', { name: /login/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials')
   })
 })
 
@@ -76,7 +96,7 @@ describe('LoginPage — client-side validation (zod)', () => {
     // zod's stricter .email() format check — exactly what we want to verify.
     const emailInput = await screen.findByLabelText(/email address/i)
     await user.type(emailInput, 'foo@bar')
-    await user.type(screen.getByLabelText(/password/i), 'secret123')
+    await user.type(screen.getByLabelText(/^password$/i), 'secret123')
     await user.click(screen.getByRole('button', { name: /login/i }))
 
     expect(
@@ -93,7 +113,7 @@ describe('LoginPage — client-side validation (zod)', () => {
       await screen.findByLabelText(/email address/i),
       'a@b.com'
     )
-    await user.type(screen.getByLabelText(/password/i), 'short')
+    await user.type(screen.getByLabelText(/^password$/i), 'short')
     await user.click(screen.getByRole('button', { name: /login/i }))
 
     expect(
@@ -113,7 +133,7 @@ describe('LoginPage — submit flow', () => {
       await screen.findByLabelText(/email address/i),
       'lathiesh@corvusapp.com'
     )
-    await user.type(screen.getByLabelText(/password/i), 'secret123')
+    await user.type(screen.getByLabelText(/^password$/i), 'secret123')
     await user.click(screen.getByRole('button', { name: /login/i }))
 
     await waitFor(() => {
@@ -136,7 +156,7 @@ describe('LoginPage — submit flow', () => {
       await screen.findByLabelText(/email address/i),
       'a@b.com'
     )
-    await user.type(screen.getByLabelText(/password/i), 'wrongpass')
+    await user.type(screen.getByLabelText(/^password$/i), 'wrongpass')
     await user.click(screen.getByRole('button', { name: /login/i }))
 
     expect(
@@ -154,7 +174,7 @@ describe('LoginPage — routing after login', () => {
     const user = userEvent.setup()
     render(<LoginPage />)
     await user.type(await screen.findByLabelText(/email address/i), 'a@b.com')
-    await user.type(screen.getByLabelText(/password/i), 'secret123')
+    await user.type(screen.getByLabelText(/^password$/i), 'secret123')
     await user.click(screen.getByRole('button', { name: /login/i }))
   }
 
