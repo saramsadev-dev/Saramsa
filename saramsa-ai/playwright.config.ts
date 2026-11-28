@@ -1,69 +1,45 @@
 /**
- * Playwright config — drives the end-to-end tests under saramsa-ai/e2e/.
+ * End-to-end tests under saramsa-ai/e2e/: a real browser against the real Next.js app and the
+ * real FastAPI backend, with the backend's deterministic fake LLM (LLM_PROVIDER=fake) so runs
+ * cost nothing and always produce the same features and work items.
  *
- * Design choice: tests mock the backend via `page.route()` rather than
- * spinning up the real Django server. Reasons:
+ * Nothing is started from here: point the suite at a running app and API (see e2e/support/env.ts).
  *
- *   1. CI: provisioning Django + Postgres + Redis just to log a fake
- *      user in is expensive (~2 min added to a 5 min CI run). E2E
- *      coverage of the full stack is the job of QA, not unit CI.
+ *   CI    .github/workflows/e2e.yml builds the app against the test API and starts both.
+ *   Local start a fake-LLM API on a fresh database, seed it, then run against any app:
  *
- *   2. Determinism: real backend calls introduce flakes from clock
- *      skew, DB state leakage, and concurrent test races. The
- *      stubbed responses are fixed shapes pinned to the real backend
- *      contract — if the contract drifts, the corresponding backend
- *      unit test should catch it.
+ *     # backend/, with DATABASE_URL pointing at an empty database
+ *     python -m app.cli migrate
+ *     python -m app.cli create-admin --email e2e@saramsa.test --password 'E2e-pass-123!' --workspace "E2E Workspace" --first-name E2E --last-name Tester
+ *     python -m app.cli create-admin --email e2e-quota@saramsa.test --password 'E2e-pass-123!' --workspace "Quota Workspace"
+ *     python -m app.cli set-quota --owner-email e2e-quota@saramsa.test --kind work_item_generation --limit 0
+ *     LLM_PROVIDER=fake JOB_RUNNER=inline RATE_LIMIT_ENABLED=false CORS_ORIGINS='["http://localhost:3003"]' \
+ *       uvicorn app.main:app --port 8012
  *
- *   3. Speed: a stubbed E2E run is ~5s; a real-stack run is ~30s+.
- *
- * What this config tests therefore: the Next.js frontend's behavior
- * end-to-end against a fixed backend contract. Login form, redirect,
- * token persistence, navigation, logout — all driven by a real browser.
+ *     # saramsa-ai/; an app built against another API is proxied to E2E_API_URL
+ *     E2E_BASE_URL=http://localhost:3003 E2E_API_URL=http://127.0.0.1:8012 \
+ *       E2E_APP_API_URL=http://127.0.0.1:8002 npm run test:e2e
  */
 
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test';
+import { BASE_URL } from './e2e/support/env';
 
 export default defineConfig({
   testDir: './e2e',
-  // Each test is its own context — no shared cookies, localStorage, etc.
-  // Critical for auth tests: a logged-in state from test A must NOT
-  // leak into test B.
+  globalSetup: './e2e/support/global-setup.ts',
+  // Each test gets its own browser context (no shared cookies or storage) and its own project.
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: {
-    baseURL: 'http://localhost:3001',
+    baseURL: BASE_URL,
     headless: true,
-    // Capture trace on failure so debugging a flaky CI run is possible
-    // without rerunning. `retain-on-failure` keeps traces for failed
-    // tests and discards them for passing ones (cheap on storage).
+    viewport: { width: 1400, height: 900 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  // Auto-boot the Next.js dev server before running tests. Reused
-  // across test workers within a single `npm run test:e2e` invocation.
-  webServer: {
-    command: 'npm run dev',
-    port: 3001,
-    // Reuse an existing server if the dev is already running locally.
-    // CI starts fresh each run so this defaults to "always start one."
-    reuseExistingServer: !process.env.CI,
-    // Next.js dev mode can take 30+ seconds to compile on first hit;
-    // give it room.
-    timeout: 120_000,
-  },
-  // Chromium only for the first cut. Adding Firefox + WebKit doubles
-  // CI time for little additional signal — UI compatibility issues are
-  // better caught by manual smoke checks.
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
-  // No retries locally (fail fast for fast iteration). Two retries in
-  // CI to absorb the occasional timing flake; if a test fails three
-  // times, it's a real bug.
-  retries: process.env.CI ? 2 : 0,
-  // One worker locally for predictable test ordering during debugging.
-  // CI runs in parallel.
-  workers: process.env.CI ? 2 : 1,
-  reporter: process.env.CI ? [['html'], ['github']] : 'list',
-})
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } } }],
+  reporter: process.env.CI ? [['html', { open: 'never' }], ['github'], ['list']] : [['list'], ['html', { open: 'never' }]],
+});
