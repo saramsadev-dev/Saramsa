@@ -54,6 +54,12 @@ migrating) and the frontend together, using the `Procfile` (Windows syntax).
 
 ## Deployment
 
-`master` deploys through GitHub Actions: `deploy-api-prod-docker.yml` builds
-`Dockerfile.api` (runs `backend/startup.sh`: migrate, then gunicorn with uvicorn
-workers) and `deploy-worker-prod.yml` builds `Dockerfile.worker` (`python -m app.worker`).
+See [`docs/deployment.md`](docs/deployment.md). In short: a push to `staging` tests, builds the
+API and worker images once (`:<git-sha>`) and deploys them to the staging Azure Container Apps
+(`deploy-staging.yml`); a `v*` tag promotes the same image digests to production after approval
+(`promote.yml`); `rollback.yml` redeploys an earlier release. Migrations run as a separate
+Container Apps job before the apps roll.
+
+Until the cutover, `master` still deploys to App Service through the legacy workflows
+`legacy-appservice-api.yml` (`Dockerfile.api`, `backend/startup.sh`: migrate, then gunicorn) and
+`legacy-appservice-worker.yml` (`Dockerfile.worker`, `python -m app.worker`).
