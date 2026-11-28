@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useDialogFocus } from '@/lib/useDialogFocus';
+import { plural } from '@/lib/plural';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { FeatureSentiment, SampleComment } from '@/types/analysis';
 import type { WorkItem } from '@/types/api';
@@ -14,7 +16,7 @@ type Tone = 'negative' | 'positive' | 'neutral';
 const TONE_LABEL: Record<Tone, string> = { negative: 'Negative', positive: 'Positive', neutral: 'Neutral' };
 const TONE_CLASS: Record<Tone, string> = {
   negative: 'text-red-600 dark:text-red-400',
-  positive: 'text-green-600 dark:text-green-400',
+  positive: 'text-green-700 dark:text-green-400',
   neutral: 'text-zinc-500',
 };
 
@@ -34,6 +36,9 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
     (feature.sample_comments?.[tone] ?? []).map((c) => ({ tone, text: quoteText(c) })),
   );
   const items = workItems.filter((w) => w.featureKey === feature.featureId);
+  const panelRef = useRef<HTMLElement | null>(null);
+  // Move focus into the panel, keep Tab inside it, and return it to the feature row on close.
+  useDialogFocus(panelRef);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -54,8 +59,10 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
         className="absolute inset-0 z-30 bg-zinc-900/20 dark:bg-black/40"
       />
       <motion.aside
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="feature-panel-title"
         initial={{ x: '100%' }}
         animate={{ x: 0, transition: reduceMotion ? INSTANT : { duration: 0.45, ease: EASE_OUT } }}
@@ -78,9 +85,9 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
           </button>
         </div>
         <div className="mt-1 text-sm text-zinc-500">
-          <span className="font-mono">{feature.comment_count}</span> mentions ·{' '}
+          <span className="font-mono">{feature.comment_count}</span> {plural(feature.comment_count, 'mention')} ·{' '}
           <span className="font-mono text-red-600 dark:text-red-400">{counts.negative}</span> negative ·{' '}
-          <span className="font-mono text-green-600 dark:text-green-400">{counts.positive}</span> positive
+          <span className="font-mono text-green-700 dark:text-green-400">{counts.positive}</span> positive
         </div>
         <div className="mt-4">
           <SentimentBar shares={feature.sentiment} />

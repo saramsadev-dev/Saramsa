@@ -188,7 +188,7 @@ export function FeedbackSourcesSection() {
         </ConnectionRow>
       </div>
       {message && (
-        <p role="status" className={cn('mt-3 text-[13px]', message.ok ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400')}>
+        <p role="status" className={cn('mt-3 text-[13px]', message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400')}>
           {message.text}
         </p>
       )}

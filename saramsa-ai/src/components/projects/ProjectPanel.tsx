@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/components/ui/utils';
 import { getApiErrorMessage } from '@/lib/apiRequest';
+import { useDialogFocus } from '@/lib/useDialogFocus';
 import type { WorkProvider } from '@/lib/providers';
 import { listExternalProjects } from '@/store/features/integrations/integrationsSlice';
 import type { ApiProject, ExternalProject, IntegrationAccount } from '@/types/api';
@@ -58,9 +59,9 @@ export function ProjectPanel({ mode, accounts, onClose, onSaved }: ProjectPanelP
 
   const trackers = TRACKER_ORDER.filter((p) => accounts[p] || existingLink?.provider === p);
 
-  useEffect(() => {
-    nameRef.current?.focus({ preventScroll: true });
-  }, []);
+  const panelRef = useRef<HTMLElement | null>(null);
+  // Focus the name field, keep Tab inside the panel, and hand focus back on close.
+  useDialogFocus(panelRef, { initialFocus: nameRef });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -148,8 +149,10 @@ export function ProjectPanel({ mode, accounts, onClose, onSaved }: ProjectPanelP
         className="absolute inset-0 z-30 bg-zinc-900/20 dark:bg-black/40"
       />
       <motion.aside
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="project-panel-title"
         initial={{ x: '100%' }}
         animate={{ x: 0, transition: reduceMotion ? INSTANT : { duration: 0.45, ease: EASE_OUT } }}

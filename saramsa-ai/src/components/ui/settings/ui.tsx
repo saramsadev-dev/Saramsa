@@ -22,7 +22,7 @@ export const popover =
 
 export const subText = 'text-[13px] text-zinc-500';
 
-export const okText = 'text-xs text-green-600 dark:text-green-400';
+export const okText = 'text-xs text-green-700 dark:text-green-400';
 
 export const errorText = 'text-[13px] text-red-600 dark:text-red-400';
 

@@ -30,7 +30,7 @@ export function StatusDurationDisplay({
           bgColor: 'bg-gradient-to-r from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30',
           borderColor: 'border-green-300 dark:border-green-600',
           textColor: 'text-green-800 dark:text-green-300',
-          iconColor: 'text-green-600 dark:text-green-400',
+          iconColor: 'text-green-700 dark:text-green-400',
           durationBg: 'bg-green-200 dark:bg-green-800/50',
           emoji: '✅'
         };

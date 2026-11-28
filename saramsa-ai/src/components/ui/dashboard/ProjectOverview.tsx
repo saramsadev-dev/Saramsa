@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import type { AnalysisData, FeatureSentiment, SentimentBreakdown } from '@/types/analysis';
 import type { WorkItem } from '@/types/api';
 import { buildCloudWords, sortFeaturesByPain } from './overviewData';
+import { countOf } from '@/lib/plural';
 
 const POS = '#22c55e';
 const NEG = '#ef4444';
@@ -233,7 +234,7 @@ function WordCloud({ negative, positive, comments }: { negative: string[]; posit
           {words.map((w) => (
             <span
               key={`${w.tone}-${w.text}`}
-              title={w.count > 0 ? `${w.text}: ${w.count} ${w.count === 1 ? 'mention' : 'mentions'}` : w.text}
+              title={w.count > 0 ? `${w.text}: ${countOf(w.count, 'mention')}` : w.text}
               className={w.tone === 'negative' ? 'text-red-700 dark:text-red-400' : 'text-green-800 dark:text-green-400'}
               style={{
                 // At least 13px and 85% opacity: the smallest words stay above 4.5:1.
