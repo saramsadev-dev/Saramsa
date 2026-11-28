@@ -11,6 +11,7 @@ import {
   ago,
   elapsed,
   finishedNotice,
+  notifyAnalysesFinished,
   getAnalysisActivity,
   runHref,
   type AnalysisActivity,
@@ -89,6 +90,10 @@ function useAnalysisActivity(enabled: boolean, workspaceId: string | null, openM
         runningRef.current = new Set(next.running.map((r) => r.runId));
         setActivity(next);
         setNow(Date.now());
+        if (previous) {
+          const stillRunning = runningRef.current;
+          notifyAnalysesFinished(Array.from(previous).filter((id) => !stillRunning.has(id)));
+        }
         // The first load only learns what is running; it never toasts.
         const notice = previous ? finishedNotice(previous, next) : null;
         if (!notice) return;

@@ -434,12 +434,12 @@ describe('analysisSlice work-item generation flag + clearAnalysisData (I2)', () 
       analysisHistory: [entry({ id: 'insight_keep' })],
       analysisData: { id: 'x' } as any,
       selectedAnalysisData: { id: 'x' } as any,
-      loadedComments: ['c'],
+      selectedRun: { id: 'x' } as any,
     }
     const next = analysisReducer(start, clearAnalysisData())
     expect(next.analysisData).toBeNull()
     expect(next.selectedAnalysisData).toBeNull()
-    expect(next.loadedComments).toBeNull()
+    expect(next.selectedRun).toBeNull()
     expect(next.analysisHistory).toHaveLength(1) // history untouched
   })
 

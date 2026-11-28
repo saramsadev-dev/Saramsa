@@ -32,4 +32,5 @@ export const INTERNAL_ROUTES: Record<string, string> = {
   'GET /api/v1/workspaces/{}': 'Single workspace; the app reads the list (GET /workspaces).',
   'GET /api/v1/projects/{}/feedback-datasets': 'Dataset list; uploads create datasets but no screen lists them.',
   'GET /api/v1/projects/{}/feedback-datasets/{}': 'Dataset detail; no dataset screen yet.',
+  'GET /api/v1/projects/{}/feedback-items': "Raw comments; Insights reads a run's extractions instead (the 10k-comment fetch is gone).",
 };

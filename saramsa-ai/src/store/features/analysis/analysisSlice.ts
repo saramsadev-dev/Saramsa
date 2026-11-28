@@ -22,9 +22,9 @@ import type {
   AnalysisRunStatus,
   AnalysisRunSummary,
   FeedbackDataset,
-  FeedbackItem,
   Page,
   UserStory,
+  UserStoryGeneration,
   WorkItem,
 } from '@/types/api';
 import type { RootState } from '@/store/store';
@@ -52,6 +52,19 @@ export interface AnalysisHistoryEntry {
   /** Run id to cancel while the run is queued/running. */
   task_id?: string;
   file_name?: string;
+  /** The run's classification progress, kept fresh while it runs (see `runProgress`). */
+  progress?: { total: number; classified: number; failed: number };
+}
+
+/**
+ * Something to tell the user about the user stories a finished run asked the backend for:
+ * `refused` when a quota was used up, `failed` when the generation could not run.
+ */
+export interface StoryGenerationNotice {
+  runId: string;
+  kind: 'refused' | 'failed';
+  message: string;
+  quotaKind?: string;
 }
 
 /** What the run-starting/polling thunks resolve with. */
@@ -82,13 +95,18 @@ interface AnalysisState {
 
   // Whether a work-item (user-story) generation request is in flight
   isGeneratingWorkItems: boolean;
+  /** The last finished run's user-story generation went wrong (quota, failure). */
+  storyGenerationNotice: StoryGenerationNotice | null;
+  /** Runs a thunk is polling right now, so nothing polls the same run twice. */
+  trackedRunIds: string[];
 
   // Project context
   projectId: string | null;
 
   // Fields consumed by components that read these directly.
   analysisData: AnalysisData | null;
-  loadedComments: string[] | null;
+  /** The selected run in the wire shape (the Insights tab reads `results` from it). */
+  selectedRun: AnalysisRun | null;
 }
 
 const initialState: AnalysisState = {
@@ -106,11 +124,13 @@ const initialState: AnalysisState = {
   currentTaskError: null,
 
   isGeneratingWorkItems: false,
+  storyGenerationNotice: null,
+  trackedRunIds: [],
 
   projectId: null,
 
   analysisData: null,
-  loadedComments: null,
+  selectedRun: null,
 };
 
 // ============================================================================
@@ -141,7 +161,21 @@ export function runToHistoryEntry(run: AnalysisRunSummary | AnalysisRun): Analys
     display_number: run.displayNumber,
     name: run.name,
     task_id: isRunActive(run.status) ? run.id : undefined,
+    progress: run.progress
+      ? { total: run.progress.itemsTotal, classified: run.progress.itemsClassified, failed: run.progress.itemsFailed }
+      : undefined,
   };
+}
+
+/**
+ * "Analysing 120 / 517 comments" for a running row, from its progress; null before the run
+ * knows its size (still uploading or queued).
+ */
+export function runProgressText(entry: Pick<AnalysisHistoryEntry, 'progress'> | null | undefined): string | null {
+  const p = entry?.progress;
+  if (!p || p.total <= 0) return null;
+  const done = Math.min(p.total, p.classified + p.failed);
+  return `Analysing ${done.toLocaleString('en-US')} / ${p.total.toLocaleString('en-US')} comments`;
 }
 
 /**
@@ -210,8 +244,14 @@ const MAX_POLLS = 900; // 30 minutes
 /**
  * Poll a run until it leaves queued/running. Resolves with the finished run
  * (completed, partial or cancelled); rejects with the run's error when it failed.
+ * `onProgress` gets every polled run (to show "Analysing 120 / 517 comments").
  */
-function waitForRun(projectId: string, runId: string, signal?: AbortSignal): Promise<AnalysisRun> {
+function waitForRun(
+  projectId: string,
+  runId: string,
+  signal?: AbortSignal,
+  onProgress?: (run: AnalysisRun) => void,
+): Promise<AnalysisRun> {
   return new Promise((resolve, reject) => {
     let pollCount = 0;
     let stopped = false;
@@ -227,6 +267,7 @@ function waitForRun(projectId: string, runId: string, signal?: AbortSignal): Pro
         const response = await apiRequest('get', endpoints.analysisRuns.detail(projectId, runId));
         if (stopped) return;
         const run = response.data as AnalysisRun;
+        onProgress?.(run);
         if (run.status === 'failed') {
           stop();
           reject(new Error(run.error || 'Analysis failed'));
@@ -310,28 +351,6 @@ export function keepSkippedCounts(
   });
 }
 
-const MAX_COMMENT_PAGES = 20;
-const COMMENT_PAGE_SIZE = 500;
-
-/**
- * The comment texts of a feedback dataset (`GET .../feedback-items?datasetId=`),
- * paged through up to MAX_COMMENT_PAGES * COMMENT_PAGE_SIZE items.
- */
-export async function loadDatasetComments(projectId: string, datasetId: string): Promise<string[]> {
-  const texts: string[] = [];
-  for (let page = 0; page < MAX_COMMENT_PAGES; page++) {
-    const response = await apiRequest('get', endpoints.feedback.items(projectId), {
-      datasetId,
-      limit: COMMENT_PAGE_SIZE,
-      offset: page * COMMENT_PAGE_SIZE,
-    });
-    const data = response.data as Page<FeedbackItem>;
-    texts.push(...data.items.map((item) => item.text));
-    if (texts.length >= data.total || data.items.length < COMMENT_PAGE_SIZE) break;
-  }
-  return texts;
-}
-
 function runErrorMessage(err: any, fallback: string): string {
   if (err?.response?.status === 401) return 'Authentication required. Please login again.';
   if (err?.response?.status >= 500 && !err?.response?.data?.error?.message) {
@@ -377,7 +396,7 @@ export const fetchAnalysisById = createAsyncThunk<
   { rejectValue: string }
 >(
   'analysis/fetchById',
-  async ({ analysisId, projectId }, { rejectWithValue, getState }) => {
+  async ({ analysisId, projectId }, { rejectWithValue, getState, dispatch }) => {
     try {
       // Placeholder ids are client-only; fetching them is a guaranteed 404.
       if (!isFetchableAnalysisId(analysisId)) {
@@ -385,7 +404,9 @@ export const fetchAnalysisById = createAsyncThunk<
       }
       const pid = projectIdFrom(getState, projectId);
       const response = await apiRequest('get', endpoints.analysisRuns.detail(pid, analysisId));
-      return runToAnalysisData(response.data as AnalysisRun);
+      const run = response.data as AnalysisRun;
+      dispatch(setSelectedRunAction(run));
+      return runToAnalysisData(run);
     } catch (error: any) {
       return rejectWithValue(getApiErrorMessage(error, 'Analysis not found'));
     }
@@ -445,13 +466,11 @@ const analysisSlice = createSlice({
   reducers: {
     // Set project context
     setProjectId: (state, action: PayloadAction<string>) => {
-      console.log(`[setProjectId] ${action.payload}`);
       state.projectId = action.payload;
     },
 
     // Set selected analysis ID
     setSelectedAnalysisId: (state, action: PayloadAction<string | null>) => {
-      console.log(`[setSelectedAnalysisId] ${action.payload}`);
       state.selectedAnalysisId = action.payload;
 
       // A new selection must not inherit the previous selection's error, or a
@@ -464,13 +483,12 @@ const analysisSlice = createSlice({
 
         // BACKWARD COMPATIBILITY - also clear old fields
         state.analysisData = null;
-        state.loadedComments = null;
+        state.selectedRun = null;
       }
     },
 
     // Clear current task
     clearCurrentTask: (state) => {
-      console.log(`[clearCurrentTask]`);
       state.currentTaskId = null;
       state.currentTaskStatus = 'idle';
       state.currentTaskError = null;
@@ -484,14 +502,12 @@ const analysisSlice = createSlice({
 
     // Add placeholder to history (for "Analyzing..." state)
     prependToHistoryAction: (state, action: PayloadAction<AnalysisHistoryEntry>) => {
-      console.log(`[prependToHistory] Adding placeholder:`, action.payload.id);
       state.analysisHistory = state.analysisHistory.filter(e => e.id !== action.payload.id);
       state.analysisHistory.unshift(action.payload);
     },
 
     // Remove from history (cleanup placeholders)
     removeFromHistoryAction: (state, action: PayloadAction<string>) => {
-      console.log(`[removeFromHistory] Removing:`, action.payload);
       state.analysisHistory = state.analysisHistory.filter(e => e.id !== action.payload);
     },
 
@@ -546,7 +562,6 @@ const analysisSlice = createSlice({
 
     // Reset entire state
     resetAnalysisState: () => {
-      console.log(`[reset] Resetting all state`);
       return initialState;
     },
 
@@ -555,19 +570,41 @@ const analysisSlice = createSlice({
       const data = action.payload;
       state.selectedAnalysisData = data;
       state.analysisData = data;
-      // Comments belong to the run's dataset; the Dashboard reloads them.
-      state.loadedComments = null;
+      if (!data || state.selectedRun?.id !== data.id) state.selectedRun = null;
     },
 
-    // BACKWARD COMPATIBILITY: Dashboard calls setLoadedComments
-    setLoadedCommentsAction: (state, action: PayloadAction<string[] | null>) => {
-      console.log(`[setLoadedComments] Setting ${action.payload?.length || 0} comments`);
-      state.loadedComments = action.payload;
+    // The selected run's wire shape, set by whatever loaded it (before its AnalysisData).
+    setSelectedRunAction: (state, action: PayloadAction<AnalysisRun | null>) => {
+      state.selectedRun = action.payload;
     },
 
     // Track in-flight work-item (user-story) generation so the UI can show a loader.
     setGeneratingWorkItemsAction: (state, action: PayloadAction<boolean>) => {
       state.isGeneratingWorkItems = action.payload;
+    },
+
+    setStoryGenerationNoticeAction: (state, action: PayloadAction<StoryGenerationNotice | null>) => {
+      state.storyGenerationNotice = action.payload;
+    },
+
+    // A polled run: refresh its sidebar row's progress (the row may still be a placeholder
+    // whose `task_id` is the run).
+    runProgressAction: (state, action: PayloadAction<AnalysisRunSummary>) => {
+      const run = action.payload;
+      const row = state.analysisHistory.find((e) => e.id === run.id || e.task_id === run.id);
+      if (!row || !run.progress) return;
+      row.progress = {
+        total: run.progress.itemsTotal,
+        classified: run.progress.itemsClassified,
+        failed: run.progress.itemsFailed,
+      };
+      if (run.progress.itemsTotal > 0) row.comments_count = run.progress.itemsTotal;
+    },
+
+    trackRunAction: (state, action: PayloadAction<{ runId: string; tracked: boolean }>) => {
+      const { runId, tracked } = action.payload;
+      state.trackedRunIds = state.trackedRunIds.filter((id) => id !== runId);
+      if (tracked) state.trackedRunIds.push(runId);
     },
 
     // Clear the currently-displayed analysis WITHOUT touching the history list.
@@ -577,7 +614,7 @@ const analysisSlice = createSlice({
       state.selectedAnalysisData = null;
       state.selectedAnalysisError = null;
       state.analysisData = null;
-      state.loadedComments = null;
+      state.selectedRun = null;
     },
 
     // Clear all analysis error state (e.g. when dismissing an error banner or
@@ -600,8 +637,18 @@ const analysisSlice = createSlice({
 
     builder.addCase(fetchAnalysisHistory.fulfilled, (state, action) => {
       state.historyLoading = false;
-      state.analysisHistory = keepSkippedCounts(dedupeHistory(action.payload), state.analysisHistory);
-      console.log(`[fetchHistory.fulfilled] Loaded ${action.payload.length} items`);
+      const fetched = dedupeHistory(action.payload);
+      const ids = new Set(fetched.map((e) => e.id));
+      // An "analysing" placeholder (an upload in flight) stays until its run is in the list;
+      // then the run's row replaces it, and the selection follows.
+      const placeholders = state.analysisHistory.filter(
+        (e) => e.id.startsWith('analyzing_') && !(e.task_id && ids.has(e.task_id)),
+      );
+      const selected = state.analysisHistory.find((e) => e.id === state.selectedAnalysisId);
+      if (selected?.id.startsWith('analyzing_') && selected.task_id && ids.has(selected.task_id)) {
+        state.selectedAnalysisId = selected.task_id;
+      }
+      state.analysisHistory = keepSkippedCounts([...placeholders, ...fetched], state.analysisHistory);
     });
 
     // Rejections are stored and shown by the dashboard rather than logged with
@@ -624,6 +671,7 @@ const analysisSlice = createSlice({
 
       state.selectedAnalysisData = action.payload;
       state.analysisData = action.payload;
+      if (state.selectedRun?.id !== action.payload.id) state.selectedRun = null;
       // The runs list has no skipped count; record it from the full run so the
       // sidebar row matches the overview's feedback-only "Comments" tile.
       const entry = state.analysisHistory.find((e) => e.id === action.payload.id);
@@ -656,10 +704,9 @@ const analysisSlice = createSlice({
 
         // BACKWARD COMPATIBILITY - also clear old fields
         state.analysisData = null;
-        state.loadedComments = null;
+        state.selectedRun = null;
       }
 
-      console.log(`[delete.fulfilled] Deleted ${deletedId}`);
     });
 
     // ========================================
@@ -674,7 +721,6 @@ const analysisSlice = createSlice({
         entry.name = newName;
       }
 
-      console.log(`[rename.fulfilled] Renamed ${analysisId}`);
     });
 
     // ========================================
@@ -683,7 +729,6 @@ const analysisSlice = createSlice({
     builder.addCase(ingestFile.pending, (state) => {
       state.currentTaskStatus = 'uploading';
       state.currentTaskError = null;
-      console.log(`[ingestFile.pending] Starting upload...`);
     });
 
     builder.addCase(ingestFile.fulfilled, (state) => {
@@ -714,8 +759,11 @@ export const {
   setTaskIdForEntryAction,
   resetAnalysisState,
   setAnalysisDataAction,
-  setLoadedCommentsAction,
+  setSelectedRunAction,
   setGeneratingWorkItemsAction,
+  setStoryGenerationNoticeAction,
+  runProgressAction,
+  trackRunAction,
   clearAnalysisDataAction,
   clearErrorAction,
 } = analysisSlice.actions;
@@ -741,7 +789,7 @@ export const selectCurrentTaskStatus = (state: RootState) => state.analysis.curr
 export const prependToHistory = prependToHistoryAction;
 export const removeFromHistory = removeFromHistoryAction;
 export const setAnalysisData = setAnalysisDataAction;
-export const setLoadedComments = setLoadedCommentsAction;
+export const setSelectedRun = setSelectedRunAction;
 
 // Resolve a stale "analyzing" placeholder to its terminal state.
 export const resolveAnalyzingTask = resolveAnalyzingTaskAction;
@@ -775,16 +823,135 @@ async function startRunAndWait(
   if (args.placeholderId) {
     dispatch(setTaskIdForEntryAction({ tempId: args.placeholderId, taskId: started.id }));
   }
-  return waitForRun(args.projectId, started.id, signal);
+  return trackedWait(args.projectId, started.id, dispatch, signal);
 }
 
-/** After a run finished: refresh the sidebar and select the run if appropriate. */
+/** `waitForRun`, marking the run tracked (nothing else polls it) and recording its progress. */
+async function trackedWait(projectId: string, runId: string, dispatch: any, signal?: AbortSignal): Promise<AnalysisRun> {
+  dispatch(trackRunAction({ runId, tracked: true }));
+  try {
+    return await waitForRun(projectId, runId, signal, (run) => dispatch(runProgressAction(run)));
+  } finally {
+    dispatch(trackRunAction({ runId, tracked: false }));
+  }
+}
+
+/**
+ * After a run finished: refresh the sidebar, select the run if appropriate and show its
+ * results when it is the selected one (a retried run keeps its id, so the dashboard's
+ * "already loaded" guard would otherwise keep the stale results), then follow the user-story
+ * generation the backend queued for it.
+ */
 async function refreshAndSelect(run: AnalysisRun, dispatch: any, getState: () => any): Promise<void> {
   await dispatch(fetchAnalysisHistory({ projectId: run.projectId })).unwrap();
   if (shouldSelect(getState, run.id)) {
     dispatch(setSelectedAnalysisId(run.id));
   }
+  if (getState()?.analysis?.selectedAnalysisId === run.id) {
+    dispatch(setSelectedRunAction(run));
+    dispatch(setAnalysisDataAction(runToAnalysisData(run)));
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('usage-updated'));
+  if (run.generateUserStories && (run.status === 'completed' || run.status === 'partial')) {
+    void dispatch(followRunGeneration({ projectId: run.projectId, runId: run.id, generation: run.userStoryGeneration }));
+  }
 }
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    }, { once: true });
+  });
+
+/** How long to wait for the backend to record a finished run's user-story generation request. */
+const GENERATION_LOOKUP_POLLS = 15;
+
+/**
+ * Follow the user-story generation the backend queued when a run finished
+ * (`generateUserStories`): wait for the run to record it if it hasn't yet, then poll the story
+ * and load its work items, like the explicit "Generate" does. A quota refusal or failure
+ * becomes `storyGenerationNotice`; nothing is generated from the browser.
+ */
+export const followRunGeneration = createAsyncThunk<
+  void,
+  { projectId: string; runId: string; generation?: UserStoryGeneration | null }
+>('analysis/followRunGeneration', async ({ projectId, runId, generation }, { dispatch, signal }) => {
+  let current = generation ?? null;
+  try {
+    for (let i = 0; !current && i < GENERATION_LOOKUP_POLLS; i++) {
+      await sleep(POLL_INTERVAL_MS, signal);
+      const run = (await apiRequest('get', endpoints.analysisRuns.detail(projectId, runId))).data as AnalysisRun;
+      if (!run.generateUserStories) return;
+      current = run.userStoryGeneration ?? null;
+    }
+  } catch {
+    return;
+  }
+  if (!current) return;
+  if (current.status === 'refused') {
+    dispatch(setStoryGenerationNoticeAction({
+      runId,
+      kind: 'refused',
+      message: current.message || 'User stories were not generated: a usage limit is reached.',
+      quotaKind: current.quotaKind ?? undefined,
+    }));
+    return;
+  }
+  if (current.status === 'failed' || !current.userStoryId) {
+    dispatch(setStoryGenerationNoticeAction({
+      runId,
+      kind: 'failed',
+      message: current.message || 'User stories could not be generated.',
+    }));
+    return;
+  }
+  dispatch(setGeneratingWorkItemsAction(true));
+  try {
+    const story = await workItemsApi.waitForUserStory(projectId, current.userStoryId, { signal });
+    const workItems = await workItemsApi.listAllWorkItems(projectId, { userStoryId: story.id });
+    dispatch(setRunWorkItems({ runId, story, workItems }));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('usage-updated'));
+  } catch (err: any) {
+    if (err?.name !== 'AbortError') {
+      dispatch(setStoryGenerationNoticeAction({
+        runId,
+        kind: 'failed',
+        message: getApiErrorMessage(err, 'User stories could not be generated.'),
+      }));
+    }
+  } finally {
+    dispatch(setGeneratingWorkItemsAction(false));
+  }
+});
+
+/**
+ * Poll a run started elsewhere (Slack "Sync and Analyse", another tab, a teammate) until it
+ * finishes, recording its progress, then refresh the sidebar like the other run thunks. Skipped
+ * when the run is already polled.
+ */
+export const watchRun = createAsyncThunk<
+  AnalysisRunOutcome,
+  { projectId: string; runId: string },
+  { rejectValue: string; state: RootState }
+>(
+  'analysis/watchRun',
+  async ({ projectId, runId }, { dispatch, rejectWithValue, getState, signal }) => {
+    try {
+      const run = await trackedWait(projectId, runId, dispatch, signal);
+      await refreshAndSelect(run, dispatch, getState);
+      return toOutcome(run);
+    } catch (err: any) {
+      // A failed run: refresh so its row reads Failed.
+      dispatch(fetchAnalysisHistory({ projectId }));
+      return rejectWithValue(getApiErrorMessage(err, 'Analysis failed.'));
+    }
+  },
+  { condition: ({ runId }, { getState }) => !getState().analysis.trackedRunIds.includes(runId) },
+);
 
 /**
  * Re-attach to a run that is still queued/running on cold mount (the
@@ -797,7 +964,7 @@ export const resumeInFlightTask = createAsyncThunk<
 >('analysis/resumeInFlightTask', async ({ taskId, projectId }, { dispatch, rejectWithValue, getState, signal }) => {
   try {
     const pid = projectIdFrom(getState, projectId);
-    const run = await waitForRun(pid, taskId, signal);
+    const run = await trackedWait(pid, taskId, dispatch, signal);
     await refreshAndSelect(run, dispatch, getState);
     return toOutcome(run);
   } catch (err: any) {
@@ -862,7 +1029,7 @@ export const retriggerAnalysis = createAsyncThunk<
     await apiRequest('post', endpoints.analysisRuns.retry(pid, analysisId));
     // Show the run as in progress while it is retried.
     dispatch(fetchAnalysisHistory({ projectId: pid }));
-    const run = await waitForRun(pid, analysisId, signal);
+    const run = await trackedWait(pid, analysisId, dispatch, signal);
     await refreshAndSelect(run, dispatch, getState);
     return toOutcome(run);
   } catch (err: any) {

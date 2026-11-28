@@ -10,7 +10,7 @@ import {
   fetchSlackChannels,
   syncFeedbackSource,
 } from '@/store/features/integrations/integrationsSlice';
-import { fetchAnalysisHistory, setSelectedAnalysisId } from '@/store/features/analysis/analysisSlice';
+import { fetchAnalysisHistory, setSelectedAnalysisId, watchRun } from '@/store/features/analysis/analysisSlice';
 import { apiRequest, getApiErrorMessage } from '@/lib/apiRequest';
 import { endpoints } from '@/lib/endpoints';
 import { notifyAnalysisStarted } from '@/lib/analysisActivity';
@@ -21,9 +21,9 @@ const SYNC_POLL_INTERVAL_MS = 2000;
 const SYNC_TIMEOUT_MS = 5 * 60 * 1000;
 
 /**
- * The project's Slack feedback channels, and "sync then analyse": each linked
- * channel's messages are synced into its dataset, then one analysis run starts
- * per synced dataset (a sync does not start an analysis on its own).
+ * The project's Slack feedback channels, and "sync then analyse": each linked channel's
+ * messages are synced into its dataset, then ONE analysis run starts over every synced dataset
+ * (`datasetIds`). The backend generates the run's user stories when it finishes.
  */
 export function useSlackFeedback(projectId: string, slackAccountId: string | null, onStarted: (runId: string) => void) {
   const dispatch = useDispatch<AppDispatch>();
@@ -51,8 +51,9 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
 
   // The channel picker starts from the linked channels.
   const sourceSignature = sources.map((s) => s.channelId).join(',');
+  const resetSelection = () => setSelected(new Map(sources.map((s) => [s.channelId, s.channelName])));
   useEffect(() => {
-    setSelected(new Map(sources.map((s) => [s.channelId, s.channelName])));
+    resetSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceSignature]);
 
@@ -93,7 +94,7 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
   const syncAndAnalyse = async (targets: FeedbackSource[]) => {
     if (targets.length === 0) return;
     setQuotaExceeded(false);
-    setStatus('Syncing Slack messages…');
+    setStatus(targets.length === 1 ? 'Syncing Slack messages…' : `Syncing ${targets.length} Slack channels…`);
     const synced: FeedbackSource[] = [];
     const errors: string[] = [];
     for (const source of targets) {
@@ -116,24 +117,25 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
     }
 
     setStatus('Starting analysis…');
-    let lastRunId: string | null = null;
-    for (const source of synced) {
-      try {
-        const res = await apiRequest('post', endpoints.analysisRuns.create(projectId), { datasetId: source.datasetId });
-        lastRunId = (res.data as AnalysisRun).id;
-        notifyAnalysisStarted();
-      } catch (error) {
-        if (isQuotaExceeded(error)) setQuotaExceeded(true);
-        errors.push(`#${source.channelName}: ${getApiErrorMessage(error, 'analysis failed to start')}`);
-      }
+    let run: AnalysisRun;
+    try {
+      // One combined analysis of every synced channel; the backend generates its user stories.
+      const res = await apiRequest('post', endpoints.analysisRuns.create(projectId), {
+        datasetIds: synced.map((s) => s.datasetId),
+      });
+      run = res.data as AnalysisRun;
+      notifyAnalysisStarted();
+    } catch (error) {
+      if (isQuotaExceeded(error)) setQuotaExceeded(true);
+      setStatus(getApiErrorMessage(error, 'The analysis failed to start.'));
+      return;
     }
     if (!isMountedRef.current) return;
     await dispatch(fetchAnalysisHistory({ projectId }));
-    setStatus(errors.length > 0 ? `Some channels failed: ${errors.join('; ')}` : null);
-    if (lastRunId) {
-      dispatch(setSelectedAnalysisId(lastRunId));
-      onStarted(lastRunId);
-    }
+    setStatus(errors.length > 0 ? `Some channels were left out: ${errors.join('; ')}` : null);
+    dispatch(setSelectedAnalysisId(run.id));
+    void dispatch(watchRun({ projectId, runId: run.id }));
+    onStarted(run.id);
   };
 
   /** Link the picked channels (unlinking the rest), then sync and analyse them. */
@@ -168,6 +170,7 @@ export function useSlackFeedback(projectId: string, slackAccountId: string | nul
     sources,
     selected,
     toggle,
+    resetSelection,
     loading: fetchingChannels || fetchingSources,
     busy: busy || creatingSource,
     status,

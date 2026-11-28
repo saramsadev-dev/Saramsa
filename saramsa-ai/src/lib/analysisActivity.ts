@@ -10,6 +10,18 @@ export function notifyAnalysisStarted(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(ANALYSIS_STARTED_EVENT));
 }
 
+/**
+ * Fired on `window` by the analyses menu when runs it saw running have ended (`detail.runIds`),
+ * so an open project page refreshes its run list (covers runs it didn't start, e.g. Slack).
+ */
+export const ANALYSIS_FINISHED_EVENT = 'analysis-finished';
+
+export function notifyAnalysesFinished(runIds: string[]): void {
+  if (typeof window !== 'undefined' && runIds.length > 0) {
+    window.dispatchEvent(new CustomEvent(ANALYSIS_FINISHED_EVENT, { detail: { runIds } }));
+  }
+}
+
 export type RunActivity = {
   runId: string;
   projectId: string;

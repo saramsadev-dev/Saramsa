@@ -366,9 +366,11 @@ export type UserStoryGeneration = {
 export type AnalysisRunSummary = {
   id: string;
   projectId: string;
-  /** The first dataset (null once deleted); `datasetIds` lists every dataset of a combined run. */
+  /** The first dataset (null once deleted); `datasetIds` lists every dataset of a combined run. The
+   *  API always sends `datasetIds`, `generateUserStories` and `userStoryGeneration`; they are optional
+   *  here so runs built by older code and fixtures still type-check. */
   datasetId: string | null;
-  datasetIds: string[];
+  datasetIds?: string[];
   taxonomyId: string | null;
   displayNumber: number;
   name: string;
@@ -376,8 +378,8 @@ export type AnalysisRunSummary = {
   error: string | null;
   rediscoverFeatures: boolean;
   /** The backend queues a user-story generation when the run completes or partially completes. */
-  generateUserStories: boolean;
-  userStoryGeneration: UserStoryGeneration | null;
+  generateUserStories?: boolean;
+  userStoryGeneration?: UserStoryGeneration | null;
   progress: RunProgress;
   requestedById: string | null;
   startedAt: string | null;
