@@ -382,20 +382,7 @@ export type Extraction = {
   batchIndex: number;
 };
 
-// ─── insights & trends ───────────────────────────────────────────────────
-
-export type InsightReviewStatus = 'pending' | 'approved' | 'ignored';
-
-export type Insight = {
-  key: string;
-  text: string;
-  runId: string;
-  status: InsightReviewStatus;
-  reviewSource: 'manual' | 'rule' | null;
-  reviewedById: string | null;
-  reviewedAt: string | null;
-  features: Array<{ key: string; name: string }>;
-};
+// ─── breakdown & trends ──────────────────────────────────────────────────
 
 export type InsightBreakdown = {
   runId: string;

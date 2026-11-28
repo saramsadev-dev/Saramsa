@@ -262,10 +262,9 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   attributes as a `[Plan: Pro | Platform: iOS]` prefix, as legacy did). Some comments failed: `partial`; more than
   `ANALYSIS_MAX_FAILURE_RATE`, an open circuit breaker or a failed narration: `failed`, keeping the
   extractions for a retry. No dead-letter queue.
-- `from app.features.analysis import get_run, latest_completed_run, iter_extractions, RunInfo, ...`
-  — insights and work items read analysis only through these: `get_run(session, run_id, *,
-  project_id) -> RunInfo` (404 outside the project), `latest_completed_run(session, project_id)`
-  (newest `completed`/`partial`), `list_finished_runs(session, project_id, *, limit)`
+- `from app.features.analysis import get_run, list_finished_runs, iter_extractions, RunInfo, ...`
+  — trends and work items read analysis only through these: `get_run(session, run_id, *,
+  project_id) -> RunInfo` (404 outside the project), `list_finished_runs(session, project_id, *, limit)`
   (newest first), `RunInfo.results` (aggregates, snake_case), and
   `iter_extractions(session, run_id)` yielding `ExtractionInfo(feedback_item_id, text, attributes,
   sentiment, features: (FeatureSentiment(key, sentiment, confidence), ...))`.
@@ -274,17 +273,15 @@ test land in `app.infrastructure.email.outbox`, which is cleared after each test
   themselves (crash/resume, cancel mid-run). Other slices import `azure`, `setup`, `_fast_retries` and
   `_reset_llm_state` from that module into their conftest to build real finished runs.
 
-## Insights
+## Trends
 
-- An insight is a finding a run's narration wrote (`results.insights`); nothing is copied out of
-  the analysis. It is identified by a 16-hex hash of its text, so a review (`insight_reviews`:
-  approved / ignored, by hand or by rule) carries over to later runs that narrate the same
-  finding. `insight_rules` (one per project) auto-review a run's pending insights on its
-  confidence (most common feature-match confidence), classified-comment count and whether the
-  insight names a feature.
-- Breakdown (a run's comments by one context attribute), trends (runs oldest first, per-feature
-  series, change between the two newest runs, alerts) and run comparison are computed from
-  finished runs through the analysis exports.
+- Trends (runs oldest first, per-feature series, change between the two newest runs, alerts),
+  run comparison and the breakdown of a run's comments by one context attribute
+  (`GET .../insights/breakdown`, kept at its old path for the dashboard's dimension breakdown) are
+  computed from finished runs through the analysis exports; no tables.
+- A run's insights are the findings its narration wrote (`results.insights`), read with the run.
+  Insight review and auto-review rules (`insight_reviews`, `insight_rules`) were removed as unused;
+  work-item review covers the need.
 
 ## Project overview
 

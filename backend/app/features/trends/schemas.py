@@ -4,108 +4,15 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
-
 from app.core.schemas import ApiModel
 
-ReviewStatus = Literal["pending", "approved", "ignored"]
-Confidence = Literal["low", "medium", "high"]
-
-
-# --- Insights -----------------------------------------------------------------------------------
-
-
-class FeatureRef(ApiModel):
-    key: str
-    name: str
-
-
-class InsightOut(ApiModel):
-    """One finding narrated by an analysis run, with its review state."""
-
-    key: str
-    text: str
-    run_id: uuid.UUID
-    status: ReviewStatus
-    review_source: Literal["manual", "rule"] | None
-    reviewed_by_id: uuid.UUID | None
-    reviewed_at: datetime | None
-    #: The run's features named in the text.
-    features: list[FeatureRef]
-
-
-class ReviewIn(ApiModel):
-    status: ReviewStatus
-    #: The run the insight comes from; the latest finished run when omitted.
-    run_id: uuid.UUID | None = None
-
-
-# --- Rules --------------------------------------------------------------------------------------
-
-
-class AutoApprove(ApiModel):
-    min_confidence: Confidence = "medium"
-    min_evidence_count: int = Field(20, ge=0)
-    require_feature_match: bool = False
-
-
-class AutoIgnore(ApiModel):
-    max_confidence: Confidence = "low"
-
-
-class RulesIn(ApiModel):
-    auto_approve: AutoApprove
-    auto_ignore: AutoIgnore
-
-
-class RulesOut(RulesIn):
-    updated_at: datetime | None
-    updated_by_id: uuid.UUID | None
-
-
-class ApplyIn(ApiModel):
-    run_id: uuid.UUID | None = None
-
-
-class ApplyOut(ApiModel):
-    run_id: uuid.UUID
-    approved: int
-    ignored: int
-    skipped: int
-
-
-# --- Breakdown ----------------------------------------------------------------------------------
+# --- Trends -------------------------------------------------------------------------------------
 
 
 class SentimentCounts(ApiModel):
     positive: int = 0
     negative: int = 0
     neutral: int = 0
-
-
-class SegmentFeature(ApiModel):
-    key: str
-    name: str
-    comment_count: int
-    sentiment_counts: SentimentCounts
-
-
-class Segment(ApiModel):
-    value: str
-    comment_count: int
-    sentiment_counts: SentimentCounts
-    features: list[SegmentFeature]
-
-
-class BreakdownOut(ApiModel):
-    run_id: uuid.UUID
-    group_by: str
-    segments: list[Segment]
-    #: Classified comments without a value for ``group_by``.
-    without_value: int
-
-
-# --- Trends -------------------------------------------------------------------------------------
 
 
 class SentimentShares(ApiModel):
@@ -208,3 +115,28 @@ class ComparisonOut(ApiModel):
     current: RunPoint
     change: RunChange
     features: list[FeatureComparison]
+
+
+# --- Breakdown ----------------------------------------------------------------------------------
+
+
+class SegmentFeature(ApiModel):
+    key: str
+    name: str
+    comment_count: int
+    sentiment_counts: SentimentCounts
+
+
+class Segment(ApiModel):
+    value: str
+    comment_count: int
+    sentiment_counts: SentimentCounts
+    features: list[SegmentFeature]
+
+
+class BreakdownOut(ApiModel):
+    run_id: uuid.UUID
+    group_by: str
+    segments: list[Segment]
+    #: Classified comments without a value for ``group_by``.
+    without_value: int

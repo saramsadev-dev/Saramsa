@@ -32,11 +32,6 @@ def list_runs(
     return service.list_runs(session, ctx, limit=limit, offset=offset)
 
 
-@router.get("/latest", response_model=RunOut)
-def latest_run(ctx: ProjectAccess, session: SessionDep):
-    return service.latest_run_out(session, ctx)
-
-
 @router.get("/{run_id}", response_model=RunOut)
 def get_run(run_id: uuid.UUID, ctx: ProjectAccess, session: SessionDep):
     return service.get_run_out(session, ctx, run_id)

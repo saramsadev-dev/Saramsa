@@ -54,15 +54,6 @@ def list_runs(session: Session, project_id: uuid.UUID, *, limit: int, offset: in
     return list(rows), total
 
 
-def latest_finished(session: Session, project_id: uuid.UUID) -> AnalysisRun | None:
-    return session.scalars(
-        select(AnalysisRun)
-        .where(AnalysisRun.project_id == project_id, AnalysisRun.status.in_(FINISHED_STATUSES))
-        .order_by(AnalysisRun.created_at.desc(), AnalysisRun.display_number.desc())
-        .limit(1)
-    ).first()
-
-
 def latest_finished_for_projects(session: Session, project_ids: Sequence[uuid.UUID]) -> list[Any]:
     """Per project with a finished run, its newest one: ``(project_id, id, status, created_at,
     completed_at, items_classified, totals)`` rows, ``totals`` the results' totals JSON."""

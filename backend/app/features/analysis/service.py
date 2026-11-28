@@ -154,12 +154,6 @@ def get_run(session: Session, run_id: uuid.UUID, *, project_id: uuid.UUID) -> Ru
     return _info(run)
 
 
-def latest_completed_run(session: Session, project_id: uuid.UUID) -> RunInfo | None:
-    """The project's newest ``completed`` or ``partial`` run."""
-    run = repo.latest_finished(session, project_id)
-    return _info(run) if run else None
-
-
 @dataclass(frozen=True)
 class LatestRunSummary:
     """The headline numbers of a project's newest finished run: classified comments and their
@@ -338,13 +332,6 @@ def list_runs(session: Session, ctx: ProjectContext, *, limit: int, offset: int)
 
 def get_run_out(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> RunOut:
     return _out(_run_or_404(session, ctx, run_id))
-
-
-def latest_run_out(session: Session, ctx: ProjectContext) -> RunOut:
-    run = repo.latest_finished(session, ctx.id)
-    if run is None:
-        raise NotFound("This project has no finished analysis yet")
-    return _out(run)
 
 
 def rename_run(session: Session, ctx: ProjectContext, run_id: uuid.UUID, body: RunRename) -> RunOut:

@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from app.features.analysis import RunInfo
-from app.features.insights.schemas import (
+from app.features.trends.schemas import (
     Coverage,
     FeatureChange,
     FeatureComparison,

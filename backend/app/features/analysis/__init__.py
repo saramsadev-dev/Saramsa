@@ -2,15 +2,13 @@
 aggregating and narrating the results, as analysis runs (``analysis_runs``) with one
 ``comment_extractions`` row per classified comment.
 
-Public interface for other slices (insights, work_items read analysis only through these):
+Public interface for other slices (trends, work_items, project_overview read analysis only through these):
 
 - ``get_run(session, run_id, *, project_id) -> RunInfo``: ``NotFound`` (404) unless the run is in
   that project. ``RunInfo``: ``id``, ``project_id``, ``dataset_id``, ``taxonomy_id``,
   ``display_number``, ``name``, ``status`` (``queued`` / ``running`` / ``completed`` / ``partial`` /
   ``failed`` / ``cancelled``), ``items_total``, ``items_classified``, ``items_failed``, ``results``,
   ``created_at``, ``completed_at``.
-- ``latest_completed_run(session, project_id) -> RunInfo | None``: the newest ``completed`` or
-  ``partial`` run.
 - ``list_finished_runs(session, project_id, *, limit=20) -> list[RunInfo]``: the ``completed`` /
   ``partial`` runs, newest first.
 - ``latest_run_summaries(session, project_ids) -> dict[project_id, LatestRunSummary]``: one query
@@ -44,7 +42,6 @@ from app.features.analysis.service import (
     RunInfo,
     get_run,
     iter_extractions,
-    latest_completed_run,
     latest_run_summaries,
     list_finished_runs,
     run_activity,
@@ -59,7 +56,6 @@ __all__ = [
     "RunResults",
     "get_run",
     "iter_extractions",
-    "latest_completed_run",
     "latest_run_summaries",
     "list_finished_runs",
     "run_activity",

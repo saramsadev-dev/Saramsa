@@ -101,7 +101,6 @@ export const endpoints = {
     recent: () => '/analysis-runs/recent',
     list: (projectId: string) => `${project(projectId)}/analysis-runs`,
     create: (projectId: string) => `${project(projectId)}/analysis-runs`,
-    latest: (projectId: string) => `${project(projectId)}/analysis-runs/latest`,
     detail: (projectId: string, runId: string) => `${project(projectId)}/analysis-runs/${enc(runId)}`,
     cancel: (projectId: string, runId: string) =>
       `${project(projectId)}/analysis-runs/${enc(runId)}/cancel`,
@@ -112,13 +111,7 @@ export const endpoints = {
   },
 
   insights: {
-    list: (projectId: string) => `${project(projectId)}/insights`,
     breakdown: (projectId: string) => `${project(projectId)}/insights/breakdown`,
-    detail: (projectId: string, insightKey: string) => `${project(projectId)}/insights/${enc(insightKey)}`,
-    review: (projectId: string, insightKey: string) =>
-      `${project(projectId)}/insights/${enc(insightKey)}/review`,
-    rules: (projectId: string) => `${project(projectId)}/insight-rules`,
-    applyRules: (projectId: string) => `${project(projectId)}/insight-rules/apply`,
   },
 
   trends: {

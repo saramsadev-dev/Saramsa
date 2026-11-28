@@ -351,7 +351,7 @@ def test_narration_failure_fails_the_run_and_retry_only_narrates(setup, azure, s
 # --- Reading, renaming, deleting ----------------------------------------------------------------
 
 
-def test_list_latest_rename_and_delete(setup, azure):
+def test_list_rename_and_delete(setup, azure):
     setup.add_features()
     dataset_id = setup.paste()
     first = setup.start(dataset_id).json()
@@ -364,11 +364,6 @@ def test_list_latest_rename_and_delete(setup, azure):
     assert listing["items"][0]["name"] == "Second look"
     assert "results" not in listing["items"][0]
 
-    latest = setup.client.get(f"{setup.url}/analysis-runs/latest", headers=setup.headers())
-    assert latest.status_code == 200
-    assert latest.json()["id"] == second["id"]
-    assert latest.json()["results"]["totals"]["items"] == 6
-
     renamed = setup.client.patch(
         f"{setup.url}/analysis-runs/{first['id']}", headers=setup.headers(), json={"name": "  Baseline  "}
     )
@@ -377,12 +372,9 @@ def test_list_latest_rename_and_delete(setup, azure):
 
     assert setup.client.delete(f"{setup.url}/analysis-runs/{second['id']}", headers=setup.headers()).status_code == 204
     assert setup.get(second["id"]).status_code == 404
-    assert setup.client.get(f"{setup.url}/analysis-runs/latest", headers=setup.headers()).json()["id"] == first["id"]
-
-
-def test_latest_is_404_without_a_finished_run(setup):
-    resp = setup.client.get(f"{setup.url}/analysis-runs/latest", headers=setup.headers())
-    assert resp.status_code == 404
+    assert [r["id"] for r in setup.client.get(f"{setup.url}/analysis-runs", headers=setup.headers()).json()["items"]] == [
+        first["id"]
+    ]
 
 
 def test_extraction_listing_filters_by_feature_and_sentiment(setup, azure):
@@ -475,7 +467,7 @@ def test_public_readers_for_other_slices(setup, azure, db, make_project):
     import uuid
 
     from app.core.errors import NotFound
-    from app.features.analysis import get_run, iter_extractions, latest_completed_run
+    from app.features.analysis import get_run, iter_extractions, list_finished_runs
 
     setup.add_features()
     run = setup.start(setup.paste()).json()
@@ -484,9 +476,9 @@ def test_public_readers_for_other_slices(setup, azure, db, make_project):
     info = get_run(db, run_id, project_id=project_id)
     assert info.status == "completed" and info.items_classified == 6
     assert info.results["totals"]["classified"] == 6
-    assert latest_completed_run(db, project_id).id == run_id
+    assert [r.id for r in list_finished_runs(db, project_id)] == [run_id]
     other = make_project(setup.workspace.id, setup.owner, name="Other")
-    assert latest_completed_run(db, other.id) is None
+    assert list_finished_runs(db, other.id) == []
     with pytest.raises(NotFound):
         get_run(db, run_id, project_id=other.id)
 
