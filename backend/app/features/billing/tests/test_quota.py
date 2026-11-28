@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.db import session_scope
 from app.core.errors import QuotaExceeded
-from app.features.billing import QuotaKind, check_quota, consume_quota, current_period
+from app.features.billing import QuotaKind, check_quota, check_token_budget, consume_quota, current_period
 from app.features.billing.models import MonthlyUsage, Subscription
 
 
@@ -112,6 +112,37 @@ def test_subscription_quota_overrides_replace_the_default_limit(limits, make_use
     assert _consume(ws.id, QuotaKind.ANALYSIS, 5) == 5
     with pytest.raises(QuotaExceeded):
         _consume(ws.id, QuotaKind.ANALYSIS)
+
+
+def test_token_budget_passes_while_the_estimate_fits_what_is_left(limits, make_user, make_workspace):
+    ws = make_workspace(make_user())
+    _consume(ws.id, QuotaKind.LLM_TOKENS, 400)
+
+    with session_scope() as s:
+        check_token_budget(s, ws.id, 600, work="This analysis")
+
+
+def test_token_budget_refuses_an_estimate_larger_than_what_is_left(limits, make_user, make_workspace):
+    ws = make_workspace(make_user())
+    _consume(ws.id, QuotaKind.LLM_TOKENS, 400)
+
+    with session_scope() as s, pytest.raises(QuotaExceeded) as exc:
+        check_token_budget(s, ws.id, 1_300, work="This analysis")
+
+    err = exc.value
+    assert (err.status_code, err.code) == (429, "quota_exceeded")
+    assert err.message.startswith("This analysis needs about 1,300 tokens; 600 left this month.")
+    assert err.details == {"kind": "llm_tokens", "limit": 1000, "used": 400, "needed": 1300, "period": current_period()}
+
+
+def test_token_budget_used_up_refuses_with_the_usual_limit_message(limits, make_user, make_workspace):
+    ws = make_workspace(make_user())
+    _consume(ws.id, QuotaKind.LLM_TOKENS, 1000)
+
+    with session_scope() as s, pytest.raises(QuotaExceeded) as exc:
+        check_token_budget(s, ws.id, 1, work="This analysis")
+
+    assert exc.value.message.startswith("Monthly llm tokens limit reached (1000/1000).")
 
 
 def test_concurrent_consumption_counts_every_charge_and_stops_at_the_limit(limits, make_user, make_workspace):

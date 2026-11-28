@@ -53,7 +53,7 @@ from app.features.analysis.schemas import (
     RunResults,
     RunSummaryOut,
 )
-from app.features.billing import QuotaKind, check_quota, consume_quota
+from app.features.billing import QuotaKind, check_quota, check_token_budget, consume_quota
 from app.features.feedback import FeedbackItemInfo, get_dataset, get_items, iter_items
 from app.features.product_features import (
     Regeneration,
@@ -74,6 +74,10 @@ logger = logging.getLogger(__name__)
 RUN_JOB = "analysis.run"
 #: Below this share of mapped comments the run asks ``should_regenerate`` what to do.
 AUTO_REGENERATE_BELOW = 0.30
+#: LLM tokens a run is expected to spend per comment, checked against the month's budget
+#: before it starts. Measured: a 517-comment run spent ~690k tokens, ~672k of it on
+#: classification (about 1.3k per comment); narration and discovery (~40k) barely move it.
+ESTIMATED_TOKENS_PER_COMMENT = 1_300
 
 
 class AnalysisFailed(AppError):
@@ -281,11 +285,18 @@ def _run_or_404(session: Session, ctx: ProjectContext, run_id: uuid.UUID) -> Ana
 
 
 def start_run(session: Session, ctx: ProjectContext, body: RunIn) -> RunOut:
-    """Create a run of a dataset, charge the analysis quota and queue the job."""
+    """Create a run of a dataset, charge the analysis quota and queue the job.
+
+    Refused (429) when the analysis count is used up, or when the run's estimated
+    tokens exceed what is left this month: once started, its spending is never refused.
+    """
     dataset = get_dataset(session, body.dataset_id, project_id=ctx.id)
     if dataset.item_count == 0:
         raise ValidationFailed("This dataset has no feedback yet")
     check_quota(session, ctx.workspace_id, QuotaKind.ANALYSIS)
+    check_token_budget(
+        session, ctx.workspace_id, dataset.item_count * ESTIMATED_TOKENS_PER_COMMENT, work="This analysis"
+    )
     display_number = repo.next_display_number(session, ctx.id)
     run = AnalysisRun(
         project_id=ctx.id,

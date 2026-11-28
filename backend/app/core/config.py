@@ -146,9 +146,14 @@ class Settings(BaseSettings):
     narration_retry_token_step: int = 4000
 
     # Monthly quotas per workspace; a workspace's subscription may override them.
+    # The token budget is sized so that on typical datasets (~500 comments) the counts,
+    # not tokens, are what run out. Measured: a 517-comment analysis spends ~690k tokens
+    # and a work-item generation ~86k, so 50 x 690k + 100 x 86k ~= 43M, plus ~2M for
+    # rewrites, retries and rediscoveries. Much larger datasets hit the token limit first,
+    # which is intended: tokens are the real cost.
     quota_analysis_per_month: int = 50
     quota_work_items_per_month: int = 100
-    quota_llm_tokens_per_month: int = 500_000
+    quota_llm_tokens_per_month: int = 45_000_000
 
     # Email
     email_backend: Literal["console", "smtp", "acs", "memory"] = "console"

@@ -226,6 +226,25 @@ def test_classification_is_charged_to_the_projects_workspace(client, db, project
     assert rows == [("column_classification", project_setup.workspace.id, project_setup.project.id)]
 
 
+def test_a_table_upload_is_refused_when_the_token_quota_is_used_up(client, db, project_setup, fake_azure, monkeypatch):
+    monkeypatch.setattr(get_settings(), "quota_llm_tokens_per_month", 0)
+
+    resp = upload(client, project_setup, "export.csv", f'comment\r\n"{FEEDBACK[0]}"\r\n'.encode())
+
+    assert resp.status_code == 429
+    assert resp.json()["error"]["code"] == "quota_exceeded"
+    assert fake_azure.requests == []
+    assert db.execute(text("select count(*) from feedback_datasets")).scalar() == 0
+
+
+def test_a_text_upload_needs_no_tokens(client, project_setup, monkeypatch):
+    monkeypatch.setattr(get_settings(), "quota_llm_tokens_per_month", 0)
+
+    resp = upload(client, project_setup, "notes.txt", FEEDBACK[0].encode())
+
+    assert resp.status_code == 201, resp.text
+
+
 def test_several_text_columns_are_joined_with_their_labels(client, project_setup, classifier_reply):
     classifier_reply(["description", "additional_comments"], context=["short_description"])
     csv = (

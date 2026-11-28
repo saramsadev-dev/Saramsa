@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
+from app.features.billing import QuotaKind, check_quota
 from app.features.feedback import columns, parsing, pii
 from app.features.feedback import repository as repo
 from app.features.feedback.columns import ItemDraft
@@ -174,6 +175,7 @@ def upload_file(
     classification = columns.Classification()
     warnings: list[str] = []
     if parsed.is_table:
+        check_quota(session, ctx.workspace_id, QuotaKind.LLM_TOKENS)  # finding the columns is a model call
         classification = columns.classify_columns(
             parsed.headers,
             parsed.rows,

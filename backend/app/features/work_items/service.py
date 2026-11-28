@@ -137,11 +137,13 @@ def _item_or_404(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> W
 
 
 def start_generation(session: Session, ctx: ProjectContext, body: UserStoryIn) -> UserStoryOut:
-    """Create a user story from a finished run, charge the quota and queue the generation."""
+    """Create a user story from a finished run, charge the quota and queue the generation.
+    Refused (429) when the generation count or the month's LLM tokens are used up."""
     run = get_run(session, body.analysis_run_id, project_id=ctx.id)
     if run.status not in FINISHED_RUN_STATUSES:
         raise ValidationFailed("Work items can only be generated from a finished analysis run")
     check_quota(session, ctx.workspace_id, QuotaKind.WORK_ITEM_GENERATION)
+    check_quota(session, ctx.workspace_id, QuotaKind.LLM_TOKENS)
     story = UserStory(
         project_id=ctx.id,
         analysis_run_id=run.id,

@@ -126,6 +126,19 @@ def test_quota_exhausted_refuses_generation_and_creates_nothing(wi, llm, setting
     assert llm.analyst_prompts == []
 
 
+def test_generation_is_refused_when_the_token_quota_is_used_up(wi, llm, settings):
+    settings(quota_llm_tokens_per_month=0)
+
+    resp = wi.generate()
+
+    assert resp.status_code == 429
+    assert resp.json()["error"]["details"]["kind"] == "llm_tokens"
+    assert wi.client.get(f"{wi.url}/user-stories", headers=wi.headers()).json()["total"] == 0
+    assert llm.analyst_prompts == []
+    usage = wi.client.get("/api/v1/billing/usage", headers=workspace_headers(wi.setup.owner, wi.setup.workspace.id)).json()
+    assert usage["workItemGeneration"]["used"] == 0
+
+
 def test_a_run_that_has_not_finished_cannot_be_used(setup, llm, deferred_jobs):
     setup.add_features()
     run = setup.start(setup.paste()).json()

@@ -6,6 +6,9 @@ e.g. a project's ``workspace_id``):
 - ``QuotaKind``: ``ANALYSIS``, ``WORK_ITEM_GENERATION``, ``LLM_TOKENS``.
 - ``check_quota(session, workspace_id, kind) -> None``: raises ``QuotaExceeded`` (429,
   ``quota_exceeded``) when this period's limit is used up. Call before expensive work.
+- ``check_token_budget(session, workspace_id, needed, *, work) -> None``: also raises
+  ``QuotaExceeded`` when an estimated ``needed`` tokens exceed what is left this period.
+  Every entry point that starts LLM work checks the token budget before it starts.
 - ``consume_quota(session, workspace_id, kind, amount=1) -> int``: atomically charges and
   returns the new total, or raises ``QuotaExceeded`` without charging. Does not commit.
 - ``get_limits(session, workspace_id)`` / ``get_usage(session, workspace_id)``:
@@ -16,12 +19,21 @@ LLM token usage needs no call: every ``app.infrastructure.llm`` call that carrie
 """
 
 from app.core.errors import QuotaExceeded
-from app.features.billing.quota import QuotaKind, check_quota, consume_quota, current_period, get_limits, get_usage
+from app.features.billing.quota import (
+    QuotaKind,
+    check_quota,
+    check_token_budget,
+    consume_quota,
+    current_period,
+    get_limits,
+    get_usage,
+)
 
 __all__ = [
     "QuotaExceeded",
     "QuotaKind",
     "check_quota",
+    "check_token_budget",
     "consume_quota",
     "current_period",
     "get_limits",

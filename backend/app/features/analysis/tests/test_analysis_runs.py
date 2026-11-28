@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
+from app.features.analysis.service import ESTIMATED_TOKENS_PER_COMMENT
 from app.features.analysis.tests.fixtures import FEEDBACK
 from app.features.identity.tests.fixtures import auth_headers
 from app.features.workspaces.tests.fixtures import workspace_headers
@@ -103,6 +104,48 @@ def test_quota_exhausted_refuses_the_run(setup, azure, settings):
     assert resp.json()["error"]["code"] == "quota_exceeded"
     assert setup.client.get(f"{setup.url}/analysis-runs", headers=setup.headers()).json()["total"] == 0
     assert azure.classified == []
+
+
+def test_a_run_is_refused_when_the_token_quota_is_used_up(setup, azure, settings):
+    setup.add_features()
+    dataset_id = setup.paste()
+    settings(quota_llm_tokens_per_month=0)
+
+    resp = setup.start(dataset_id)
+
+    assert resp.status_code == 429
+    assert resp.json()["error"]["details"]["kind"] == "llm_tokens"
+    assert setup.client.get(f"{setup.url}/analysis-runs", headers=setup.headers()).json()["total"] == 0
+    usage = setup.client.get("/api/v1/billing/usage", headers=workspace_headers(setup.owner, setup.workspace.id)).json()
+    assert usage["analysis"]["used"] == 0
+    assert azure.classified == []
+
+
+def test_a_run_whose_estimated_tokens_exceed_what_is_left_is_refused(setup, azure, settings):
+    setup.add_features()
+    dataset_id = setup.paste()
+    needed = len(FEEDBACK) * ESTIMATED_TOKENS_PER_COMMENT
+    settings(quota_llm_tokens_per_month=needed - 1)
+
+    resp = setup.start(dataset_id)
+
+    assert resp.status_code == 429
+    error = resp.json()["error"]
+    assert error["code"] == "quota_exceeded"
+    assert error["message"].startswith(f"This analysis needs about {needed:,} tokens; {needed - 1:,} left this month.")
+    assert error["details"]["needed"] == needed
+    assert azure.classified == []
+
+
+def test_a_run_whose_estimated_tokens_fit_starts(setup, azure, settings):
+    setup.add_features()
+    dataset_id = setup.paste()
+    settings(quota_llm_tokens_per_month=len(FEEDBACK) * ESTIMATED_TOKENS_PER_COMMENT)
+
+    resp = setup.start(dataset_id)
+
+    assert resp.status_code == 202, resp.text
+    assert resp.json()["status"] == "completed"
 
 
 def test_features_are_discovered_first_when_the_project_has_none(setup, azure):

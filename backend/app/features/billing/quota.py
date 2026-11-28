@@ -5,7 +5,9 @@ come from settings (``QUOTA_*_PER_MONTH``) unless the workspace's subscription
 row carries ``quota_overrides``. Work done for a project is charged to the
 project's workspace.
 
-- ``check_quota`` is the cheap pre-check before expensive work (429 at the limit).
+- ``check_quota`` is the cheap pre-check before expensive work (429 at the limit);
+  ``check_token_budget`` also refuses work whose estimated tokens exceed what is left.
+  Every entry point that starts LLM work checks the token budget, not only its own counter.
 - ``consume_quota`` is the authoritative, race-safe charge: one statement that
   only increments while the new total stays within the limit.
 """
@@ -85,6 +87,29 @@ def check_quota(session: Session, workspace_id: uuid.UUID, kind: QuotaKind) -> N
     limit = get_limits(session, workspace_id)[kind]
     if used >= limit:
         raise _exceeded(kind, limit, used)
+
+
+def check_token_budget(session: Session, workspace_id: uuid.UUID, needed: int, *, work: str) -> None:
+    """Raise ``QuotaExceeded`` (429) unless about ``needed`` LLM tokens are left this period.
+
+    For work whose token cost is predictable up front (an analysis grows with its
+    comment count): refusing at the start beats a run that blows far past the
+    limit, since tokens spent mid-run are never refused (``add_llm_tokens``).
+    ``work`` names it in the message, e.g. ``"This analysis"``.
+    """
+    check_quota(session, workspace_id, QuotaKind.LLM_TOKENS)
+    used = get_usage(session, workspace_id)[QuotaKind.LLM_TOKENS]
+    limit = get_limits(session, workspace_id)[QuotaKind.LLM_TOKENS]
+    left = limit - used
+    if needed > left:
+        raise QuotaExceeded(
+            f"{work} needs about {needed:,} tokens; {left:,} left this month. "
+            "Upgrade your plan, use a smaller dataset or wait until next month.",
+            details={
+                "kind": QuotaKind.LLM_TOKENS.value, "limit": limit, "used": used, "needed": needed,
+                "period": current_period(),
+            },
+        )
 
 
 def consume_quota(session: Session, workspace_id: uuid.UUID, kind: QuotaKind, amount: int = 1) -> int:
