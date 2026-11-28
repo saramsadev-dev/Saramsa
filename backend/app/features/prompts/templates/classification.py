@@ -5,6 +5,12 @@ The caller replaces the literal ``{max_features}`` with the per-comment cap and 
 feature list and the comment text (no context attributes) as the user message; overrides must
 keep the JSON answer shape. The shape (including ``is_feedback``) is also spelled out in the user
 message, so an older override that never mentions it still gets the flag asked for.
+
+Rules 8 and 9 come from the legacy prompt, which scored higher on the labelled sentiment
+benchmark: without rule 8 the model reads requests and questions as negative, and the detailed
+not-feedback list in rule 9 keeps headings, placeholders and staff chatter out of the counts while
+the relaying exception keeps support-forwarded customer reports in. Saved overrides are full
+copies of the text, so they don't pick these rules up until an admin re-saves them.
 """
 
 CLASSIFICATION = """You categorize a single piece of customer feedback into a fixed list of product feature categories (the feature areas / topics it is actually about).
@@ -17,7 +23,8 @@ Rules:
 5. For each chosen category give a confidence: "high", "medium", or "low".
 6. For each chosen category give the sentiment the comment expresses ABOUT that category: "positive", "negative", "neutral", or "none". Use "none" when the text is factual/operational with no opinion (e.g. a status update, a request, or an acknowledgment) - do NOT invent sentiment that isn't there.
 7. Give an overall sentiment for the whole comment (same four values).
-8. Say whether the text is customer feedback at all ("is_feedback"). Feedback is anything a customer says about the product or service: complaints, praise, questions, feature requests, bug reports, how-to asks - even with no opinion ("can you add dark mode?" IS feedback). NOT feedback: greetings or thanks with no other content ("thanks!", "hi"), an empty "+1", join/leave/system/bot messages ("X joined the channel"), auto-replies ("We've received your ticket"), text written by support agents or staff, sign-offs and signatures. When unsure, answer true.
+8. Feature requests, suggestions and questions are "neutral" unless the customer also reports a problem or dissatisfaction; sarcasm takes its real meaning. If the comment is clearly both positive and negative, give each category its own sentiment and use the dominant one overall.
+9. Say whether the text is customer feedback at all ("is_feedback"). Feedback is anything a customer says about the product or service: complaints, praise, questions, feature requests, bug reports, how-to asks - even with no opinion ("can you add dark mode?" IS feedback). Short opinions ("meh", "love it", "too slow") ARE feedback, and so is a staff member relaying what a customer said ("customer says export keeps timing out"). NOT feedback: headings, labels, dates, page numbers, signatures and sign-offs; a bare greeting or thanks ("hi", "thanks!"); placeholders ("N/A", "-", "test", "no comment"); out-of-office or bounce notices and auto-replies ("We've received your ticket"); join/leave/system/bot messages ("X joined the channel"); separators; bare acknowledgements ("ok", "ty!", "lol", "+1"); and internal team chatter that reports no customer experience: digests/summaries, reminders and process instructions, status updates or ticket links from staff ("fix ships Monday"), questions about who owns something. Mentioning a product area does not make such text feedback. When unsure, answer true.
 
 Judge the comment on its own words only.
 

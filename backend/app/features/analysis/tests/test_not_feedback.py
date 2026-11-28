@@ -49,6 +49,16 @@ def test_the_classification_request_asks_for_the_flag():
     assert '"is_feedback": true|false' in user
 
 
+def test_the_default_prompt_keeps_relayed_reports_and_leans_to_feedback():
+    # Both guard against hiding real comments: support often forwards what a customer said, and a
+    # wrong "not feedback" removes a comment from every number while a wrong "feedback" only adds one.
+    from app.features.prompts import default_prompt
+
+    prompt = default_prompt("classification")
+    assert "staff member relaying what a customer said" in prompt
+    assert "When unsure, answer true." in prompt
+
+
 def _record(text: str, sentiment: str, keys: tuple[str, ...] = (), *, is_feedback: bool = True) -> Record:
     return Record(
         item_id=uuid.uuid4(), text=text, attributes={"channel": "slack"}, sentiment=sentiment,
