@@ -8,8 +8,9 @@ The model decides *what* and *how bad* (reading real comments); code decides *ho
 2. Analyst (``work_items`` prompt): one call per feature with 2+ comments or a non-positive one,
    in parallel. The model cites comments by short id (``C12``) and never quotes them itself.
 3. Semantic merge: one call groups same-root-cause drafts; code merges them.
-4. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, score each item, cap at 25,
-   then prioritize the kept items against each other (Critical and High are rationed per generation).
+4. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, collapse each item's
+   near-identical evidence (``dedupe``), score each item, cap at 25, then prioritize the kept
+   items against each other (Critical and High are rationed per generation).
 """
 
 from __future__ import annotations
@@ -78,7 +79,10 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
             continue  # a bot line or auto-reply is no evidence for a work item
         ref = f"C{index}"
         metadata = {str(k): str(v) for k, v in (extraction.attributes or {}).items() if v is not None and str(v).strip()}
-        records[ref] = EvidenceRecord(ref=ref, feedback_item_id=extraction.feedback_item_id, text=extraction.text, metadata=metadata)
+        records[ref] = EvidenceRecord(
+            ref=ref, feedback_item_id=extraction.feedback_item_id, text=extraction.text, metadata=metadata,
+            author=(extraction.author or "").strip() or None,
+        )
         targets = [(f.key, f.sentiment) for f in extraction.features] or [(UNMAPPED_KEY, extraction.sentiment)]
         for key, sentiment in targets:
             if key == UNMAPPED_KEY:

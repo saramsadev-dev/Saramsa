@@ -26,7 +26,19 @@ export const REMOVE_REASONS: { reason: DismissReason; label: string }[] = [
   { reason: 'not_relevant', label: 'Not relevant' },
 ];
 
-export const reasonLabel = (reason: DismissReason | null) =>
+/**
+ * The words after the count above an item's quotes. "Customers" only when every quote has a known
+ * author: most imports don't say who wrote a comment, so a count of comments is all we know.
+ */
+export function evidenceLabel(evidence: WorkItem['evidence']): string {
+  const one = evidence.length === 1;
+  if (evidence.length > 0 && evidence.every((e) => e.author?.trim())) {
+    return one ? 'customer said this' : 'customers said this';
+  }
+  return one ? 'comment says this' : 'comments say this';
+}
+
+export const reasonLabel =(reason: DismissReason | null) =>
   REMOVE_REASONS.find((r) => r.reason === reason)?.label ?? 'Removed';
 
 /** Acceptance criteria are one string on the API; the editor shows one line per criterion. */

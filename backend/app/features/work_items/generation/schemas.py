@@ -24,12 +24,13 @@ UNMAPPED_KEY = "__unmapped__"
 @dataclass(frozen=True)
 class EvidenceRecord:
     """One classified comment. ``ref`` is the short id the model cites (``C12``); the work item
-    stores ``feedback_item_id``."""
+    stores ``feedback_item_id``. ``author`` is who wrote it, when the source said."""
 
     ref: str
     feedback_item_id: uuid.UUID
     text: str
     metadata: dict[str, str]
+    author: str | None = None
 
 
 @dataclass

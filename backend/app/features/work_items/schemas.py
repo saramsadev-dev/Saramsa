@@ -66,6 +66,10 @@ class Evidence(ApiModel):
     feedback_item_id: uuid.UUID
     quote: str
     attributes: dict[str, str] = Field(default_factory=dict)
+    #: Who wrote it, when the source said; None for most imports.
+    author: str | None = None
+    #: Near-identical copies of this comment folded into it (not counted again as evidence).
+    duplicates: int = 0
 
 
 class Segments(ApiModel):

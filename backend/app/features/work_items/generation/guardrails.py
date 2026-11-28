@@ -1,11 +1,13 @@
 """Guardrails between the analyst's proposals and saved work items: only real citations, known
-vocabulary, evidence and segments rendered by code, near-duplicates merged, at most 25 items."""
+vocabulary, evidence and segments rendered by code, near-duplicate items merged and each item's
+near-identical evidence collapsed, at most 25 items."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
 
+from app.features.work_items.generation.dedupe import dedupe_evidence
 from app.features.work_items.generation.priority import PLAN_COLUMN, prioritize, rating, score_item
 from app.features.work_items.generation.schemas import (
     CATEGORIES,
@@ -28,10 +30,20 @@ _PLATFORM_COLUMN = re.compile(r"platform|device|os\b|channel|source", re.IGNOREC
 _TOKEN = re.compile(r"[a-z0-9]+")
 
 
-def render_evidence(refs: Sequence[str], records: dict[str, EvidenceRecord]) -> list[dict]:
-    """Quotes and attributes come from the comments themselves, never from model text."""
+def render_evidence(
+    refs: Sequence[str], records: dict[str, EvidenceRecord], duplicates: dict[str, int] | None = None
+) -> list[dict]:
+    """Quotes and attributes come from the comments themselves, never from model text.
+    ``duplicates`` counts, by ref, the near-identical copies a quote stands for."""
+    duplicates = duplicates or {}
     return [
-        {"feedback_item_id": str(r.feedback_item_id), "quote": r.text[:QUOTE_MAX_CHARS], "attributes": dict(r.metadata)}
+        {
+            "feedback_item_id": str(r.feedback_item_id),
+            "quote": r.text[:QUOTE_MAX_CHARS],
+            "attributes": dict(r.metadata),
+            "author": r.author,
+            "duplicates": duplicates.get(r.ref, 0),
+        }
         for r in (records[ref] for ref in refs if ref in records)
     ]
 
@@ -127,19 +139,23 @@ def validate_and_merge(
 
     # Score each item on its own, keep the best MAX_ITEMS, then prioritize them against each other:
     # the rationed Critical/High slots are relative to the items actually saved.
+    # Volume, segments and the quote count all mean distinct evidence, not copies of one ticket.
+    distinct = [dedupe_evidence([records[ref] for ref in item.evidence_refs]) for item in merged]
     scored = sorted(
-        ((item, score_item(item.severity, item.category, item.type, [records[ref] for ref in item.evidence_refs])) for item in merged),
-        key=lambda pair: pair[1].score,
+        (
+            (item, evidence, duplicates, score_item(item.severity, item.category, item.type, evidence))
+            for item, (evidence, duplicates) in zip(merged, distinct)
+        ),
+        key=lambda entry: entry[3].score,
         reverse=True,
     )
     if len(scored) > MAX_ITEMS:
         report["capped_dropped"] = len(scored) - MAX_ITEMS
         scored = scored[:MAX_ITEMS]
-    priorities = prioritize([score for _, score in scored])
+    priorities = prioritize([score for *_, score in scored])
 
     items: list[GeneratedItem] = []
-    for (item, _), (priority, breakdown) in zip(scored, priorities):
-        evidence = [records[ref] for ref in item.evidence_refs]
+    for (item, evidence, duplicates, _), (priority, breakdown) in zip(scored, priorities):
         items.append(
             GeneratedItem(
                 title=item.title,
@@ -149,7 +165,7 @@ def validate_and_merge(
                 priority=priority,
                 priority_breakdown=breakdown,
                 theme=item.theme,
-                evidence=render_evidence(item.evidence_refs, records),
+                evidence=render_evidence([r.ref for r in evidence], records, duplicates),
                 affected_segments=compute_segments(evidence),
                 description=item.description,
                 acceptance_criteria=item.acceptance_criteria,

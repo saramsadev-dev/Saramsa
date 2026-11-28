@@ -5,7 +5,7 @@ import { FloatingPanel } from '@/components/ui/floating-panel';
 import { getApiErrorMessage } from '@/lib/apiRequest';
 import * as workItemsApi from '@/lib/workItemsApi';
 import type { WorkItem, WorkItemPriority, WorkItemType, WorkItemUpdate } from '@/types/api';
-import { joinCriteria, splitCriteria } from './workItemBuckets';
+import { evidenceLabel, joinCriteria, splitCriteria } from './workItemBuckets';
 
 export const PRIORITY_TEXT: Record<WorkItemPriority, string> = {
   critical: 'text-red-600 dark:text-red-400',
@@ -439,7 +439,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
       </ul>
 
       <div className="mt-7 text-sm text-zinc-500">
-        <span className="font-mono text-zinc-800 dark:text-zinc-300">{quotes.length}</span> customer{quotes.length === 1 ? '' : 's'} said this
+        <span className="font-mono text-zinc-800 dark:text-zinc-300">{quotes.length}</span> {evidenceLabel(quotes)}
       </div>
       <div className="mt-2 space-y-2 pb-4">
         {quotes.map((q, i) => (

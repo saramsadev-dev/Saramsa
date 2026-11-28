@@ -133,6 +133,8 @@ class ExtractionInfo:
     sentiment: str
     features: tuple[FeatureSentiment, ...]
     is_feedback: bool = True
+    #: Who wrote the comment, when the source said (None if unknown or deleted).
+    author: str | None = None
 
 
 def _info(run: AnalysisRun) -> RunInfo:
@@ -254,6 +256,7 @@ def _extraction_infos(session: Session, rows: list) -> Iterator[ExtractionInfo]:
             feedback_item_id=row.feedback_item_id,
             text=item.text if item else None,
             attributes=item.attributes if item else {},
+            author=item.author if item else None,
             sentiment=row.sentiment,
             features=tuple(
                 FeatureSentiment(key, row.feature_sentiments.get(key, row.sentiment), row.feature_confidences.get(key))

@@ -475,7 +475,15 @@ export type WorkItem = {
   category: string;
   featureKey: string | null;
   tags: string[];
-  evidence: Array<{ feedbackItemId: string; quote: string; attributes: Record<string, string> }>;
+  /** Distinct comments; near-identical copies are folded in and counted in `duplicates`. */
+  evidence: Array<{
+    feedbackItemId: string;
+    quote: string;
+    attributes: Record<string, string>;
+    /** Who wrote it, when the source said. */
+    author?: string | null;
+    duplicates?: number;
+  }>;
   affectedSegments: {
     plans: Record<string, number>;
     personas: Record<string, number>;
