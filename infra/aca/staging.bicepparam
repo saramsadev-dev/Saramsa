@@ -1,0 +1,49 @@
+// Staging. Deploy (docs/deployment.md, "First-time setup"):
+//   API_IMAGE=docker.io/saramsa/saramsa-api@sha256:... WORKER_IMAGE=docker.io/saramsa/saramsa-worker@sha256:... \
+//   az deployment group create -g <staging resource group> -f infra/aca/main.bicep -p infra/aca/staging.bicepparam
+using './main.bicep'
+
+param environmentName = 'staging'
+param deployApps = bool(readEnvironmentVariable('DEPLOY_APPS', 'true'))
+param apiImage = readEnvironmentVariable('API_IMAGE', '')
+param workerImage = readEnvironmentVariable('WORKER_IMAGE', '')
+
+// Scale to zero when idle (cold start of a few seconds on the first request).
+param apiMinReplicas = 0
+param apiMaxReplicas = 2
+param workerMinReplicas = 1
+param workerMaxReplicas = 1
+
+// Public Docker Hub images need no login; set the username (and the Key Vault secret
+// dockerhub-token) if the repositories are made private.
+param registryUsername = ''
+
+param appEnv = [
+  // app.core.config accepts local|test|production; staging runs the production code paths
+  // (see docs/deployment.md, "Open decisions").
+  { name: 'ENVIRONMENT', value: 'production' }
+  { name: 'OTEL_SERVICE_NAME', value: 'saramsa-staging' } // api, worker and migrate share it; RELEASE tells versions apart
+  { name: 'JOB_RUNNER', value: 'hatchet' }
+  { name: 'LLM_PROVIDER', value: 'azure' }
+  { name: 'EMAIL_BACKEND', value: 'acs' }
+  { name: 'FRONTEND_BASE_URL', value: 'https://staging.saramsa.ai' }
+  { name: 'CORS_ORIGINS', value: '["https://staging.saramsa.ai"]' }
+  { name: 'AZURE_OPENAI_ENDPOINT', value: 'https://<staging-openai>.openai.azure.com/' }
+  { name: 'AZURE_OPENAI_DEPLOYMENT', value: 'gpt-5-mini' }
+  { name: 'PII_MASKING_ENABLED', value: 'false' }
+]
+
+// Key Vault secret names -> environment variables. Every secret listed must exist in the vault
+// before deployApps=true (a missing one fails the revision).
+param secretEnv = [
+  { envName: 'DATABASE_URL', secretName: 'database-url' } // Neon branch "staging"
+  { envName: 'SECRET_KEY', secretName: 'secret-key' }
+  { envName: 'HATCHET_CLIENT_TOKEN', secretName: 'hatchet-client-token' } // Hatchet Cloud tenant saramsa-staging
+  { envName: 'AZURE_OPENAI_API_KEY', secretName: 'azure-openai-api-key' }
+  { envName: 'AZURE_EMAIL_CONNECTION_STRING', secretName: 'azure-email-connection-string' }
+  { envName: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretName: 'applicationinsights-connection-string' }
+  // Add when the feature is configured for staging (Stripe test mode, Slack app):
+  // { envName: 'STRIPE_SECRET_KEY', secretName: 'stripe-secret-key' }
+  // { envName: 'STRIPE_WEBHOOK_SECRET', secretName: 'stripe-webhook-secret' }
+  // { envName: 'SLACK_CLIENT_SECRET', secretName: 'slack-client-secret' }
+]
