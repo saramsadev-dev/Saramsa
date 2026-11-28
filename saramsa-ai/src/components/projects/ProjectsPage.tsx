@@ -20,7 +20,7 @@ const SEARCH_DEBOUNCE_MS = 250;
 const MAX_PAGE_BUTTONS = 7;
 
 const primaryButton =
-  'flex shrink-0 items-center rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]';
+  'flex shrink-0 items-center rounded-lg bg-saramsa-brand text-sm font-medium text-white transition hover:bg-saramsa-brand-hover active:scale-[.98]';
 
 interface ListState {
   items: ApiProject[];
@@ -160,7 +160,7 @@ export function ProjectsPage() {
       <div className="mx-auto flex h-full w-full max-w-[1180px] flex-col px-4 pb-4 pt-8 text-zinc-700 antialiased sm:px-8 sm:pb-6 sm:pt-10 short:pt-6 short:pb-4 dark:text-zinc-300">
         {isEmptyWorkspace ? (
           <>
-            <h1 className="text-[26px] font-medium tracking-tight text-zinc-900 dark:text-zinc-50">Projects</h1>
+            <h1 className="text-[26px] font-semibold tracking-tight text-foreground">Projects</h1>
             <div className="mt-24 flex flex-col items-center text-center short:mt-16">
               <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-100">Start your first project</h2>
               <p className="mt-2 max-w-sm text-sm text-zinc-500">
@@ -187,7 +187,7 @@ export function ProjectsPage() {
         ) : (
           <>
             <header className="flex shrink-0 flex-wrap items-end gap-3 sm:gap-4">
-              <h1 className="text-[26px] font-medium tracking-tight text-zinc-900 dark:text-zinc-50">
+              <h1 className="text-[26px] font-semibold tracking-tight text-foreground">
                 Projects{' '}
                 {workspaceTotal !== null && (
                   <span className="ml-1 font-mono text-base tabular-nums text-zinc-500">{workspaceTotal}</span>
@@ -197,7 +197,7 @@ export function ProjectsPage() {
               <button type="button" onClick={() => setPanel({ kind: 'create' })} className={cn(primaryButton, 'h-9 px-4 sm:order-last')}>
                 New project
               </button>
-              <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-500 transition focus-within:border-zinc-300 focus-within:shadow-[0_0_0_3px_rgba(255,137,33,.15)] sm:w-64 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-500 dark:focus-within:border-zinc-700">
+              <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm text-muted-foreground transition focus-within:border-saramsa-brand/60 focus-within:ring-[3px] focus-within:ring-saramsa-brand/20 sm:w-64">
                 <SearchIcon />
                 <input
                   ref={searchRef}
@@ -206,7 +206,7 @@ export function ProjectsPage() {
                   placeholder="Search projects"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="h-full min-w-0 flex-1 bg-transparent text-zinc-800 placeholder-zinc-500 outline-none [&::-webkit-search-cancel-button]:hidden dark:text-zinc-100 dark:placeholder-zinc-500"
+                  className="h-full min-w-0 flex-1 bg-transparent text-foreground placeholder:text-muted-foreground/70 outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 <kbd className="hidden rounded border border-zinc-200 px-1.5 font-mono text-[11px] text-zinc-500 sm:inline dark:border-zinc-800">
                   /
@@ -225,11 +225,11 @@ export function ProjectsPage() {
               <p className="mt-16 text-center text-sm text-zinc-500">No projects match “{search}”</p>
             ) : (
               <>
-                <div className="mt-8 flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-200 short:mt-5 dark:bg-transparent dark:ring-zinc-800">
+                <div className="mt-8 flex min-h-0 flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border/70 short:mt-5">
                   <div
                     className={cn(
                       ROW_GRID,
-                      'shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-500 sm:px-5 dark:border-zinc-800 dark:bg-card',
+                      'shrink-0 border-b border-border/60 bg-secondary/60 px-4 py-2.5 text-xs text-muted-foreground sm:px-5',
                     )}
                   >
                     <div>Project</div>
@@ -292,8 +292,8 @@ export function ProjectsPage() {
                               className={cn(
                                 'hidden h-8 min-w-8 rounded-md px-2 font-mono tabular-nums transition sm:block',
                                 n === currentPage
-                                  ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
-                                  : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900',
+                                  ? 'bg-saramsa-brand/10 text-saramsa-brand'
+                                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
                               )}
                             >
                               {n}

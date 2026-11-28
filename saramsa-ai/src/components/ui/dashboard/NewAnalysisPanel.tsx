@@ -54,7 +54,7 @@ const card = 'rounded-2xl bg-white px-4 py-3.5 ring-1 ring-zinc-200 sm:px-5 dark
 const iconBox =
   'grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-zinc-50 text-orange-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-orange-400 dark:ring-zinc-800';
 const primary =
-  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-orange-500 px-3 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-500 dark:disabled:bg-zinc-800';
+  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-orange-500 px-3 text-sm font-medium text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-500 dark:disabled:bg-zinc-800';
 const secondary =
   'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-50 disabled:opacity-60 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
 
@@ -383,7 +383,7 @@ export function Check({ on }: { on: boolean }) {
     >
       {on && (
         <svg width="10" height="10" viewBox="0 0 10 10">
-          <path d="m2 5 2 2 4-4" stroke="#09090b" strokeWidth="1.6" fill="none" />
+          <path d="m2 5 2 2 4-4" stroke="#ffffff" strokeWidth="1.6" fill="none" />
         </svg>
       )}
     </span>

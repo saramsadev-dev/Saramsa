@@ -25,10 +25,8 @@ export function runDisplayName(entry: AnalysisHistoryEntry, index = 0, totalCoun
   return runName(entry.name, number);
 }
 
-const menuItem =
-  'block w-full px-3 py-1.5 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/80';
-const menuClass =
-  'z-50 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800';
+const menuItem = 'block w-full px-3 py-1.5 text-left transition hover:bg-secondary/60';
+const menuClass = 'z-50 overflow-hidden rounded-lg border border-border/60 bg-popover py-1 text-sm text-popover-foreground shadow-md';
 
 export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, onCancel, onRetry, index, totalCount }: AnalysisRunItemProps) {
   const isRunning = entry.status === 'analyzing';
@@ -60,14 +58,26 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
   };
 
   const status = isRunning
-    ? { text: 'Analysing', cls: 'text-orange-600 dark:text-orange-400' }
+    ? { text: 'Analysing', cls: 'text-amber-500' }
     : isFailed
-      ? { text: 'Failed', cls: 'text-red-600 dark:text-red-400' }
+      ? { text: 'Failed', cls: 'text-destructive' }
       : isPartial
-        ? { text: 'Partial', cls: 'text-zinc-500' }
+        ? { text: 'Partial', cls: 'text-amber-500' }
         : isCancelled
-          ? { text: 'Cancelled', cls: 'text-zinc-500' }
+          ? { text: 'Cancelled', cls: 'text-muted-foreground/60' }
           : null;
+  // The original status dot: filled brand orange for the run on screen, hollow for the others.
+  const dot = isRunning
+    ? 'animate-pulse bg-amber-500'
+    : isCancelled
+      ? 'bg-muted-foreground/40'
+      : isFailed
+        ? 'bg-destructive'
+        : isPartial
+          ? 'bg-amber-500'
+          : isActive
+            ? 'bg-saramsa-brand'
+            : 'border border-muted-foreground/40';
 
   const canCancel = isRunning && !!onCancel && !!entry.task_id;
   const feedbackCount = Math.max(0, entry.comments_count - (entry.skipped_count ?? 0));
@@ -79,8 +89,8 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
 
   return (
     <div
-      className={`group relative rounded-lg transition ${
-        isActive ? 'bg-zinc-900/[0.06] dark:bg-zinc-900' : 'hover:bg-zinc-900/[0.03] dark:hover:bg-zinc-900/60'
+      className={`group relative transition-all duration-200 ${
+        isActive ? 'bg-saramsa-brand/10 shadow-sm' : isCancelled ? 'bg-muted/40' : 'bg-card/60 hover:bg-secondary/60'
       }`}
     >
       {editing ? (
@@ -95,7 +105,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
               if (e.key === 'Enter') save();
               if (e.key === 'Escape') setEditing(false);
             }}
-            className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 outline-none focus:shadow-[0_0_0_3px_rgba(255,137,33,.15)] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="w-full rounded-md border border-border/60 bg-background/80 px-2 py-1 text-sm font-medium text-foreground outline-none focus:ring-1 focus:ring-saramsa-brand/50"
           />
         </div>
       ) : (
@@ -103,11 +113,20 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
           type="button"
           onClick={onClick}
           aria-current={isActive ? 'true' : undefined}
-          className="flex w-full flex-col gap-[3px] px-3 py-2.5 pr-9 text-left text-[13px]"
+          className="flex w-full flex-col gap-1 px-3 py-3 pr-9 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-saramsa-brand/50"
         >
-          <span className={`truncate ${isCancelled ? 'text-zinc-500' : 'text-zinc-900 dark:text-zinc-100'}`}>{name}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+            <span
+              className={`truncate text-sm font-medium ${
+                isCancelled ? 'text-muted-foreground/60 line-through' : isActive ? 'text-foreground' : 'text-muted-foreground'
+              }`}
+            >
+              {name}
+            </span>
+          </span>
           {/* Date and counts wrap onto a second line rather than truncating "(+1 skipped)". */}
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-zinc-500">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pl-4 text-xs text-muted-foreground">
             {date && <span className="whitespace-nowrap">{date}</span>}
             {/* Feedback only, like the overview's Comments tile; skipped lines once known. */}
             <span className="whitespace-nowrap">
@@ -115,14 +134,14 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
               {!!entry.skipped_count && <span> (+{entry.skipped_count.toLocaleString('en-US')} skipped)</span>}
             </span>
             {status ? (
-              <span className={`ml-auto shrink-0 ${status.cls}`}>{status.text}</span>
+              <span className={`ml-auto shrink-0 text-[10px] font-medium ${status.cls}`}>{status.text}</span>
             ) : (
-              isActive && <span className="ml-auto shrink-0 text-orange-600 dark:text-orange-400">Viewing</span>
+              isActive && <span className="ml-auto shrink-0 text-[10px] font-medium text-saramsa-brand">Viewing</span>
             )}
           </span>
           {isRunning && (
             <span
-              className="mt-1.5 block h-0.5 w-full overflow-hidden rounded-sm bg-zinc-200 dark:bg-zinc-800"
+              className="mt-1.5 block h-0.5 w-full overflow-hidden rounded-sm bg-secondary"
               role="progressbar"
               aria-label={`Progress of ${name}`}
               aria-valuemin={0}
@@ -130,9 +149,9 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
               aria-valuenow={progressPct ?? undefined}
             >
               {progressPct !== null ? (
-                <span className="block h-full bg-orange-500 transition-[width] duration-500" style={{ width: `${progressPct}%` }} />
+                <span className="block h-full bg-saramsa-brand transition-[width] duration-500" style={{ width: `${progressPct}%` }} />
               ) : (
-                <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-orange-500" />
+                <span className="block h-full w-2/5 animate-[run-progress_1.6s_ease-in-out_infinite] bg-saramsa-brand" />
               )}
             </span>
           )}
@@ -147,7 +166,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
           aria-haspopup="menu"
           aria-expanded={menu === 'menu'}
           onClick={() => setMenu((m) => (m === 'closed' ? 'menu' : 'closed'))}
-          className={`absolute right-1.5 top-2 grid h-6 w-6 place-items-center rounded-md text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 ${
+          className={`absolute right-1.5 top-2.5 grid h-6 w-6 place-items-center rounded-md text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:opacity-100 ${
             menu !== 'closed' ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
           }`}
         >
@@ -169,7 +188,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
                 setMenu('closed');
                 void onCancel!(entry.id, entry.task_id!);
               }}
-              className={`${menuItem} text-zinc-700 dark:text-zinc-300`}
+              className={`${menuItem} text-foreground`}
             >
               Cancel
             </button>
@@ -183,7 +202,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
                     setMenu('closed');
                     onRetry!(entry.id);
                   }}
-                  className={`${menuItem} text-zinc-700 dark:text-zinc-300`}
+                  className={`${menuItem} text-foreground`}
                 >
                   Retry
                 </button>
@@ -196,12 +215,12 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
                   setValue(name);
                   setEditing(true);
                 }}
-                className={`${menuItem} text-zinc-700 dark:text-zinc-300`}
+                className={`${menuItem} text-foreground`}
               >
                 Rename
               </button>
               {onDelete && (
-                <button type="button" role="menuitem" onClick={() => setMenu('confirm')} className={`${menuItem} text-red-600 dark:text-red-400`}>
+                <button type="button" role="menuitem" onClick={() => setMenu('confirm')} className={`${menuItem} text-destructive`}>
                   Delete
                 </button>
               )}
@@ -218,13 +237,13 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
           aria-label={`Delete ${name}?`}
           className={`w-64 p-4 ${menuClass}`}
         >
-          <div className="text-sm text-zinc-900 dark:text-zinc-100">Delete this analysis?</div>
+          <div className="text-sm text-foreground">Delete this analysis?</div>
           <div className="mt-3 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setMenu('closed')}
               disabled={deleting}
-              className="h-8 rounded-lg px-3 text-sm text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="h-8 rounded-lg bg-secondary px-3 text-sm text-foreground transition hover:bg-secondary/80"
             >
               Cancel
             </button>
@@ -240,7 +259,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
                   setMenu('closed');
                 }
               }}
-              className="h-8 rounded-lg bg-red-600 px-3 text-sm text-white transition hover:bg-red-500 disabled:opacity-60"
+              className="h-8 rounded-lg bg-destructive px-3 text-sm text-destructive-foreground transition hover:bg-destructive/90 disabled:opacity-60"
             >
               {deleting ? 'Deleting…' : 'Delete'}
             </button>

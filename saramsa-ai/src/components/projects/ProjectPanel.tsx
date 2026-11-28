@@ -319,7 +319,7 @@ export function ProjectPanel({ mode, accounts, onClose, onSaved }: ProjectPanelP
               type="submit"
               disabled={!ready || busy}
               className={cn(
-                'h-10 w-full rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400',
+                'h-10 w-full rounded-lg bg-orange-500 text-sm font-medium text-white transition hover:bg-orange-400',
                 busy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800',
               )}
             >

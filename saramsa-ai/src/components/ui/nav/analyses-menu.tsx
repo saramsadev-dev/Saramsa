@@ -166,8 +166,8 @@ export function AnalysesMenu({ enabled, workspaceId }: { enabled: boolean; works
         aria-label={label}
         className={
           busy
-            ? 'flex h-7 shrink-0 items-center gap-2 rounded-md bg-orange-50 px-2 text-xs font-medium text-orange-700 ring-1 ring-orange-300 transition hover:bg-orange-100 aria-expanded:bg-orange-100 sm:px-2.5 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-500/40 dark:hover:bg-orange-500/20 dark:aria-expanded:bg-orange-500/20'
-            : 'flex h-7 shrink-0 items-center rounded-md bg-zinc-100 px-2 text-xs font-medium text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-zinc-200 hover:text-zinc-950 aria-expanded:bg-zinc-200 sm:px-2.5 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 dark:aria-expanded:bg-zinc-800'
+            ? 'flex h-8 shrink-0 items-center gap-2 rounded-md bg-saramsa-brand/10 px-2 text-xs font-medium text-saramsa-brand ring-1 ring-saramsa-brand/40 transition hover:bg-saramsa-brand/15 aria-expanded:bg-saramsa-brand/15 sm:px-2.5'
+            : 'flex h-8 shrink-0 items-center rounded-md bg-secondary px-2 text-xs font-medium text-foreground/85 ring-1 ring-border/70 transition hover:text-foreground aria-expanded:bg-muted sm:px-2.5'
         }
       >
         {busy && <Spinner />}

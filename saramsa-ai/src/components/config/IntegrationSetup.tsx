@@ -464,7 +464,7 @@ export function IntegrationSetup() {
                       <button
                         type="button"
                         onClick={() => router.push(returnTo ?? NEXT_ROUTE)}
-                        className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]"
+                        className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-orange-400 active:scale-[.98]"
                       >
                         Continue
                       </button>
@@ -475,7 +475,7 @@ export function IntegrationSetup() {
                           setOpen(true);
                           setFormPresent(true);
                         }}
-                        className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-orange-400 active:scale-[.98]"
+                        className="rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-orange-400 active:scale-[.98]"
                       >
                         Connect {tool.name}
                       </button>
@@ -565,7 +565,7 @@ export function IntegrationSetup() {
                       type="submit"
                       disabled={!filled || busy}
                       className={cn(
-                        'h-10 w-full rounded-lg bg-orange-500 text-sm font-medium text-zinc-950 transition hover:bg-orange-400',
+                        'h-10 w-full rounded-lg bg-orange-500 text-sm font-medium text-white transition hover:bg-orange-400',
                         busy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800',
                       )}
                     >

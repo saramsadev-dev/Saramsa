@@ -5,9 +5,9 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import type { FeatureSentiment } from '@/types/analysis';
 import { plural } from '@/lib/plural';
 import type { InsightTotals } from './SummaryCards';
-import { card, cardTitle, fmt, mono, NEU_SCOPE, shareOf, TONE_COLOR, TONE_LABEL, type Tone } from './insightsUi';
+import { card, cardTitle, fmt, mono, shareOf, TONE_COLOR, TONE_LABEL, type Tone } from './insightsUi';
 
-const TONES: Tone[] = ['positive', 'neutral', 'negative'];
+const TONES: Tone[] = ['positive', 'negative', 'neutral'];
 
 type Counts = Record<Tone, number>;
 
@@ -65,13 +65,13 @@ export function FeatureBarTooltip({ active, payload, label }: BarTooltipProps) {
   const datum = payload?.[0]?.payload;
   if (!active || !datum) return null;
   return (
-    <div className="rounded-lg bg-white px-3 py-2 text-xs shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
-      <div className="mb-1 text-zinc-900 dark:text-zinc-100">{label ?? datum.name}</div>
+    <div className="rounded-xl border border-border/70 bg-background/95 px-3 py-2 text-xs shadow-md">
+      <div className="mb-1 font-medium text-foreground">{label ?? datum.name}</div>
       {TONES.map((t) => (
-        <div key={t} className="flex items-center gap-2 text-zinc-500">
-          <i className="h-2 w-2 rounded-sm" style={{ background: TONE_COLOR[t] }} />
+        <div key={t} className="flex items-center gap-2 text-muted-foreground">
+          <i className="h-2.5 w-2.5 rounded-sm" style={{ background: TONE_COLOR[t] }} />
           <span>{TONE_LABEL[t]}</span>
-          <span className={`${mono} ml-auto pl-3 text-zinc-900 dark:text-zinc-100`}>
+          <span className={`${mono} ml-auto pl-3 text-foreground`}>
             {datum[t]}% ({fmt(datum.counts[t])})
           </span>
         </div>
@@ -89,9 +89,9 @@ function SliceTooltip({ active, payload }: SliceTooltipProps) {
   const slice = payload?.[0]?.payload;
   if (!active || !slice) return null;
   return (
-    <div className="rounded-lg bg-white px-3 py-2 text-xs shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
-      <span className="text-zinc-500">{TONE_LABEL[slice.tone]}</span>{' '}
-      <span className={`${mono} text-zinc-900 dark:text-zinc-100`}>
+    <div className="rounded-xl border border-border/70 bg-background/95 px-3 py-2 text-xs shadow-md">
+      <span className="text-muted-foreground">{TONE_LABEL[slice.tone]}</span>{' '}
+      <span className={`${mono} text-foreground`}>
         {slice.share}% ({fmt(slice.value)})
       </span>
     </div>
@@ -100,10 +100,10 @@ function SliceTooltip({ active, payload }: SliceTooltipProps) {
 
 function Legend() {
   return (
-    <div className="ml-auto flex gap-3 text-xs text-zinc-500 sm:gap-4">
+    <div className="ml-auto flex gap-3 text-xs text-muted-foreground sm:gap-4">
       {TONES.map((t) => (
         <span key={t} className="flex items-center gap-1.5">
-          <i className="h-2 w-2 rounded-sm" style={{ background: TONE_COLOR[t] }} />
+          <i className="h-2.5 w-2.5 rounded-sm" style={{ background: TONE_COLOR[t] }} />
           {TONE_LABEL[t]}
         </span>
       ))}
@@ -133,20 +133,20 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
   const tilted = bars.length > 4;
   const title =
     donut.selectedCount > 0
-      ? `Sentiment (${donut.selectedCount} ${plural(donut.selectedCount, 'feature')})`
-      : 'Overall sentiment';
+      ? `Sentiment Distribution (${donut.selectedCount} ${donut.selectedCount === 1 ? 'Feature' : 'Features'})`
+      : 'Overall Sentiment Distribution';
 
   return (
-    <div className={`grid grid-cols-1 gap-4 lg:grid-cols-3 ${NEU_SCOPE}`}>
-      <section aria-labelledby="feature-bars-title" className={`min-w-0 p-4 sm:p-5 lg:col-span-2 ${card}`}>
+    <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
+      <section aria-labelledby="feature-bars-title" className={`min-w-0 p-4 sm:p-6 lg:col-span-2 ${card}`}>
         <div className="flex flex-wrap items-center gap-y-2">
-          <h3 id="feature-bars-title" className={`font-normal ${cardTitle}`}>
-            Sentiment by feature
+          <h3 id="feature-bars-title" className={cardTitle}>
+            Feature Sentiment Distribution
           </h3>
           <Legend />
         </div>
         {bars.length === 0 ? (
-          <p className="grid h-[240px] place-items-center text-sm text-zinc-500">No features in this analysis</p>
+          <p className="grid h-[240px] place-items-center text-sm text-muted-foreground">No features in this analysis</p>
         ) : (
           <div className="-mx-1 mt-4 overflow-x-auto px-1">
             <div
@@ -157,12 +157,12 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
             >
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 280 }}>
                 <BarChart data={bars} margin={{ top: 8, right: 8, left: 0, bottom: tilted ? 8 : 0 }} barGap={2}>
-                  <CartesianGrid vertical={false} stroke="currentColor" className="text-zinc-200 dark:text-zinc-800" />
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis
                     dataKey="name"
                     interval={0}
                     tickFormatter={shortLabel}
-                    tick={{ fontSize: 11, fill: '#71717a' }}
+                    tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                     tickLine={false}
                     axisLine={false}
                     angle={tilted ? -32 : 0}
@@ -173,7 +173,7 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
                     domain={[0, 100]}
                     ticks={[0, 25, 50, 75, 100]}
                     tickFormatter={(v: number) => `${v}%`}
-                    tick={{ fontSize: 11, fill: '#71717a' }}
+                    tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                     tickLine={false}
                     axisLine={false}
                     width={40}
@@ -197,8 +197,8 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
         )}
       </section>
 
-      <section aria-labelledby="sentiment-donut-title" className={`p-4 sm:p-5 ${card}`}>
-        <h3 id="sentiment-donut-title" className={`font-normal ${cardTitle}`}>
+      <section aria-labelledby="sentiment-donut-title" className={`p-4 sm:p-6 ${card}`}>
+        <h3 id="sentiment-donut-title" className={cardTitle}>
           {title}
         </h3>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-5 lg:flex-col xl:flex-row">
@@ -230,17 +230,17 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
               {sum > 0 && <Tooltip content={<SliceTooltip />} />}
             </PieChart>
             <div className="pointer-events-none absolute inset-0 grid place-content-center text-center" data-testid="donut-centre">
-              <span className={`${mono} text-xl text-zinc-900 dark:text-zinc-50`}>{fmt(donut.comments)}</span>
-              <span className="text-[11px] text-zinc-500">{plural(donut.comments, 'comment')}</span>
+              <span className="text-2xl font-bold text-foreground tabular-nums">{fmt(donut.comments)}</span>
+              <span className="text-xs text-muted-foreground">{plural(donut.comments, 'comment')}</span>
             </div>
           </div>
           <ul className="space-y-2 text-sm" aria-label={`${title} breakdown`}>
             {slices.map((s) => (
               <li key={s.tone} className="flex items-center gap-2">
-                <i className="h-2 w-2 rounded-sm" style={{ background: TONE_COLOR[s.tone] }} />
-                <span className="text-zinc-500 dark:text-zinc-400">{TONE_LABEL[s.tone]}</span>
-                <span className={`${mono} ml-auto pl-3 text-zinc-900 dark:text-zinc-100`}>{s.share}%</span>
-                <span className={`${mono} w-12 text-right text-xs text-zinc-500`}>{fmt(s.value)}</span>
+                <i className="h-3 w-3 rounded-sm" style={{ background: TONE_COLOR[s.tone] }} />
+                <span className="text-muted-foreground">{TONE_LABEL[s.tone]}</span>
+                <span className={`${mono} ml-auto pl-3 text-foreground`}>{s.share}%</span>
+                <span className={`${mono} w-12 text-right text-xs text-muted-foreground`}>{fmt(s.value)}</span>
               </li>
             ))}
           </ul>

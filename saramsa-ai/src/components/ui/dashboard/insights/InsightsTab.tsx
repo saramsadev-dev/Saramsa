@@ -46,7 +46,7 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
   const date = longDate(run.completedAt ?? run.createdAt);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <SummaryCards totals={totals} features={features} />
       <FeatureSentimentList
         // Expanded rows and fetched comments belong to one run too.
@@ -62,7 +62,7 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
       />
       <SentimentCharts features={features} featureNames={featureNames} selected={selected} totals={totals} />
       <KeywordClouds positive={positiveKeywords} negative={negativeKeywords} />
-      {date && <p className="pt-2 text-center text-xs text-zinc-500">Analysis from {date}</p>}
+      {date && <p className="text-right text-xs text-muted-foreground/70">Analysis from {date}</p>}
     </div>
   );
 }

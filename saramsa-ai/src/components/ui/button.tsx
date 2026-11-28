@@ -20,7 +20,7 @@ const buttonVariants = cva(
         ghost: "hover:bg-secondary hover:text-accent-foreground dark:hover:bg-accent/60",
         link: "text-primary underline-offset-4 hover:underline",
         saramsa:
-          "bg-saramsa-brand text-zinc-950 hover:bg-saramsa-brand-hover",
+          "bg-saramsa-brand text-white hover:bg-saramsa-brand-hover",
       },
       size: {
         default: "h-10 px-5",

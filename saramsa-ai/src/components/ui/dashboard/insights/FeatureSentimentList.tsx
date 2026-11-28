@@ -23,7 +23,7 @@ interface FeatureSentimentListProps {
   onOpenUserStory: (workItemId: string) => void;
 }
 
-/** "Feature level sentiments": expandable feature rows whose select toggles drive the charts. */
+/** "Feature Level Sentiments": expandable feature rows whose select toggles drive the charts. */
 export function FeatureSentimentList({
   projectId,
   runId,
@@ -47,22 +47,22 @@ export function FeatureSentimentList({
     });
 
   return (
-    <section aria-labelledby="feature-sentiments-title" className={`overflow-hidden ${card}`}>
-      <div className="flex items-baseline gap-3 bg-zinc-50 px-4 py-2.5 dark:bg-card">
-        <h3 id="feature-sentiments-title" className={`font-normal ${cardTitle}`}>
-          Feature level sentiments
+    <section aria-labelledby="feature-sentiments-title" className={`p-4 sm:p-6 ${card}`}>
+      <div className="mb-4 flex items-baseline gap-3">
+        <h3 id="feature-sentiments-title" className={cardTitle}>
+          Feature Level Sentiments
         </h3>
-        <span className="ml-auto hidden text-xs text-zinc-500 sm:block">Select features to focus the charts</span>
+        <span className="ml-auto hidden text-xs text-muted-foreground sm:block">Select features to focus the charts</span>
       </div>
       {features.length === 0 ? (
-        <p className="border-t border-zinc-200 px-4 py-4 text-sm text-zinc-500 dark:border-zinc-800/70">
+        <p className="rounded-xl border border-dashed border-border/60 bg-background/60 px-4 py-6 text-center text-sm text-muted-foreground">
           No comment matched a feature.
         </p>
       ) : (
         // About four collapsed rows show; the rest scroll. An open row gets more room.
         <ul
-          className={`overflow-y-auto overscroll-contain border-t border-zinc-200 dark:border-zinc-800/70 ${
-            expanded.size > 0 ? 'max-h-[min(70vh,640px)]' : 'max-h-[218px]'
+          className={`space-y-2 overflow-y-auto overscroll-contain pr-1 ${
+            expanded.size > 0 ? 'max-h-[min(70vh,640px)]' : 'max-h-[220px]'
           }`}
         >
           {features.map((f) => (
@@ -84,18 +84,16 @@ export function FeatureSentimentList({
       {selectedNames.length > 0 && (
         <div
           role="status"
-          className="flex items-start gap-3 border-t border-zinc-200 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800/70"
+          className="mt-4 flex items-start gap-3 rounded-xl border border-border/70 bg-secondary/60 p-3 text-xs text-muted-foreground"
         >
           <p className="min-w-0 flex-1">
-            <span className="text-zinc-800 dark:text-zinc-200">
-              {selectedNames.length} selected
-            </span>{' '}
-            for interactive charts: {selectedNames.join(', ')}
+            <span className="font-medium text-foreground">{selectedNames.length} selected</span> for interactive charts:{' '}
+            {selectedNames.join(', ')}
           </p>
           <button
             type="button"
             onClick={onClearSelection}
-            className="shrink-0 underline underline-offset-2 hover:text-zinc-800 dark:hover:text-zinc-200"
+            className="shrink-0 underline underline-offset-2 hover:text-foreground"
             aria-label={`Clear the ${plural(selectedNames.length, 'feature')} selected for the charts`}
           >
             Clear

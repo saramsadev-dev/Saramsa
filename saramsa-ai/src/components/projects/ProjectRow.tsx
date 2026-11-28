@@ -35,14 +35,15 @@ function SentimentBar({ sentiment, className }: { sentiment: NonNullable<Project
   )}% neutral, ${Math.round(share(sentiment.negative))}% negative`;
   return (
     <div
-      className={cn('flex h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800', className)}
+      className={cn('flex h-1.5 overflow-hidden rounded-full bg-secondary', className)}
       role="img"
       aria-label={label}
       title={label}
     >
-      <span className="h-full bg-[#22c55e]" style={{ width: `${share(sentiment.positive)}%` }} />
-      <span className="h-full bg-zinc-300 dark:bg-zinc-600" style={{ width: `${share(sentiment.neutral)}%` }} />
-      <span className="h-full bg-[#ef4444]" style={{ width: `${share(sentiment.negative)}%` }} />
+      {/* The Saramsa sentiment colours: positive brand orange, negative brand red, neutral grey. */}
+      <span className="h-full bg-saramsa-brand" style={{ width: `${share(sentiment.positive)}%` }} />
+      <span className="h-full bg-muted-foreground/30" style={{ width: `${share(sentiment.neutral)}%` }} />
+      <span className="h-full bg-saramsa-gradient-to" style={{ width: `${share(sentiment.negative)}%` }} />
     </div>
   );
 }
@@ -98,14 +99,14 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
       onClick={onOpen}
       className={cn(
         ROW_GRID,
-        'relative cursor-pointer px-4 py-3 transition-colors hover:bg-zinc-50 sm:px-5 md:py-3.5 short:md:py-2.5 dark:hover:bg-zinc-900/60',
-        !first && 'border-t border-zinc-200/80 dark:border-zinc-800/70',
+        'relative cursor-pointer px-4 py-3 transition-colors hover:bg-secondary/40 sm:px-5 md:py-3.5 short:md:py-2.5',
+        !first && 'border-t border-border/60',
       )}
     >
       <div className="min-w-0">
         <button
           type="button"
-          className="block max-w-full truncate rounded-sm text-left text-sm font-medium text-zinc-900 outline-none focus-visible:underline focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:text-zinc-100 dark:focus-visible:ring-offset-zinc-950"
+          className="block max-w-full truncate rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:underline focus-visible:ring-2 focus-visible:ring-saramsa-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {project.name}
         </button>
@@ -115,7 +116,8 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
           </div>
         )}
         <div className="mt-0.5 text-xs text-zinc-500">
-          <span className="font-mono">{summary ? summary.workItemCount : '–'}</span> work items
+          <span className="font-mono">{summary ? summary.workItemCount : '–'}</span>{' '}
+          {summary && summary.workItemCount === 1 ? 'user story' : 'user stories'}
         </div>
       </div>
 
@@ -135,7 +137,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
         {summary?.sentiment ? (
           <div className="flex items-center gap-3">
             <SentimentBar sentiment={summary.sentiment} className="w-full md:w-36" />
-            <span className="hidden font-mono text-xs text-red-600 md:inline dark:text-red-400">
+            <span className="hidden font-mono text-xs text-saramsa-gradient-to md:inline">
               {negativeShare(summary.sentiment)}%
             </span>
           </div>

@@ -508,7 +508,9 @@ export function DashboardComponent({
       <div data-state="running">
         <div className="text-base font-semibold text-foreground">Analysing {selectedEntry?.file_name || runName}</div>
         <div className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-          {progressText ? `${progressText} · You can leave this page.` : `${waiting} You can leave this page.`}
+          {progressText
+            ? `${progressText.replace(/^Analysing /, '')} · You can leave this page.`
+            : `${waiting} You can leave this page.`}
         </div>
         <div
           className="mt-5 h-1.5 w-80 max-w-full overflow-hidden rounded-full bg-secondary"

@@ -1,7 +1,7 @@
 'use client';
 
 import type { FeatureSentiment } from '@/types/analysis';
-import { fmt, mono, shareOf, TONE_TEXT } from './insightsUi';
+import { card, fmt, shareOf, TONE_TEXT } from './insightsUi';
 
 export type InsightTotals = {
   /** Feedback comments of the run (lines skipped as not feedback excluded). */
@@ -34,9 +34,9 @@ export function SummaryCards({ totals, features }: SummaryCardsProps) {
 
   const tiles = [
     {
-      label: 'Total comments',
+      label: 'Total Comments',
       value: totals.items,
-      tone: 'text-zinc-900 dark:text-zinc-50',
+      tone: 'text-foreground',
       lines: [
         'Comments analysed in this run',
         // Bot lines, auto-replies and bare thanks are left out of every number on the page.
@@ -44,7 +44,7 @@ export function SummaryCards({ totals, features }: SummaryCardsProps) {
       ],
     },
     {
-      label: 'Positive comments',
+      label: 'Positive Comments',
       value: totals.positive,
       tone: TONE_TEXT.positive,
       lines: [
@@ -53,7 +53,7 @@ export function SummaryCards({ totals, features }: SummaryCardsProps) {
       ],
     },
     {
-      label: 'Negative comments',
+      label: 'Negative Comments',
       value: totals.negative,
       tone: TONE_TEXT.negative,
       lines: [
@@ -64,18 +64,20 @@ export function SummaryCards({ totals, features }: SummaryCardsProps) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-zinc-200 ring-1 ring-zinc-200 sm:grid-cols-3 dark:bg-zinc-800 dark:ring-zinc-800">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
       {tiles.map((t) => (
-        <section key={t.label} aria-label={t.label} className="bg-white p-4 dark:bg-zinc-950">
-          <h3 className="text-xs font-normal text-zinc-500">{t.label}</h3>
-          <div className={`${mono} mt-1 text-2xl ${t.tone}`} data-testid="summary-value">
+        <section key={t.label} aria-label={t.label} className={`h-full p-6 shadow-sm ${card}`}>
+          <h3 className="text-sm font-medium text-muted-foreground">{t.label}</h3>
+          <div className={`mt-3 text-3xl font-bold tabular-nums ${t.tone}`} data-testid="summary-value">
             {fmt(t.value)}
           </div>
-          {t.lines.filter(Boolean).map((line) => (
-            <p key={line} className="mt-1 text-xs leading-relaxed text-zinc-500">
-              {line}
-            </p>
-          ))}
+          <div className="mt-3 space-y-1">
+            {t.lines.filter(Boolean).map((line) => (
+              <p key={line} className="text-xs leading-relaxed text-muted-foreground">
+                {line}
+              </p>
+            ))}
+          </div>
         </section>
       ))}
     </div>

@@ -100,17 +100,17 @@ const rowNames = () =>
 describe('summary cards', () => {
   test('match results.totals and list the top features by count, leaving out features with none', () => {
     renderTab()
-    const total = screen.getByRole('region', { name: 'Total comments' })
+    const total = screen.getByRole('region', { name: 'Total Comments' })
     expect(within(total).getByText('519')).toBeInTheDocument()
     expect(within(total).getByText('12 skipped as not feedback')).toBeInTheDocument()
 
-    const positive = screen.getByRole('region', { name: 'Positive comments' })
+    const positive = screen.getByRole('region', { name: 'Positive Comments' })
     expect(within(positive).getByText('57')).toBeInTheDocument()
     expect(within(positive).getByText('11% of comments')).toBeInTheDocument()
     // Customer Service and Click & Collect tie on 30; the one with more comments ranks first. Returns and Sizing have none.
     expect(within(positive).getByText('Top: Customer Service, Click & Collect, Delivery & Couriers')).toBeInTheDocument()
 
-    const negative = screen.getByRole('region', { name: 'Negative comments' })
+    const negative = screen.getByRole('region', { name: 'Negative Comments' })
     expect(within(negative).getByText('343')).toBeInTheDocument()
     expect(within(negative).getByText('Top: Returns & Refunds, Delivery & Couriers, Customer Service')).toBeInTheDocument()
   })
@@ -138,7 +138,7 @@ describe('feature level sentiments', () => {
 
   test('the sentiment bar and the description tooltip are named for assistive tech', () => {
     renderTab()
-    expect(screen.getAllByRole('img', { name: '20% positive, 13% neutral, 67% negative' }).length).toBe(1)
+    expect(screen.getAllByRole('img', { name: '20% positive, 67% negative, 13% neutral' }).length).toBe(1)
     expect(screen.getByRole('button', { name: 'About Customer Service' })).toHaveAccessibleDescription('Customer Service description')
   })
 
@@ -235,14 +235,14 @@ describe('feature level sentiments', () => {
 })
 
 describe('charts', () => {
-  const donutTitle = () => screen.getByRole('region', { name: /^(Overall sentiment|Sentiment \()/ })
+  const donutTitle = () => screen.getByRole('region', { name: /^(Overall Sentiment Distribution|Sentiment Distribution \()/ })
   const centre = () => screen.getByTestId('donut-centre')
 
   test('the donut shows the comment count in its centre and the run mix', () => {
     renderTab()
-    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Overall sentiment')
+    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Overall Sentiment Distribution')
     expect(centre()).toHaveTextContent('519comments')
-    const breakdown = screen.getByRole('list', { name: 'Overall sentiment breakdown' })
+    const breakdown = screen.getByRole('list', { name: 'Overall Sentiment Distribution breakdown' })
     expect(breakdown).toHaveTextContent('Positive11%57')
     expect(breakdown).toHaveTextContent('Negative66%343')
   })
@@ -250,11 +250,11 @@ describe('charts', () => {
   test('the donut is one image named after its title, with the count and the mix', async () => {
     const user = userEvent.setup()
     renderTab()
-    const donut = screen.getByRole('img', { name: /^Overall sentiment: 519 comments, 11% positive, .*66% negative$/ })
+    const donut = screen.getByRole('img', { name: /^Overall Sentiment Distribution: 519 comments, 11% positive, 66% negative, .*neutral$/ })
     expect(donut).toHaveTextContent(/^519\s*comments$/)
 
     await user.click(screen.getByRole('button', { name: 'Select Delivery & Couriers for the charts' }))
-    expect(screen.getByRole('img', { name: /^Sentiment \(1 feature\): 119 comments, / })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Sentiment Distribution \(1 Feature\): 119 comments, / })).toBeInTheDocument()
   })
 
   test('selecting features retitles the donut and sums their slices; the selection resets on another run', async () => {
@@ -262,13 +262,13 @@ describe('charts', () => {
     const { rerenderRun } = renderTab()
     await user.click(screen.getByRole('button', { name: 'Select Delivery & Couriers for the charts' }))
     expect(screen.getByRole('button', { name: 'Select Delivery & Couriers for the charts' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Sentiment (1 feature)')
+    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Sentiment Distribution (1 Feature)')
     expect(centre()).toHaveTextContent('119comments')
 
     await user.click(screen.getByRole('button', { name: 'Select Returns & Refunds for the charts' }))
-    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Sentiment (2 features)')
+    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Sentiment Distribution (2 Features)')
     expect(centre()).toHaveTextContent('255comments')
-    const breakdown = screen.getByRole('list', { name: 'Sentiment (2 features) breakdown' })
+    const breakdown = screen.getByRole('list', { name: 'Sentiment Distribution (2 Features) breakdown' })
     expect(breakdown).toHaveTextContent('Positive2%5')
     expect(breakdown).toHaveTextContent('Neutral4%10')
     expect(breakdown).toHaveTextContent('Negative94%240')
@@ -276,10 +276,10 @@ describe('charts', () => {
 
     // Same run re-rendered: the selection stays.
     rerenderRun(makeRun())
-    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Sentiment (2 features)')
+    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Sentiment Distribution (2 Features)')
 
     rerenderRun(makeRun({ id: 'run-2', name: 'Analysis 2' }))
-    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Overall sentiment')
+    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Overall Sentiment Distribution')
     expect(centre()).toHaveTextContent('519comments')
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('button', { name: 'Select Delivery & Couriers for the charts' })).toHaveAttribute('aria-pressed', 'false')
@@ -290,24 +290,24 @@ describe('charts', () => {
     renderTab()
     await user.click(screen.getByRole('button', { name: 'Select Click & Collect for the charts' }))
     await user.click(screen.getByRole('button', { name: /^Clear the feature selected/ }))
-    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Overall sentiment')
+    expect(within(donutTitle()).getByRole('heading')).toHaveTextContent('Overall Sentiment Distribution')
   })
 })
 
 describe('keyword clouds and footer', () => {
   test('two clouds from the run positive / negative keyword lists, top 9 each', () => {
     renderTab()
-    const positive = screen.getByRole('region', { name: 'Positive keywords' })
+    const positive = screen.getByRole('region', { name: 'Positive Sentiments' })
     expect(within(positive).getAllByRole('listitem')).toHaveLength(9)
     expect(within(positive).getByText('friendly staff')).toBeInTheDocument()
     expect(within(positive).queryByText('tenth')).toBeNull()
-    const negative = screen.getByRole('region', { name: 'Negative keywords' })
+    const negative = screen.getByRole('region', { name: 'Negative Sentiments' })
     expect(within(negative).getAllByRole('listitem').map((li) => li.textContent).sort()).toEqual(['late', 'missing items', 'refund delay'])
   })
 
   test('footer dates the analysis', () => {
     renderTab()
-    expect(screen.getByText('Analysis from Nov 1, 2026')).toBeInTheDocument()
+    expect(screen.getByText(/^Analysis from November 1, 2026 at \d\d:\d\d [AP]M$/)).toBeInTheDocument()
   })
 
   test('works off the UI-shape counts while the run has no results', () => {
@@ -322,8 +322,8 @@ describe('keyword clouds and footer', () => {
         onOpenUserStory={vi.fn()}
       />,
     )
-    expect(within(screen.getByRole('region', { name: 'Total comments' })).getByText('519')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Negative keywords' })).getByText('late')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Total Comments' })).getByText('519')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Negative Sentiments' })).getByText('late')).toBeInTheDocument()
   })
 })
 

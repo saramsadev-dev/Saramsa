@@ -2,10 +2,10 @@
 
 import { card, cardTitle } from './insightsUi';
 
-/** One step darker than the tiles' colours, so the faded small words keep 4.5:1. */
+/** The original cloud colours: brand orange for praise, brand red for complaints. */
 const CLOUD_TEXT = {
-  positive: 'text-green-800 dark:text-green-400',
-  negative: 'text-red-700 dark:text-red-400',
+  positive: 'text-saramsa-brand',
+  negative: 'text-saramsa-gradient-to',
 } as const;
 
 /** Keywords per cloud (the backend lists them most frequent first). */
@@ -32,15 +32,17 @@ function Cloud({ title, subtitle, keywords, tone }: { title: string; subtitle: s
   const words = cloudWords(keywords);
   const id = `keyword-cloud-${tone}`;
   return (
-    <section aria-labelledby={id} className={`p-4 sm:p-5 ${card}`}>
-      <h3 id={id} className={`font-normal ${cardTitle}`}>
+    <section aria-labelledby={id} className={`p-4 shadow-sm sm:p-6 ${card}`}>
+      <h3 id={id} className={cardTitle}>
         {title}
       </h3>
-      <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>
+      <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
       {words.length === 0 ? (
-        <p className="grid min-h-[140px] place-items-center text-sm text-zinc-500">No {tone} keywords in this analysis</p>
+        <p className="mt-4 grid min-h-[180px] place-items-center rounded-xl bg-secondary/40 text-sm text-muted-foreground">
+          No {tone} keywords in this analysis
+        </p>
       ) : (
-        <ul className="mt-4 flex min-h-[140px] flex-wrap content-center items-baseline justify-center gap-x-5 gap-y-2 px-2 text-center leading-none">
+        <ul className="mt-4 flex min-h-[180px] flex-wrap content-center items-baseline justify-center gap-x-5 gap-y-2 rounded-xl bg-secondary/40 px-4 py-6 text-center leading-none">
           {words.map((w) => (
             <li
               key={w.text}
@@ -49,7 +51,7 @@ function Cloud({ title, subtitle, keywords, tone }: { title: string; subtitle: s
                 // At least 13px and 85% opacity: the smallest words stay above 4.5:1.
                 fontSize: `${(13 + w.weight * 15).toFixed(1)}px`,
                 opacity: 0.85 + w.weight * 0.15,
-                fontWeight: w.weight > 0.5 ? 500 : 400,
+                fontWeight: 500,
                 letterSpacing: '-0.01em',
               }}
             >
@@ -65,9 +67,24 @@ function Cloud({ title, subtitle, keywords, tone }: { title: string; subtitle: s
 /** Two clouds of the run's praise and complaint keywords. */
 export function KeywordClouds({ positive, negative }: { positive: string[]; negative: string[] }) {
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <Cloud title="Positive keywords" subtitle="What people praise most" keywords={positive} tone="positive" />
-      <Cloud title="Negative keywords" subtitle="What people complain about most" keywords={negative} tone="negative" />
-    </div>
+    <section aria-labelledby="word-cloud-title" className="space-y-4">
+      <h3 id="word-cloud-title" className={cardTitle}>
+        Word Cloud Analysis
+      </h3>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Cloud
+          title="Positive Sentiments"
+          subtitle="Display top sentiments which has a positive tone in the feedback"
+          keywords={positive}
+          tone="positive"
+        />
+        <Cloud
+          title="Negative Sentiments"
+          subtitle="Display top sentiments which has a negative tone in the feedback"
+          keywords={negative}
+          tone="negative"
+        />
+      </div>
+    </section>
   );
 }

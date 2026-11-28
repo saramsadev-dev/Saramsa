@@ -30,7 +30,7 @@ export function Navbar() {
   const projectId = projectIdFromPath(pathname);
 
   return (
-    <nav className="sticky top-0 z-100 w-full border-b border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-background">
+    <nav className="sticky top-0 z-100 w-full border-b border-border/60 bg-card dark:bg-background">
       <div className="flex h-13 items-center gap-1 px-4 sm:gap-2 sm:px-5">
         <Link href="/projects" className="shrink-0" aria-label="Projects">
           <BrandLogo size="xs" />

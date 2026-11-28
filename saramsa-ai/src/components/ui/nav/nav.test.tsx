@@ -36,7 +36,7 @@ describe('navbar', () => {
     render(<UsageRing usage={usage(415_000, 500_000)} />)
     const ring = screen.getByTestId('usage-ring')
     expect(ring).toHaveAttribute('data-level', 'warning')
-    expect(ring.className).toContain('text-orange-700')
+    expect(ring.className).toContain('text-saramsa-brand')
     expect(ring).toHaveTextContent('83%')
     expect(ring).toHaveTextContent('415K / 500K')
   })

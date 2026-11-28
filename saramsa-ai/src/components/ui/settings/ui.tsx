@@ -5,7 +5,7 @@ export const btn =
   'inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-3 text-[13px] text-zinc-700 ring-1 ring-inset ring-zinc-300 transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-900';
 
 export const btnPrimary =
-  'inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-orange-500 px-3.5 text-[13px] font-medium text-zinc-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800';
+  'inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-orange-500 px-3.5 text-[13px] font-medium text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800';
 
 export const btnDanger =
   'inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-3 text-[13px] text-red-600 ring-1 ring-inset ring-red-200 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:ring-red-900 dark:hover:bg-red-950/40';

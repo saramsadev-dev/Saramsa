@@ -11,8 +11,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-space-grotesk);
+  --font-mono: var(--font-ibm-plex-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -62,19 +62,20 @@
   --card-foreground: hsl(20 12% 10%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(20 12% 10%);
-  --primary: #ff8921;
-  --primary-foreground: hsl(20 12% 8%);
+  --primary: hsl(22 97% 62%);
+  /* White on orange is the original Saramsa look (product decision, kept despite ~2.3:1 contrast). */
+  --primary-foreground: hsl(0 0% 100%);
   --secondary: hsl(25 14% 91%);
   --secondary-foreground: hsl(20 10% 15%);
   --muted: hsl(25 14% 85%);
   --muted-foreground: hsl(20 8% 32%);
-  --accent: #ff8921;
-  --accent-foreground: hsl(20 12% 8%);
+  --accent: hsl(22 97% 62%);
+  --accent-foreground: hsl(0 0% 100%);
   --destructive: hsl(0 84% 60%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(25 14% 72%);
   --input: hsl(25 14% 70%);
-  --ring: #ff8921;
+  --ring: hsl(22 97% 62%);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -82,12 +83,12 @@
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: hsl(28 15% 95%);
   --sidebar-foreground: hsl(20 12% 10%);
-  --sidebar-primary: #ff8921;
-  --sidebar-primary-foreground: hsl(20 12% 8%);
+  --sidebar-primary: hsl(22 97% 62%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
   --sidebar-accent: hsl(25 14% 91%);
   --sidebar-accent-foreground: hsl(20 10% 15%);
   --sidebar-border: hsl(25 14% 72%);
-  --sidebar-ring: #ff8921;
+  --sidebar-ring: hsl(22 97% 62%);
   --saramsa-brand: #ff8921;
   --saramsa-brand-hover: #ff9c47;
   /* Brand orange for text (links) on light surfaces: #ff8921 is 2.4:1 on white, this is 5.3:1. */
@@ -107,19 +108,20 @@
   --card-foreground: hsl(0 0% 98%);
   --popover: hsl(0 0% 6%);
   --popover-foreground: hsl(0 0% 98%);
-  --primary: #ff8921;
-  --primary-foreground: hsl(20 12% 8%);
+  --primary: hsl(22 97% 62%);
+  /* White on orange is the original Saramsa look (product decision, kept despite ~2.3:1 contrast). */
+  --primary-foreground: hsl(0 0% 100%);
   --secondary: hsl(0 0% 12%);
   --secondary-foreground: hsl(0 0% 98%);
   --muted: hsl(0 0% 15%);
   --muted-foreground: hsl(0 0% 70%);
-  --accent: #ff8921;
-  --accent-foreground: hsl(20 12% 8%);
+  --accent: hsl(22 97% 62%);
+  --accent-foreground: hsl(0 0% 100%);
   --destructive: hsl(0 84% 60%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(0 0% 18%);
   --input: hsl(0 0% 18%);
-  --ring: #ff8921;
+  --ring: hsl(22 97% 62%);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -127,12 +129,12 @@
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: hsl(0 0% 6%);
   --sidebar-foreground: hsl(0 0% 98%);
-  --sidebar-primary: #ff8921;
-  --sidebar-primary-foreground: hsl(20 12% 8%);
+  --sidebar-primary: hsl(22 97% 62%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
   --sidebar-accent: hsl(0 0% 12%);
   --sidebar-accent-foreground: hsl(0 0% 98%);
   --sidebar-border: hsl(0 0% 18%);
-  --sidebar-ring: #ff8921;
+  --sidebar-ring: hsl(22 97% 62%);
   --saramsa-brand: #ff8921;
   --saramsa-brand-hover: #ff9c47;
   /* On dark surfaces the brand orange itself reads at 8:1. */
@@ -153,7 +155,7 @@
   body {
     /* Apply Tailwind utilities for theme-aware background and text colors */
     @apply bg-background text-foreground;
-    font-family: var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-sans), "Space Grotesk", "IBM Plex Sans", sans-serif;
     overflow-x: hidden;
   }
   /* Tailwind v4 dropped the pointer cursor on buttons; every clickable control gets it back. */
@@ -396,26 +398,27 @@ body::before {
  * Saramsa palette for the zinc scale.
  *
  * Components use Tailwind's zinc greys directly (bg-zinc-50, text-zinc-500, dark:bg-zinc-900, ...).
- * Stock zinc is a cool, slightly blue grey; the Saramsa tokens above are warm greys in light mode
- * and pure neutral greys in dark mode. Re-tinting the scale here keeps every component on the
- * brand palette without touching class names. Each step keeps stock zinc's lightness except
- * 500, the muted-text step: it is darker in light mode (41%) and lighter in dark mode (56%) so
- * text-zinc-500 meets WCAG AA (4.5:1) on every app surface it sits on (white, the page
- * background, zinc-50/100 rows; dark background, card, zinc-900/800). Use zinc-500 or stronger
- * for any text that carries meaning; 400 (light) and 600 (dark) are for borders and decoration.
+ * The original Saramsa UI used the semantic tokens above instead (text-muted-foreground,
+ * border-border/60, bg-secondary/60, ...). The scale is re-tinted so the zinc steps the
+ * components use land on those tokens' rendered colours, restoring the original colour code
+ * without touching class names:
+ *   500 = --muted-foreground (muted text), 900 = --foreground,
+ *   200 = --border at 60% on a card (hairlines), 300 = --border (input rings),
+ *   100 = --secondary at 60% (chips, tab bars), 50 = header strips.
+ * Dark mode likewise: 400/500 = --muted-foreground (70%), 800 = --border at 60%, 700 = --border.
  * Unlayered, so it overrides Tailwind's theme-layer zinc variables.
  */
 :root {
-  --color-zinc-50: hsl(28 18% 98%);
-  --color-zinc-100: hsl(25 14% 95.5%);
-  --color-zinc-200: hsl(25 14% 90%);
-  --color-zinc-300: hsl(25 12% 83.5%);
-  --color-zinc-400: hsl(22 8% 64%);
-  --color-zinc-500: hsl(20 7% 41%);
-  --color-zinc-600: hsl(20 8% 33.5%);
-  --color-zinc-700: hsl(20 9% 25.5%);
-  --color-zinc-800: hsl(20 10% 15.5%);
-  --color-zinc-900: hsl(20 12% 9.5%);
+  --color-zinc-50: hsl(25 14% 95.5%);
+  --color-zinc-100: hsl(25 14% 92.5%);
+  --color-zinc-200: hsl(25 13% 84%);
+  --color-zinc-300: hsl(25 14% 74%);
+  --color-zinc-400: hsl(22 8% 56%);
+  --color-zinc-500: hsl(20 8% 32%);
+  --color-zinc-600: hsl(20 9% 27%);
+  --color-zinc-700: hsl(20 10% 20%);
+  --color-zinc-800: hsl(20 10% 15%);
+  --color-zinc-900: hsl(20 12% 8%);
   --color-zinc-950: hsl(20 12% 4.5%);
 }
 
@@ -424,11 +427,11 @@ body::before {
   --color-zinc-100: hsl(0 0% 95.5%);
   --color-zinc-200: hsl(0 0% 90%);
   --color-zinc-300: hsl(0 0% 83.5%);
-  --color-zinc-400: hsl(0 0% 64%);
-  --color-zinc-500: hsl(0 0% 56%);
+  --color-zinc-400: hsl(0 0% 72%);
+  --color-zinc-500: hsl(0 0% 70%);
   --color-zinc-600: hsl(0 0% 33.5%);
-  --color-zinc-700: hsl(0 0% 25.5%);
-  --color-zinc-800: hsl(0 0% 15.5%);
+  --color-zinc-700: hsl(0 0% 20%);
+  --color-zinc-800: hsl(0 0% 14%);
   --color-zinc-900: hsl(0 0% 9.5%);
   --color-zinc-950: hsl(0 0% 4.5%);
 }
@@ -440,8 +443,8 @@ body::before {
  * ring-orange-500/40, ...); the auth pages and the shared Button use the brand token. Mapping the
  * scale onto the brand keeps one orange everywhere: 500 is the brand colour and 400 its hover; the
  * other steps follow stock orange's lightness, so text-orange-600/700 keep their contrast.
- * Text on an orange fill is dark (zinc-950): white on #ff8921 is about 2.3:1, below WCAG AA,
- * dark text about 8:1. Unlayered, so it overrides Tailwind's theme-layer orange variables.
+ * Text on an orange fill is white, as in the original Saramsa UI. White on #ff8921 is about 2.3:1
+ * (below WCAG AA); keeping the original look over contrast here was a product decision. Unlayered, so it overrides Tailwind's theme-layer orange variables.
  */
 :root {
   --color-orange-50: hsl(30 100% 97%);

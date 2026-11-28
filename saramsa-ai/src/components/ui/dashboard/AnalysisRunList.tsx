@@ -51,22 +51,22 @@ export function AnalysisRunList({
   return (
     <aside
       aria-label="Analyses"
-      className="flex w-full shrink-0 flex-col border-b border-zinc-200 bg-zinc-50 md:h-full md:w-[280px] md:border-b-0 md:border-r dark:border-zinc-800 dark:bg-card"
+      className="flex w-full shrink-0 flex-col border-b border-border/60 bg-card/60 md:h-full md:w-[280px] md:border-b-0 md:border-r"
     >
-      <div className="shrink-0 border-b border-zinc-200 px-4 pb-3 pt-4 dark:border-zinc-800">
+      <div className="shrink-0 border-b border-border/40 px-4 py-3">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100" title={projectName ?? undefined}>
+            <div className="truncate text-sm font-semibold text-foreground" title={projectName ?? undefined}>
               {projectName || 'Project'}
             </div>
-            <div className="mt-0.5 text-xs text-zinc-500">Analyses</div>
+            <div className="mt-1 text-xs text-muted-foreground">Tasks</div>
           </div>
           <button
             type="button"
             onClick={onOpenSettings}
             aria-label="Project settings"
             title="Project settings"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground"
           >
             <GearIcon />
           </button>
@@ -76,10 +76,10 @@ export function AnalysisRunList({
             type="button"
             onClick={onNew}
             aria-current={newActive ? 'page' : undefined}
-            className={`mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition ${
+            className={`mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-lg border text-sm font-medium transition ${
               newActive
-                ? 'bg-orange-500 text-zinc-950 hover:bg-orange-400'
-                : 'bg-white text-zinc-800 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-800 dark:hover:bg-zinc-800'
+                ? 'border-saramsa-brand bg-saramsa-brand text-white hover:bg-saramsa-brand-hover'
+                : 'border-border/60 bg-background/80 text-foreground hover:bg-muted/60'
             }`}
           >
             <span aria-hidden="true" className="text-base leading-none">+</span>
@@ -87,15 +87,15 @@ export function AnalysisRunList({
           </button>
         )}
       </div>
-      <div className="max-h-[220px] min-h-0 flex-1 overflow-y-auto px-2 py-2 md:max-h-none">
+      <div className="max-h-[220px] min-h-0 flex-1 divide-y divide-border/40 overflow-y-auto md:max-h-none">
         {isLoading && entries.length === 0 ? (
-          <div className="space-y-1.5 px-1">
+          <div className="space-y-1.5 p-2">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-[52px] animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-900" />
+              <div key={i} className="h-[52px] animate-pulse rounded-lg bg-secondary/50" />
             ))}
           </div>
         ) : entries.length === 0 ? (
-          <div className="px-3 py-2 text-sm text-zinc-500">No analyses yet. Upload feedback to get started.</div>
+          <div className="px-4 py-4 text-xs text-muted-foreground">No analyses yet. Upload feedback to get started.</div>
         ) : (
           entries.map((entry, i) => (
             <AnalysisRunItem

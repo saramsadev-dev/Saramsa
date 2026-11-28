@@ -1,6 +1,6 @@
 // app/layout.tsx
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import StoreProvider from "@/store/StoreProvider";
 import { Navbar } from "@/components/ui/navbar";
@@ -8,13 +8,14 @@ import { Providers } from "@/components/providers/providers";
 import { Toaster } from "sonner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
-const geistSans = Geist({
+const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
-  variable: "--font-geist-sans",
+  variable: "--font-space-grotesk",
 });
-const geistMono = Geist_Mono({
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
+  weight: ["400", "500", "600"],
+  variable: "--font-ibm-plex-mono",
 });
 
 export const metadata: Metadata = {
@@ -37,7 +38,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.className} ${geistSans.variable} ${geistMono.variable} flex flex-col h-screen`}>
+      <body className={`${spaceGrotesk.className} ${spaceGrotesk.variable} ${ibmPlexMono.variable} flex flex-col h-screen`}>
         <Providers>
           <StoreProvider>
             <ErrorBoundary>
@@ -54,7 +55,7 @@ export default function RootLayout({
                   toast: 'bg-background border-border',
                   title: 'text-foreground',
                   description: 'text-muted-foreground',
-                  actionButton: 'bg-saramsa-brand text-zinc-950 hover:bg-saramsa-brand-hover',
+                  actionButton: 'bg-saramsa-brand text-white hover:bg-saramsa-brand-hover',
                   cancelButton: 'bg-muted text-muted-foreground',
                   closeButton: 'bg-background border-border text-foreground',
                 },

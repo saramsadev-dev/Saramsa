@@ -9,9 +9,7 @@ import {
   fmt,
   linkButton,
   mono,
-  NEU_SCOPE,
   shareOf,
-  TONE_COLOR,
   TONE_LABEL,
   TONE_TEXT,
   type Tone,
@@ -30,7 +28,7 @@ function HoverTip({ id, children, content }: { id: string; children: ReactNode; 
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none invisible absolute right-0 bottom-full z-20 mb-2 w-max max-w-[min(18rem,80vw)] rounded-md bg-zinc-900 px-2.5 py-1.5 text-left text-xs leading-relaxed whitespace-pre-line text-zinc-50 opacity-0 shadow-lg transition group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100 dark:bg-zinc-800"
+        className="pointer-events-none invisible absolute right-0 bottom-full z-20 mb-2 w-max max-w-[min(18rem,80vw)] rounded-lg border border-border/70 bg-background/95 px-2.5 py-1.5 text-left text-xs leading-relaxed whitespace-pre-line text-foreground opacity-0 shadow-md transition group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100"
       >
         {content}
       </span>
@@ -38,11 +36,23 @@ function HoverTip({ id, children, content }: { id: string; children: ReactNode; 
   );
 }
 
+/** The original capsule: brand orange / brand red at 70%, neutral as muted text at 50%. */
+const BAR_SEGMENT: Record<Tone, string> = {
+  positive: 'bg-saramsa-brand/70',
+  negative: 'bg-saramsa-gradient-to/70',
+  neutral: 'bg-muted-foreground/50',
+};
+const BAR_DOT: Record<Tone, string> = {
+  positive: 'bg-saramsa-brand',
+  negative: 'bg-saramsa-gradient-to',
+  neutral: 'bg-muted-foreground/60',
+};
+
 /** Three-colour bar of a feature's sentiment counts, with the percentages on hover and for screen readers. */
 export function CompactSentimentBar({ counts }: { counts: FeatureSentiment['sentiment_counts'] }) {
   const tipId = useId();
   const total = counts.positive + counts.neutral + counts.negative;
-  const shares = (['positive', 'neutral', 'negative'] as Tone[]).map((tone) => ({
+  const shares = (['positive', 'negative', 'neutral'] as Tone[]).map((tone) => ({
     tone,
     share: shareOf(counts[tone], total),
     width: total > 0 ? (counts[tone] / total) * 100 : 0,
@@ -55,7 +65,7 @@ export function CompactSentimentBar({ counts }: { counts: FeatureSentiment['sent
         <span className="flex gap-3">
           {shares.map((s) => (
             <span key={s.tone} className="flex items-center gap-1">
-              <i className="h-2 w-2 rounded-full" style={{ background: TONE_COLOR[s.tone] }} />
+              <i className={`h-2 w-2 rounded-full ${BAR_DOT[s.tone]}`} />
               {s.share}%
             </span>
           ))}
@@ -66,12 +76,13 @@ export function CompactSentimentBar({ counts }: { counts: FeatureSentiment['sent
         role="img"
         tabIndex={0}
         aria-label={label}
-        className={`flex h-2 w-16 overflow-hidden rounded-full bg-zinc-100 outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 sm:w-24 dark:bg-zinc-800 ${NEU_SCOPE}`}
+        className="flex h-6 w-20 cursor-help items-center overflow-hidden rounded-full border border-border/60 bg-secondary/60 outline-none focus-visible:ring-2 focus-visible:ring-saramsa-brand/50"
       >
         {shares.map((s) => (
           <span
             key={s.tone}
-            style={{ width: `${s.width}%`, minWidth: s.width > 0 ? 2 : 0, background: TONE_COLOR[s.tone] }}
+            className={`h-full ${BAR_SEGMENT[s.tone]}`}
+            style={{ width: `${s.width}%`, minWidth: s.width > 0 ? 2 : 0 }}
           />
         ))}
       </span>
@@ -99,21 +110,21 @@ function SentimentComments({
   return (
     <div>
       {texts.length === 0 && !all.loading ? (
-        <p className="text-xs text-zinc-500">{count > 0 ? 'No sample comments kept.' : 'None'}</p>
+        <p className="text-xs text-muted-foreground">{count > 0 ? 'No sample comments kept.' : 'None'}</p>
       ) : (
         <ul className="max-h-[240px] space-y-1.5 overflow-y-auto pr-1">
           {texts.map((text, i) => (
             <li
               key={`${tone}-${i}`}
-              className="rounded-md bg-zinc-50 px-2.5 py-1.5 text-xs leading-relaxed whitespace-pre-line text-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-300"
+              className="rounded-lg bg-secondary/40 px-2.5 py-1.5 text-xs leading-relaxed whitespace-pre-line text-foreground/80"
             >
-              {text || <span className="text-zinc-500">(no text)</span>}
+              {text || <span className="text-muted-foreground">(no text)</span>}
             </li>
           ))}
         </ul>
       )}
       {all.error && (
-        <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-1.5 text-xs text-saramsa-gradient-to">
           {all.error}
         </p>
       )}
@@ -132,10 +143,10 @@ function SentimentComments({
 }
 
 const STATUS_CLASS: Record<StoryStatusLabel, string> = {
-  Draft: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400',
-  Sent: 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400',
-  Snoozed: 'bg-zinc-100 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-500',
-  Removed: 'bg-zinc-100 text-zinc-500 line-through dark:bg-zinc-900 dark:text-zinc-500',
+  Draft: 'bg-secondary/70 text-muted-foreground',
+  Sent: 'bg-saramsa-brand/10 text-saramsa-brand',
+  Snoozed: 'bg-secondary/70 text-muted-foreground',
+  Removed: 'bg-secondary/70 text-muted-foreground line-through',
 };
 
 function FeatureUserStories({
@@ -152,15 +163,15 @@ function FeatureUserStories({
   const { items, loading, error } = useFeatureUserStories(projectId, runId, featureKey, true);
   return (
     <div>
-      <h4 className="text-xs font-normal text-zinc-500">User stories from this feature</h4>
+      <h4 className="text-xs font-semibold text-muted-foreground">User stories from this feature</h4>
       {loading ? (
-        <p className="mt-2 text-xs text-zinc-500">Loading…</p>
+        <p className="mt-2 text-xs text-muted-foreground">Loading…</p>
       ) : error ? (
-        <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-2 text-xs text-saramsa-gradient-to">
           {error}
         </p>
       ) : items.length === 0 ? (
-        <p className="mt-2 text-xs text-zinc-500">None yet</p>
+        <p className="mt-2 text-xs text-muted-foreground">None yet</p>
       ) : (
         <ul className="mt-2 space-y-1.5">
           {items.map((w) => {
@@ -169,12 +180,12 @@ function FeatureUserStories({
             return (
               <li
                 key={w.id}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 ring-zinc-200 dark:ring-zinc-800"
+                className="flex items-center gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-sm"
               >
                 <button
                   type="button"
                   onClick={() => onOpenUserStory(w.id)}
-                  className="min-w-0 flex-1 truncate text-left text-zinc-800 underline-offset-2 hover:underline dark:text-zinc-200"
+                  className="min-w-0 flex-1 truncate text-left text-foreground underline-offset-2 hover:underline"
                 >
                   {w.title}
                 </button>
@@ -190,7 +201,7 @@ function FeatureUserStories({
                       {key}
                     </a>
                   ) : (
-                    <span className={`${mono} shrink-0 text-xs text-zinc-500`}>{key}</span>
+                    <span className={`${mono} shrink-0 text-xs text-muted-foreground`}>{key}</span>
                   ))}
               </li>
             );
@@ -232,13 +243,13 @@ export function FeatureSentimentRow({
 
   return (
     <li
-      className={`border-t border-zinc-200 first:border-t-0 dark:border-zinc-800/70 ${
-        selected ? 'bg-orange-50/60 dark:bg-orange-500/[0.06]' : ''
+      className={`rounded-xl border transition-all duration-200 ${
+        selected ? 'border-saramsa-brand/30 bg-saramsa-brand/5' : 'border-border/60 bg-card/40'
       }`}
     >
       {/* The whole line toggles for pointer users; the chevron button is the keyboard / screen-reader control. */}
       <div
-        className="flex cursor-pointer items-center gap-2.5 px-3 py-3 transition select-none hover:bg-zinc-50 sm:gap-3 sm:px-4 dark:hover:bg-zinc-900"
+        className="flex cursor-pointer items-center gap-2.5 px-3 py-3 select-none sm:gap-3 sm:px-4"
         onClick={onToggleExpanded}
       >
         <button
@@ -250,7 +261,7 @@ export function FeatureSentimentRow({
             e.stopPropagation();
             onToggleExpanded();
           }}
-          className="grid h-6 w-6 shrink-0 place-items-center rounded text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
+          className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground transition hover:text-foreground"
         >
           <svg
             width="14"
@@ -270,21 +281,19 @@ export function FeatureSentimentRow({
             e.stopPropagation();
             onToggleSelected();
           }}
-          className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border transition ${
-            selected
-              ? 'border-zinc-900 bg-zinc-900 dark:border-zinc-100 dark:bg-zinc-100'
-              : 'border-zinc-300 hover:border-orange-500 dark:border-zinc-600'
+          className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 transition-all duration-200 ${
+            selected ? 'border-foreground bg-foreground' : 'border-border/70 hover:border-saramsa-brand/50'
           }`}
         >
           {selected && (
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" className="text-white dark:text-zinc-900">
+            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" className="text-background">
               <path d="m1.5 4 1.8 1.8L6.5 2.4" fill="none" stroke="currentColor" strokeWidth="1.4" />
             </svg>
           )}
         </button>
         <div className="min-w-0 flex-1 truncate text-sm">
-          <span className="text-zinc-900 dark:text-zinc-100">{name}</span>
-          <span className={`${mono} ml-1.5 text-xs text-zinc-500`}>({fmt(feature.comment_count)})</span>
+          <span className="font-medium text-foreground">{name}</span>
+          <span className="ml-1.5 text-xs text-muted-foreground">({fmt(feature.comment_count)})</span>
         </div>
         {feature.description && !expanded && (
           <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 sm:inline-flex">
@@ -293,7 +302,7 @@ export function FeatureSentimentRow({
                 type="button"
                 aria-label={`About ${name}`}
                 aria-describedby={tipId}
-                className="grid h-6 w-6 place-items-center rounded text-zinc-400 transition hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-300"
+                className="grid h-6 w-6 place-items-center rounded text-muted-foreground/50 transition hover:text-muted-foreground"
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                   <path
@@ -314,9 +323,9 @@ export function FeatureSentimentRow({
       </div>
 
       {expanded && (
-        <div id={panelId} className="space-y-4 px-3 pt-1 pb-5 sm:pr-4 sm:pl-[3.25rem]">
+        <div id={panelId} className="space-y-4 border-t border-border/40 px-3 pt-3 pb-4 sm:px-4">
           {feature.description && (
-            <p className="text-sm leading-relaxed whitespace-pre-line text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
               {feature.description}
             </p>
           )}
@@ -332,7 +341,7 @@ export function FeatureSentimentRow({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {(['positive', 'negative'] as const).map((tone) => (
               <section key={tone} aria-label={`${TONE_LABEL[tone]} comments on ${name}`}>
-                <h4 className={`mb-2 text-xs font-medium ${TONE_TEXT[tone]}`}>
+                <h4 className={`mb-2 text-xs font-semibold ${TONE_TEXT[tone]}`}>
                   {TONE_LABEL[tone]} ({fmt(counts[tone])})
                 </h4>
                 <SentimentComments projectId={projectId} runId={runId} feature={feature} tone={tone} />
@@ -345,7 +354,7 @@ export function FeatureSentimentRow({
                 type="button"
                 aria-expanded={neutralOpen}
                 onClick={() => setNeutralOpen((v) => !v)}
-                className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-800 dark:hover:text-zinc-200"
+                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
               >
                 <svg
                   width="10"

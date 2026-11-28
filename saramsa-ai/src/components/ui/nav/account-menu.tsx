@@ -63,7 +63,7 @@ export function AccountMenu({ user, usage, onLogout }: AccountMenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account: ${displayName}`}
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-zinc-800 text-[11px] font-semibold text-white aria-expanded:ring-2 aria-expanded:ring-zinc-300 dark:bg-zinc-200 dark:text-zinc-900 dark:aria-expanded:ring-zinc-700"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-saramsa-brand text-[11px] font-semibold text-white transition hover:bg-saramsa-brand-hover aria-expanded:ring-2 aria-expanded:ring-saramsa-brand/30"
       >
         {initials(user)}
       </button>
