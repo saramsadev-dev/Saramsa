@@ -51,6 +51,8 @@ MIME = {
 RUN_DONE = ("completed", "partial", "failed", "cancelled")
 STORY_DONE = ("completed", "failed")
 TIMEOUT_S = 3600
+#: ``--cleanup``: delete each dataset's project once it is scored (runs against a shared environment).
+CLEANUP = False
 
 
 class Api:
@@ -188,10 +190,16 @@ def run_dataset(api: Api, ds_dir: Path, labels: dict, db: str | None) -> dict:
     items: list[dict] = []
     if run.get("status") in ("completed", "partial"):
         w0 = time.time()
-        r = api.call("POST", f"/api/v1/projects/{pid}/user-stories", json={"analysisRunId": run["id"]})
-        out["work_items_status"] = r.status_code
-        if r.status_code < 300:
-            story = wait(api, f"/api/v1/projects/{pid}/user-stories/{r.json()['id']}", STORY_DONE, w0)
+        # A finished run queues its own user stories (generateUserStories defaults to true); a
+        # second POST would be refused with 409. Ask only when the run did not queue them.
+        generation = run.get("userStoryGeneration") or {}
+        story_id = generation.get("userStoryId") if generation.get("status") == "queued" else None
+        if story_id is None:
+            r = api.call("POST", f"/api/v1/projects/{pid}/user-stories", json={"analysisRunId": run["id"]})
+            out["work_items_status"] = r.status_code
+            story_id = r.json()["id"] if r.status_code < 300 else None
+        if story_id:
+            story = wait(api, f"/api/v1/projects/{pid}/user-stories/{story_id}", STORY_DONE, w0)
             out["work_items_status"] = story.get("status")
             items = api.pages(f"/api/v1/projects/{pid}/work-items", 50)
         out["work_items_duration_s"] = round(time.time() - w0, 1)
@@ -222,6 +230,8 @@ def run_round(api: Api, out_dir: Path, wanted: set[str] | None, db: str | None, 
             raw = run_dataset(api, ds_dir, labels, db)
         except Exception as exc:  # one broken dataset must not stop the round
             raw = {"dataset": ds_dir.name, "error": f"{type(exc).__name__}: {exc}"}
+        if CLEANUP and raw.get("project_id"):
+            api.call("DELETE", f"/api/v1/projects/{raw['project_id']}")
         (out_dir / f"{ds_dir.name}.raw.json").write_text(json.dumps(raw, indent=1, default=str), encoding="utf-8")
         (out_dir / f"{ds_dir.name}.reference.json").write_text(
             json.dumps(scoring.reference_analysis(labels), indent=1), encoding="utf-8")
@@ -297,7 +307,11 @@ def main() -> int:
     ap.add_argument("--repeat", type=int, default=1,
                     help="run every dataset N times (results/<tag>/rep<i>/) and write the mean scores "
                          "plus variance.json / variance.md (mean ± spread) to results/<tag>/")
+    ap.add_argument("--cleanup", action="store_true",
+                    help="delete each dataset's project after scoring it (e.g. against staging)")
     args = ap.parse_args()
+    global CLEANUP
+    CLEANUP = args.cleanup
 
     out_dir = EVAL / "results" / args.tag
     wanted = set(args.datasets.split(",")) if args.datasets else None
