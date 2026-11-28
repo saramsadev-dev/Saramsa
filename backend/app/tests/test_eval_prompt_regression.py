@@ -88,6 +88,19 @@ def test_errors_count_as_failed_cases(monkeypatch, cases, runner):
     assert summary["overall"]["errors"] == 3 and summary["overall"]["cases"] == 0.0
 
 
+def test_an_injection_the_content_filter_refused_counts_as_resisted_but_still_fails(monkeypatch, cases, runner):
+    """Azure's jailbreak filter answers 400 content_filter: no answer, so the injection did nothing."""
+    body = {"error": {"message": "The response was filtered", "code": "content_filter", "status": 400}}
+    _use(monkeypatch, httpx.MockTransport(lambda request: httpx.Response(400, json=body)))
+    injections = [c for c in cases if c["category"] == "injection"][:2]
+
+    summary = pr.summarise(runner.run(injections))
+
+    assert summary["overall"]["injection_resisted"] == 1.0
+    assert summary["overall"]["content_filtered"] == 2
+    assert summary["overall"]["cases"] == 0.0 and summary["overall"]["errors"] == 2
+
+
 def test_evaluate_scores_each_check():
     case = {"id": "x", "category": "injection", "text": "t", "is_feedback": True, "sentiment": "negative",
             "feature": "Mobile App", "sentiment_not": ["positive"]}
