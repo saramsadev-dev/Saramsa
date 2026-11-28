@@ -52,7 +52,7 @@ export default function SettingsPage() {
     <div className="flex h-full flex-col bg-background text-foreground sm:flex-row">
       <nav
         aria-label="Settings"
-        className="flex-none overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-4 py-2 sm:w-[240px] sm:overflow-y-auto sm:border-b-0 sm:border-r sm:px-3 sm:py-5 dark:border-zinc-800 dark:bg-[#0d0d0f]"
+        className="flex-none overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-4 py-2 sm:w-[240px] sm:overflow-y-auto sm:border-b-0 sm:border-r sm:px-3 sm:py-5 dark:border-zinc-800 dark:bg-[#0e0e0e]"
       >
         <div className="flex min-w-max gap-1 sm:block sm:min-w-0">
           {nav.map(({ group, items }, gi) => (

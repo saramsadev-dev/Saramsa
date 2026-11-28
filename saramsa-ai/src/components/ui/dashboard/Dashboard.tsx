@@ -533,7 +533,7 @@ export function DashboardComponent({ initialProjectId, initialSelectedAnalysisId
   const tabClass = (on: boolean) =>
     `flex h-12 items-center text-sm transition ${
       on
-        ? 'text-zinc-900 shadow-[inset_0_-2px_0_#18181b] dark:text-zinc-50 dark:shadow-[inset_0_-2px_0_#fafafa]'
+        ? 'text-zinc-900 shadow-[inset_0_-2px_0_#181818] dark:text-zinc-50 dark:shadow-[inset_0_-2px_0_#fafafa]'
         : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
     }`;
 

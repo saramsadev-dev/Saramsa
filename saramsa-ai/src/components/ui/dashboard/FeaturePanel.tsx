@@ -60,7 +60,7 @@ export function FeaturePanel({ feature, workItems, onClose }: FeaturePanelProps)
         initial={{ x: '100%' }}
         animate={{ x: 0, transition: reduceMotion ? INSTANT : { duration: 0.45, ease: EASE_OUT } }}
         exit={{ x: '100%', transition: reduceMotion ? INSTANT : { duration: 0.28, ease: EASE_IN } }}
-        className="absolute inset-y-0 right-0 z-40 w-full overflow-y-auto border-l border-zinc-200 bg-white p-6 shadow-[-30px_0_80px_-20px_rgba(0,0,0,.18)] sm:w-[520px] dark:border-zinc-800 dark:bg-[#0f0f11] dark:shadow-[-30px_0_80px_-20px_rgba(0,0,0,.8)]"
+        className="absolute inset-y-0 right-0 z-40 w-full overflow-y-auto border-l border-zinc-200 bg-white p-6 shadow-[-30px_0_80px_-20px_rgba(0,0,0,.18)] sm:w-[520px] dark:border-zinc-800 dark:bg-[#101010] dark:shadow-[-30px_0_80px_-20px_rgba(0,0,0,.8)]"
       >
         <div className="flex items-center">
           <h2 id="feature-panel-title" className="text-lg font-medium text-zinc-900 dark:text-zinc-50">

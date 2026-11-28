@@ -167,7 +167,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             onClose={close}
             role="menu"
             aria-label={`Actions for ${project.name}`}
-            className="z-50 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+            className="z-50 w-36 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141414] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
           >
             {canManage && (
               <button
@@ -201,7 +201,7 @@ export function ProjectRow({ project, summary, first, onOpen, onEdit, onDelete }
             onClose={close}
             role="alertdialog"
             aria-label={`Delete ${project.name}?`}
-            className="z-50 w-72 rounded-xl bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+            className="z-50 w-72 rounded-xl bg-white p-4 text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141414] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
           >
             <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Delete {project.name}?</p>
             <p className="mt-1 text-xs text-zinc-500">Its feedback, analyses and work items are deleted too.</p>

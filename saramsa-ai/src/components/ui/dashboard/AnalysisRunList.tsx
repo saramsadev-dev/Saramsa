@@ -15,7 +15,7 @@ interface AnalysisRunListProps {
 
 export function AnalysisRunList({ entries, selectedId, isLoading, onSelect, onRename, onDelete, onCancel }: AnalysisRunListProps) {
   return (
-    <aside className="w-full shrink-0 border-b border-zinc-200 bg-zinc-50 px-2 py-4 md:h-full md:w-[248px] md:overflow-y-auto md:border-b-0 md:border-r dark:border-zinc-800 dark:bg-[#0d0d0f]">
+    <aside className="w-full shrink-0 border-b border-zinc-200 bg-zinc-50 px-2 py-4 md:h-full md:w-[248px] md:overflow-y-auto md:border-b-0 md:border-r dark:border-zinc-800 dark:bg-[#0e0e0e]">
       <div className="px-3 pb-2 text-xs text-zinc-500">Analyses</div>
       {isLoading && entries.length === 0 ? (
         <div className="space-y-1.5 px-1">

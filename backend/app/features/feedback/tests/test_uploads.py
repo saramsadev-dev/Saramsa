@@ -256,13 +256,13 @@ def test_csv_in_windows_encoding_decodes(client, project_setup, classifier_reply
 
 
 def test_xlsx_rows_keep_typed_attributes(client, project_setup, classifier_reply):
-    classifier_reply(["Feedback"], context=["Rating", "Score", "Submitted", "Plan Type"], taxonomy_seed_column="Plan Type")
+    classifier_reply(["Feedback"], context=["Rating", "Score", "Submitted", "Module"], taxonomy_seed_column="Module")
     content = xlsx_bytes(
         [
-            ["Feedback", "Rating", "Score", "Submitted", "Plan Type"],
-            [FEEDBACK[0], 5, 4.5, datetime(2026, 3, 1, 9, 30), "Pro"],
+            ["Feedback", "Rating", "Score", "Submitted", "Module"],
+            [FEEDBACK[0], 5, 4.5, datetime(2026, 3, 1, 9, 30), "Billing"],
             [FEEDBACK[1], 2.0, None, None, None],
-            [None, 3, 1.0, None, "Free"],
+            [None, 3, 1.0, None, "Reports"],
         ]
     )
 
@@ -271,12 +271,31 @@ def test_xlsx_rows_keep_typed_attributes(client, project_setup, classifier_reply
     assert resp.status_code == 201, resp.text
     dataset = resp.json()
     assert dataset["upload"]["format"] == "xlsx"
-    assert dataset["upload"]["categoryColumn"] == "Plan Type"
+    assert dataset["upload"]["categoryColumn"] == "Module"
     items = items_of(client, project_setup, dataset["id"])
     assert [(i["text"], i["attributes"]) for i in items] == [
-        (FEEDBACK[0], {"rating": 5, "score": 4.5, "submitted": "2026-03-01T09:30:00", "plan_type": "Pro"}),
+        (FEEDBACK[0], {"rating": 5, "score": 4.5, "submitted": "2026-03-01T09:30:00", "module": "Billing"}),
         (FEEDBACK[1], {"rating": 2}),
     ]
+
+
+@pytest.mark.parametrize(
+    ("column", "values"),
+    [("Priority", ["urgent", "low"]), ("Plan", ["Plus (Monthly)", "Free Trial"]), ("Category", ["High", "Low"])],
+)
+def test_a_segmenting_column_is_never_the_feature_column(client, project_setup, classifier_reply, column, values):
+    # The model sometimes names priority/plan/status as the "category" column; seeding features
+    # from it gives a dashboard of urgent/normal/high/low. It stays an attribute instead.
+    classifier_reply(["Feedback"], taxonomy_seed_column=column)
+    content = xlsx_bytes([["Feedback", column], [FEEDBACK[0], values[0]], [FEEDBACK[1], values[1]]])
+
+    resp = upload(client, project_setup, "tickets.xlsx", content)
+
+    assert resp.status_code == 201, resp.text
+    dataset = resp.json()
+    assert dataset["upload"]["categoryColumn"] is None
+    key = column.lower()
+    assert [i["attributes"].get(key) for i in items_of(client, project_setup, dataset["id"])] == values
 
 
 def test_excel_content_with_a_csv_name_is_read_as_excel(client, project_setup, classifier_reply):

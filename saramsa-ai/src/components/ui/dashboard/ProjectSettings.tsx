@@ -79,7 +79,7 @@ export function ProjectSettings({ projectId, initialSection = 'general' }: { pro
     <div className="flex h-full min-h-0 flex-col md:flex-row">
       <nav
         aria-label="Project settings"
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-3 py-2 md:w-[220px] md:flex-col md:overflow-visible md:border-r md:border-b-0 md:py-5 dark:border-zinc-800 dark:bg-[#0d0d0f]"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-3 py-2 md:w-[220px] md:flex-col md:overflow-visible md:border-r md:border-b-0 md:py-5 dark:border-zinc-800 dark:bg-[#0e0e0e]"
       >
         {nav.map((n) => {
           const on = n.key === section;

@@ -154,7 +154,7 @@ function Pick<T extends string>({
           align="start"
           role="listbox"
           aria-label={label}
-          className="z-50 w-36 rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
+          className="z-50 w-36 rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141414] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800"
         >
           <div data-pick-menu onKeyDown={onMenuKey}>
             {options.map((o, i) => (
@@ -343,7 +343,7 @@ export function WorkItemDetail({ projectId, item, feature, canEdit, edited, rewr
       />
 
       {rewrite && (
-        <div className="mt-5 rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200 dark:bg-[#111113] dark:ring-zinc-800">
+        <div className="mt-5 rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200 dark:bg-[#121212] dark:ring-zinc-800">
           {rewrite.stage === 'result' ? (
             <>
               <div className="flex flex-wrap items-center gap-2 text-sm">

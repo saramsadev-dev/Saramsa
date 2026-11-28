@@ -25,7 +25,7 @@ export function runDisplayName(entry: AnalysisHistoryEntry, index = 0, totalCoun
 const menuItem =
   'block w-full px-3 py-1.5 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/80';
 const menuClass =
-  'z-50 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141416] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800';
+  'z-50 overflow-hidden rounded-lg bg-white py-1 text-sm shadow-[0_12px_32px_-8px_rgba(0,0,0,.18)] ring-1 ring-zinc-200 dark:bg-[#141414] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,.7)] dark:ring-zinc-800';
 
 export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, onCancel, index, totalCount }: AnalysisRunItemProps) {
   const isRunning = entry.status === 'analyzing';
@@ -72,7 +72,7 @@ export function AnalysisRunItem({ entry, isActive, onClick, onRename, onDelete, 
   return (
     <div
       className={`group relative rounded-lg transition ${
-        isActive ? 'bg-zinc-900/[0.06] dark:bg-zinc-900' : 'hover:bg-zinc-900/[0.03] dark:hover:bg-[#141416]'
+        isActive ? 'bg-zinc-900/[0.06] dark:bg-zinc-900' : 'hover:bg-zinc-900/[0.03] dark:hover:bg-[#141414]'
       }`}
     >
       {editing ? (

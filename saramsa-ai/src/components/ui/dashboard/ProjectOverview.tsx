@@ -78,7 +78,7 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
       </div>
 
       <div className={`mt-4 overflow-hidden ${card}`}>
-        <div className="grid grid-cols-[1fr_70px_56px] gap-4 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-500 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:bg-[#0d0d0f]">
+        <div className="grid grid-cols-[1fr_70px_56px] gap-4 bg-zinc-50 px-4 py-2.5 text-xs text-zinc-500 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:bg-[#0e0e0e]">
           <div>Feature</div>
           <div className="text-right">Mentions</div>
           <div className="hidden md:block">Sentiment</div>
@@ -94,7 +94,7 @@ export function ProjectOverview({ analysis, workItems, comments, onFeatureClick 
               type="button"
               key={f.featureId}
               onClick={() => onFeatureClick(f)}
-              className="grid w-full grid-cols-[1fr_70px_56px] items-center gap-4 border-t border-zinc-200 px-4 py-3 text-left transition hover:bg-zinc-50 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:border-zinc-800/70 dark:hover:bg-[#111113]"
+              className="grid w-full grid-cols-[1fr_70px_56px] items-center gap-4 border-t border-zinc-200 px-4 py-3 text-left transition hover:bg-zinc-50 sm:px-5 md:grid-cols-[1fr_90px_minmax(120px,260px)_70px] dark:border-zinc-800/70 dark:hover:bg-[#121212]"
             >
               <span className="truncate text-sm text-zinc-900 dark:text-zinc-100">{f.name}</span>
               <span className={`${mono} text-right text-sm text-zinc-600 dark:text-zinc-300`}>{fmt(f.comment_count)}</span>

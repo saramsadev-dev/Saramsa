@@ -3,7 +3,8 @@
 One model call per file labels every column: ``primary_text`` (end-user feedback prose; there
 may be several, joined per row), ``context`` (who/what/when: plan, platform, rating...: kept as
 item attributes) or ``noise`` (ids, internal notes: dropped). It may also name the column that
-already labels each row's feature or category.
+already labels each row's feature or category; a column that only segments the feedback
+(priority, plan, status, rating, channel...) is never accepted as that, whatever the model says.
 
 There is no fallback guess: a length-based heuristic can't tell customer feedback from agent
 notes, and a wrong column would produce a plausible but wrong analysis. A failed call fails the
@@ -24,6 +25,37 @@ logger = logging.getLogger(__name__)
 
 TASK_TYPE = "column_classification"
 SAMPLE_ROWS = 10
+
+# A taxonomy seed column names the part of the product each row is about. Columns that segment
+# feedback instead (who sent it, how urgent it is, which plan, where it came from) make useless
+# "features" such as urgent/normal/high/low, so they are rejected by name and by value.
+_NOT_A_TAXONOMY_WORDS = frozenset(
+    "priority priorities severity urgency status state stage plan plans tier subscription pricing "
+    "rating ratings score nps csat sentiment channel source platform device os browser version "
+    "persona role segment region country locale language team assignee agent owner customer "
+    "date time id".split()
+)
+_LEVEL_VALUES = frozenset(
+    "low medium med high urgent critical normal minor major blocker trivial none p0 p1 p2 p3 p4 p5 "
+    "open closed pending resolved new solved on-hold yes no true false".split()
+)
+
+
+def _words(name: str) -> set[str]:
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", name)
+    return {w.lower() for w in re.split(r"[^A-Za-z0-9]+", spaced) if w}
+
+
+def _usable_seed(column: str, rows: list[dict[str, Any]]) -> bool:
+    """False for a segmenting column (priority, plan, status, rating...) or one whose sampled
+    values are all levels/statuses/numbers rather than product-area labels."""
+    if _words(column) & _NOT_A_TAXONOMY_WORDS:
+        return False
+    values = {" ".join(str(r.get(column)).split()).lower() for r in rows if r.get(column) not in (None, "")}
+    if values and all(v in _LEVEL_VALUES or re.fullmatch(r"[\d.,%/ -]+", v) for v in values):
+        return False
+    return True
+
 
 _SYSTEM = "You classify spreadsheet columns. You always return a single valid JSON object and nothing else."
 
@@ -88,8 +120,10 @@ Classify every column into exactly ONE of three buckets:
    agent-authored notes that aren't customer feedback (e.g. "Work notes").
 
 Also identify the single column that best represents a pre-existing feature /
-category / topic label (e.g. "feature_area", "category", "topic", "module").
-Return its name in "taxonomy_seed_column", or null if no column qualifies.
+category / topic label (e.g. "feature_area", "category", "topic", "module"): one that names
+the PART OF THE PRODUCT each row is about. Priority, severity, status, plan, tier, rating,
+score, channel, platform, region and other segmenting columns are context, never the
+taxonomy seed. Return its name in "taxonomy_seed_column", or null if no column qualifies.
 
 Respond with a single JSON object, no prose:
 
@@ -143,10 +177,17 @@ def classify_columns(headers: list[str], rows: list[dict[str, Any]], *, context:
     taken = set(text_columns)
     context_columns = [c for c in _names(answer.get("context")) if c in valid and c not in taken]
     category = answer.get("taxonomy_seed_column")
+    if not (isinstance(category, str) and category in valid):
+        category = None
+    elif not _usable_seed(category, sample):
+        logger.info("Ignoring a segmenting column as the taxonomy seed", extra={"column": category})
+        if category not in taken:
+            context_columns.append(category)
+        category = None
     return Classification(
         text_columns=text_columns,
         context_columns=list(dict.fromkeys(context_columns)),
-        category_column=category if isinstance(category, str) and category in valid else None,
+        category_column=category,
     )
 
 

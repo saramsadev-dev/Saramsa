@@ -386,3 +386,41 @@ body::before {
     transform: translateX(300%);
   }
 }
+
+/*
+ * Saramsa palette for the zinc scale.
+ *
+ * Components use Tailwind's zinc greys directly (bg-zinc-50, text-zinc-500, dark:bg-zinc-900, ...).
+ * Stock zinc is a cool, slightly blue grey; the Saramsa tokens above are warm greys in light mode
+ * and pure neutral greys in dark mode. Re-tinting the scale here keeps every component on the
+ * brand palette without touching class names. Each step keeps stock zinc's lightness, so the
+ * contrast the components were designed with is unchanged; only the tint moves.
+ * Unlayered, so it overrides Tailwind's theme-layer zinc variables.
+ */
+:root {
+  --color-zinc-50: hsl(28 18% 98%);
+  --color-zinc-100: hsl(25 14% 95.5%);
+  --color-zinc-200: hsl(25 14% 90%);
+  --color-zinc-300: hsl(25 12% 83.5%);
+  --color-zinc-400: hsl(22 8% 64%);
+  --color-zinc-500: hsl(20 7% 45%);
+  --color-zinc-600: hsl(20 8% 33.5%);
+  --color-zinc-700: hsl(20 9% 25.5%);
+  --color-zinc-800: hsl(20 10% 15.5%);
+  --color-zinc-900: hsl(20 12% 9.5%);
+  --color-zinc-950: hsl(20 12% 4.5%);
+}
+
+.dark {
+  --color-zinc-50: hsl(0 0% 98%);
+  --color-zinc-100: hsl(0 0% 95.5%);
+  --color-zinc-200: hsl(0 0% 90%);
+  --color-zinc-300: hsl(0 0% 83.5%);
+  --color-zinc-400: hsl(0 0% 64%);
+  --color-zinc-500: hsl(0 0% 45%);
+  --color-zinc-600: hsl(0 0% 33.5%);
+  --color-zinc-700: hsl(0 0% 25.5%);
+  --color-zinc-800: hsl(0 0% 15.5%);
+  --color-zinc-900: hsl(0 0% 9.5%);
+  --color-zinc-950: hsl(0 0% 4.5%);
+}

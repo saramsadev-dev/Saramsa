@@ -379,7 +379,7 @@ function InvitePane({ workspaceId, onInvited }: { workspaceId: string; onInvited
   };
 
   return (
-    <aside className="self-start rounded-2xl bg-white p-5 ring-1 ring-zinc-200 dark:bg-[#0f0f11] dark:ring-zinc-800">
+    <aside className="self-start rounded-2xl bg-white p-5 ring-1 ring-zinc-200 dark:bg-[#101010] dark:ring-zinc-800">
       <div className="text-[15px] font-medium text-zinc-900 dark:text-zinc-50">Invite people</div>
       <div
         onClick={() => inputRef.current?.focus()}
