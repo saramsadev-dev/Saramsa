@@ -49,8 +49,8 @@ export class Api {
     return this.ok('create project', this.http.post('projects', { headers: this.headers(), data: { name } }));
   }
 
-  /** Upload feedback.csv, analyse it and generate work items (jobs run inline, so each call
-   * returns once its work is done). */
+  /** Upload feedback.csv and analyse it; the run generates its user stories (jobs run inline, so
+   * each call returns once its work is done). */
   async analysedProject(name = uniqueName('Analysed')): Promise<{ id: string; name: string; runId: string }> {
     const project = await this.createProject(name);
     const dataset = await this.ok<{ id: string }>(
@@ -60,14 +60,17 @@ export class Api {
         multipart: { file: { name: 'feedback.csv', mimeType: 'text/csv', buffer: fs.readFileSync(FEEDBACK_CSV) } },
       }),
     );
-    const run = await this.ok<{ id: string; status: string }>(
+    const run = await this.ok<{ id: string; status: string; userStoryGeneration: { status: string; userStoryId: string | null } | null }>(
       'start analysis',
       this.http.post(`projects/${project.id}/analysis-runs`, { headers: this.headers(), data: { datasetId: dataset.id } }),
     );
     expect(run.status).toBe('completed');
+    // A finished run queues its own user-story generation (generateUserStories defaults to true);
+    // asking again with POST /user-stories would add a second, identical set of stories.
+    expect(run.userStoryGeneration?.status, JSON.stringify(run.userStoryGeneration)).toBe('queued');
     const story = await this.ok<{ status: string }>(
       'generate work items',
-      this.http.post(`projects/${project.id}/user-stories`, { headers: this.headers(), data: { analysisRunId: run.id } }),
+      this.http.get(`projects/${project.id}/user-stories/${run.userStoryGeneration!.userStoryId}`, { headers: this.headers() }),
     );
     expect(story.status).toBe('completed');
     return { ...project, runId: run.id };

@@ -114,7 +114,7 @@ test.describe('user stories review', () => {
     await expect(page.getByRole('tab', { name: 'Removed 1' })).toBeVisible();
     await page.getByRole('tab', { name: 'Removed 1' }).click();
     await expect(page.getByText('Removed: Not relevant.')).toBeVisible();
-    await page.getByRole('button', { name: 'Put back' }).click();
+    await page.locator('[data-detail-footer]').getByRole('button', { name: 'Put back', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Removed 0' })).toBeVisible();
     await expect(page.getByRole('tab', { name: `To send ${total}` })).toBeVisible();
   });

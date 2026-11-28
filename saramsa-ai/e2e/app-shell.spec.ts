@@ -50,11 +50,18 @@ test('settings open on a project with no analysis yet', { tag: '@branch-fixes' }
   await page.goto(`/projects/${project.id}/dashboard/`);
   await expect(page.getByRole('heading', { name: 'Feedback Upload' })).toBeVisible();
 
+  // The shortcut opens the Feedback sources section, and a reload keeps it.
   await page.getByRole('button', { name: 'Add a feedback source in Settings' }).click();
-  await expect(page).toHaveURL(/[?&]tab=settings/);
+  await expect(page).toHaveURL(/[?&]tab=settings&section=sources/);
   await expect(page.getByRole('navigation', { name: 'Project settings' })).toBeVisible();
-
+  await expect(page.getByRole('heading', { name: 'Feedback sources', level: 2 })).toBeVisible();
   await page.reload();
+  await expect(page.getByRole('heading', { name: 'Feedback sources', level: 2 })).toBeVisible();
+
+  // The sidebar gear opens Settings on General.
+  await page.goto(`/projects/${project.id}/dashboard/`);
+  await page.getByRole('button', { name: 'Project settings' }).click();
+  await expect(page).toHaveURL(/[?&]tab=settings/);
   await expectSettingsAndMembers(page, project.name);
 });
 

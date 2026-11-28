@@ -33,16 +33,18 @@ test('create a project, upload feedback, read the analysis and get work items', 
   await expect(page.getByText(`${NOT_FEEDBACK_ROWS} skipped as not feedback`)).toBeVisible();
   await expect(page.getByRole('img', { name: 'Overall sentiment' })).toContainText(new RegExp(`^${COMMENTS}\\s*comments$`));
   for (const [feature, mentions] of [['Performance', 4], ['Pricing', 3], ['Login', 2], ['Dark Mode', 1]] as const) {
-    await expect(page.getByRole('button', { name: new RegExp(`^${feature} ${mentions} \\d+%$`) })).toBeVisible();
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Show details of ${feature}`, exact: true }) });
+    await expect(row).toContainText(`${feature}(${mentions})`);
   }
 
-  // A feature opens its panel with the comments behind it.
-  await page.getByRole('button', { name: /^Performance 4 / }).click();
-  const panel = page.getByRole('dialog', { name: 'Performance' });
-  await expect(panel).toContainText('4 mentions · 4 negative · 0 positive');
-  await expect(panel).toContainText('The app crashes every time I open the reports page');
-  await panel.getByRole('button', { name: 'Close' }).click();
-  await expect(panel).toBeHidden();
+  // A feature row expands to the comments behind it.
+  await page.getByRole('button', { name: 'Show details of Performance', exact: true }).click();
+  const negative = page.getByRole('region', { name: 'Negative comments on Performance' });
+  await expect(negative.getByRole('heading', { name: 'Negative (4)' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Positive comments on Performance' }).getByRole('heading', { name: 'Positive (0)' })).toBeVisible();
+  await expect(negative).toContainText('The app crashes every time I open the reports page');
+  await page.getByRole('button', { name: 'Hide details of Performance', exact: true }).click();
+  await expect(negative).toBeHidden();
 
   // User stories are generated after the analysis without being asked.
   // The shell's Insights | User stories switch (tabs or buttons, whichever the shell renders).
