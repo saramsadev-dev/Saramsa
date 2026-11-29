@@ -42,7 +42,7 @@ param appEnv = [
   // FRONTEND_BASE_URL and CORS_ORIGINS come from frontendBaseUrl / corsOrigins above (main.bicep).
   { name: 'AZURE_OPENAI_ENDPOINT', value: 'https://testingresource-resource.cognitiveservices.azure.com/' } // Saramsa-Credits Azure OpenAI (testingresource-resource, East US 2)
   { name: 'AZURE_OPENAI_API_VERSION', value: '2025-04-01-preview' }
-  { name: 'AZURE_OPENAI_DEPLOYMENT', value: 'gpt-4.1-mini' }
+  { name: 'AZURE_OPENAI_DEPLOYMENT', value: 'gpt-6-luna' }
   { name: 'PII_MASKING_ENABLED', value: 'false' }
 ]
 

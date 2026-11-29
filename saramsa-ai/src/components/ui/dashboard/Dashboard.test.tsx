@@ -273,4 +273,29 @@ describe('Dashboard with an analysis', () => {
     expect(screen.getByText(/You can leave this page/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
+
+  test('does not show empty results while the selected run is still running', async () => {
+    const active = run({ status: 'running', completedAt: null, results: null,
+      progress: { itemsTotal: 101, itemsClassified: 80, itemsFailed: 0, batchesTotal: 5, batchesDone: 4, batchesFailed: 0 } });
+    runs = [run()]; // The history and detail requests can complete at different times.
+    apiRequest.mockImplementation(async (method: string, url: string) => {
+      if (method === 'get' && url.endsWith('/analysis-runs/run-1')) return { data: active };
+      return { data: { items: runs, total: runs.length } };
+    });
+    renderDashboard();
+    expect(await screen.findByText(/80 \/ 101 comments/)).toBeInTheDocument();
+    expect(screen.queryByTestId('insights')).toBeNull();
+    expect(screen.queryByText('No comment in this analysis could be analysed.')).toBeNull();
+  });
+
+  test('keeps a loading message when a completed run has not returned results yet', async () => {
+    runs = [run({ results: null })];
+    apiRequest.mockImplementation(async (method: string, url: string) => {
+      if (method === 'get' && url.endsWith('/analysis-runs/run-1')) return { data: runs[0] };
+      return { data: { items: runs, total: runs.length } };
+    });
+    renderDashboard();
+    expect(await screen.findByText('Loading analysis…')).toBeInTheDocument();
+    expect(screen.queryByTestId('insights')).toBeNull();
+  });
 });

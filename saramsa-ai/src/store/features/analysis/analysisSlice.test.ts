@@ -19,6 +19,7 @@ import analysisReducer, {
   retriggerAnalysis,
   resumeInFlightTask,
   ingestFile,
+  startAnalysisRun,
   clearAnalysisData,
   clearError,
   selectIsGeneratingWorkItems,
@@ -398,6 +399,18 @@ describe('analysisSlice polling thunks', () => {
     expect(res.payload.id).toBe('run-1')
     expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/feedback-uploads', expect.any(FormData), true, true)
     expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/analysis-runs', { datasetId: 'ds-1' })
+  })
+
+  test('re-analyzing preserves all source datasets and asks to rediscover features', async () => {
+    route([
+      ['post /projects/p1/analysis-runs', { data: run({ status: 'queued', results: null }) }],
+      ['get /projects/p1/analysis-runs/run-1', { data: run() }],
+    ])
+    const store = makeStore()
+    const pending = store.dispatch(startAnalysisRun({ projectId: 'p1', datasetIds: ['ds-1', 'ds-2'], rediscoverFeatures: true }) as any)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect((await pending).type).toContain('/fulfilled')
+    expect(apiRequest).toHaveBeenCalledWith('post', '/projects/p1/analysis-runs', { datasetIds: ['ds-1', 'ds-2'], rediscoverFeatures: true })
   })
 
   test('resumeInFlightTask polls an existing run to completion + selects it', async () => {

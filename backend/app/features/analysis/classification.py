@@ -19,7 +19,7 @@ import re
 import time
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.core.config import get_settings
@@ -35,6 +35,25 @@ _DELIMITER = re.compile(r'["“”]{3,}')
 #: A Markdown code fence around the JSON answer (JSON mode rarely adds one; when it does, the
 #: answer is still the model's).
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
+
+# Only exclude unmistakable, short system or acknowledgement messages without
+# further review. In particular, an unfamiliar product feature is not noise.
+_BARE_NOISE = re.compile(
+    r"^(?:hi|hello|hey|thanks|thank you|thx|ty|ok|okay|lol|\+1|n/?a|none|no comment|test|[-_=*]+)[.!?\s]*$",
+    re.IGNORECASE,
+)
+_SYSTEM_NOISE = re.compile(
+    r"^(?:.{1,80}\s+(?:joined|left) the (?:channel|conversation)|"
+    r"(?:we(?:'ve| have) received your (?:ticket|request|message))(?:\s+and\s+.{1,160})?|"
+    r"(?:automatic reply|out of office)(?:\s*[:.\-].{0,160})?)[.!?\s]*$",
+    re.IGNORECASE,
+)
+
+
+def clearly_not_feedback(text: str) -> bool:
+    """Recognize a narrow set of unambiguous noise; default to retaining text."""
+    value = ' '.join(text.split())
+    return bool(_BARE_NOISE.fullmatch(value) or _SYSTEM_NOISE.fullmatch(value))
 
 def _norm(value: Any) -> str:
     return " ".join(str(value).lower().split())
@@ -197,7 +216,25 @@ class Classifier:
                     time.sleep(settings.analysis_retry_backoff_seconds * 2**attempt)
                     continue
                 raise
-            return self.parse(result.text)
+            classified = self.parse(result.text)
+            if classified.is_feedback or clearly_not_feedback(text):
+                return classified
+            # A false skip hides the text from every result and User story. Ask once
+            # more for a classification in the context of customer feedback; if that
+            # fails or still says no, retain the original as feedback for review.
+            messages = self.messages(text)
+            messages[0]['content'] += (
+                '\nThis text may be customer feedback even if it does not match the available feature categories. '
+                'Classify its actual sentiment and any genuinely relevant categories. When unsure, retain it as feedback.'
+            )
+            try:
+                retry = complete(messages, context=self.context, json_mode=True,
+                                 reasoning_effort=settings.analysis_reasoning_effort or None,
+                                 timeout=settings.analysis_classify_timeout_seconds)
+                classified = self.parse(retry.text)
+            except LlmError:
+                logger.warning('Could not recheck a possible false non-feedback classification')
+            return replace(classified, is_feedback=True)
         raise AssertionError("unreachable")
 
     def classify_batch(self, batch_index: int, items: Sequence[WorkItem]) -> BatchOutcome:

@@ -271,7 +271,7 @@ function waitForRun(
         if (run.status === 'failed') {
           stop();
           reject(new Error(run.error || 'Analysis failed'));
-        } else if (!isRunActive(run.status)) {
+        } else if (!isRunActive(run.status) && (run.status === 'cancelled' || run.results !== null)) {
           stop();
           resolve(run);
         } else if (pollCount >= MAX_POLLS) {
@@ -810,12 +810,13 @@ export const clearError = (_params?: any) => clearErrorAction();
  * as soon as the run exists, so it can be cancelled while it runs.
  */
 async function startRunAndWait(
-  args: { projectId: string; datasetId: string; name?: string; placeholderId?: string },
+  args: { projectId: string; datasetId?: string; datasetIds?: string[]; name?: string; placeholderId?: string; rediscoverFeatures?: boolean },
   dispatch: any,
   signal?: AbortSignal,
 ): Promise<AnalysisRun> {
-  const body: Record<string, unknown> = { datasetId: args.datasetId };
+  const body: Record<string, unknown> = args.datasetIds?.length ? { datasetIds: args.datasetIds } : { datasetId: args.datasetId };
   if (args.name) body.name = args.name;
+  if (args.rediscoverFeatures) body.rediscoverFeatures = true;
   const response = await apiRequest('post', endpoints.analysisRuns.create(args.projectId), body);
   const started = response.data as AnalysisRun;
   notifyAnalysisStarted();
@@ -978,7 +979,7 @@ export const resumeInFlightTask = createAsyncThunk<
  */
 export const startAnalysisRun = createAsyncThunk<
   AnalysisRunOutcome,
-  { projectId: string; datasetId: string; name?: string; placeholderId?: string },
+  { projectId: string; datasetId?: string; datasetIds?: string[]; name?: string; placeholderId?: string; rediscoverFeatures?: boolean },
   { rejectValue: string }
 >('analysis/startAnalysisRun', async (args, { dispatch, rejectWithValue, getState, signal }) => {
   try {
@@ -996,9 +997,9 @@ export const startAnalysisRun = createAsyncThunk<
  */
 export const ingestFile = createAsyncThunk<
   AnalysisRunOutcome,
-  { file: File; projectId?: string; placeholderId?: string },
+  { file: File; projectId?: string; placeholderId?: string; rediscoverFeatures?: boolean },
   { rejectValue: string; rejectedMeta: ApiErrorMeta }
->('analysis/ingestFile', async ({ file, projectId, placeholderId }, { dispatch, rejectWithValue, getState, signal }) => {
+>('analysis/ingestFile', async ({ file, projectId, placeholderId, rediscoverFeatures }, { dispatch, rejectWithValue, getState, signal }) => {
   try {
     const pid = projectIdFrom(getState, projectId);
     const form = new FormData();
@@ -1007,7 +1008,7 @@ export const ingestFile = createAsyncThunk<
     const upload = await apiRequest('post', endpoints.feedback.uploads(pid), form, true, true);
     const dataset = upload.data as FeedbackDataset;
 
-    const run = await startRunAndWait({ projectId: pid, datasetId: dataset.id, placeholderId }, dispatch, signal);
+    const run = await startRunAndWait({ projectId: pid, datasetId: dataset.id, placeholderId, rediscoverFeatures }, dispatch, signal);
     await refreshAndSelect(run, dispatch, getState);
     return toOutcome(run);
   } catch (err: any) {
