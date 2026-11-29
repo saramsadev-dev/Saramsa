@@ -233,8 +233,10 @@ class Classifier:
                                  timeout=settings.analysis_classify_timeout_seconds)
                 rechecked = self.parse(retry.text)
                 # An explicit opinion conflicts with a non-feedback verdict; keep it.
-                if not rechecked.is_feedback and classified.sentiment in ('positive', 'negative'):
-                    return replace(classified, is_feedback=True)
+                if not rechecked.is_feedback and (classified.sentiment in ('positive', 'negative') or
+                                                 rechecked.sentiment in ('positive', 'negative')):
+                    return replace(rechecked if rechecked.sentiment in ('positive', 'negative') else classified,
+                                   is_feedback=True)
                 return rechecked
             except LlmError:
                 logger.warning('Could not recheck a possible false non-feedback classification')

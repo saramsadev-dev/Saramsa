@@ -184,3 +184,15 @@ def test_conflicting_explicit_opinion_is_retained(monkeypatch):
     ])
     monkeypatch.setattr(classification, 'complete', lambda *args, **kwargs: next(answers))
     assert _classifier().classify('Good entertainment').is_feedback is True
+
+
+def test_opinion_in_recheck_is_retained_even_when_flag_conflicts(monkeypatch):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    answers = iter([
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'neutral', 'matched': []})),
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'positive', 'matched': []})),
+    ])
+    monkeypatch.setattr(classification, 'complete', lambda *args, **kwargs: next(answers))
+    result = _classifier().classify('The service was excellent.')
+    assert result.is_feedback is True and result.sentiment == 'positive'
