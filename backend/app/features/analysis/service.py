@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session
 
 from app.core import log_context
 from app.core.config import get_settings
+from app.features.analysis.gaps import review_gaps
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from app.features.analysis import narration
@@ -603,6 +604,7 @@ def _pipeline(session: Session, run: AnalysisRun) -> None:
     narration.apply(
         results, narration.narrate(template, results, evidence, attributes, context=context(narration.TASK_TYPE))
     )
+    results["gap_review"] = review_gaps(records, taxonomy.features, context("analysis_gap_review"))
     finish_keywords(results)
     results["domain"] = taxonomy.domain
     _finish(session, run.id, "partial" if failed else "completed", results=results)

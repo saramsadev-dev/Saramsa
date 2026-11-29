@@ -333,6 +333,7 @@ HANDLERS: dict[str, Callable[[str, str], dict[str, Any]]] = {
     "column_classification": column_classification,
     "taxonomy_discovery": taxonomy_discovery,
     "analysis_classification": analysis_classification,
+    "analysis_gap_review": lambda system, user: {"topics": []},
     "analysis_narration": analysis_narration,
     "work_item_generation": work_item_generation,
     "work_item_merge": work_item_merge,

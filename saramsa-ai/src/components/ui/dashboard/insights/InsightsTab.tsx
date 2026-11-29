@@ -60,6 +60,15 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
           {' '}· These comments still count in overall sentiment.
         </div>
       )}
+      {!!run.results?.gapReview?.total && <details className="rounded-lg border p-4">
+        <summary className="cursor-pointer">Suggested topics from unmatched feedback</summary>
+        <p className="my-2 text-sm text-muted-foreground">{run.results.gapReview.reviewed} of {run.results.gapReview.total} unmatched comments reviewed.</p>
+        {run.results.gapReview.topics.length === 0 && <p>No supported suggestions available.</p>}
+        {run.results.gapReview.topics.map((topic, index) => <div key={index} className="mt-3">
+          <strong>{topic.name}</strong>
+          {Object.entries(topic.evidence).map(([id, quote]) => <blockquote key={id} className="ml-3 border-l pl-3">{quote}</blockquote>)}
+        </div>)}
+      </details>}
       {activeReview && <ReviewComments key={`${run.id}-${activeReview}`} projectId={projectId} runId={run.id} mode={activeReview} onClose={() => setReview(null)} />}
       {onRediscover && (unmapped > 0 || totals.notFeedback > 0) && <p className="text-sm text-muted-foreground">
         <button type="button" disabled={rediscoverDisabled} onClick={onRediscover} className="underline underline-offset-2 hover:text-foreground disabled:opacity-50">Re-analyze with newly discovered features</button>

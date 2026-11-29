@@ -130,7 +130,19 @@ class KeywordCounts(ApiModel):
     negative: list[WordCount] = Field(default_factory=list)
 
 
+class GapTopic(ApiModel):
+    name: str
+    evidence: dict[str, str]
+
+
+class GapReview(ApiModel):
+    reviewed: int
+    total: int
+    topics: list[GapTopic]
+
+
 class RunResults(ApiModel):
+    gap_review: GapReview | None = None
     totals: Totals
     overall: SentimentShares
     features: list[FeatureResult]
