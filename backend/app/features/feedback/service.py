@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
-from app.features.billing import QuotaKind, check_quota
+from app.features.billing import QuotaKind, check_quota, check_token_budget
 from app.features.feedback import columns, parsing, pii
 from app.features.feedback import repository as repo
 from app.features.feedback.columns import ItemDraft
@@ -172,7 +172,6 @@ def upload_file(
     content = _read_limited(stream)
     if fmt == 'pdf' and get_settings().environment == 'staging':
         from app.features.feedback import pdf_automatic
-        from app.features.billing.quota import check_token_budget
         parsed = parsing.ParsedFile(lines=pdf_automatic.parse_automatic(content, context=UsageContext(
             task_type='pdf_segmentation', workspace_id=ctx.workspace_id, project_id=ctx.id, user_id=ctx.user.id),
             budget_check=lambda needed: check_token_budget(session, ctx.workspace_id, needed, work='PDF import')))
