@@ -15,8 +15,8 @@
 # which makes every query fail. Linking against Debian's libpq avoids it.
 #
 # Build:  docker build -f Dockerfile.backend -t saramsa-backend .
-# The legacy App Service workflows still use Dockerfile.api / Dockerfile.worker / Dockerfile.api-base
-# (Docker Hub) until the cutover; the Container Apps pipeline only builds this file.
+# Dockerfile.api / Dockerfile.worker / Dockerfile.api-base belonged to the removed App Service
+# workflows; the pipeline only builds this file.
 
 # TODO(security): pin by digest (python:3.11-slim@sha256:...) and let Dependabot/Renovate bump it;
 # both stages must use the same image (the virtualenv links to its interpreter).

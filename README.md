@@ -62,6 +62,4 @@ backend digest to production after approval, with the production frontend on Ver
 (`promote.yml`); `rollback.yml` redeploys an earlier release. Migrations run as a separate
 Container Apps job before the apps roll.
 
-Until the cutover, `master` still deploys to App Service through the legacy workflows
-`legacy-appservice-api.yml` (`Dockerfile.api`, `backend/startup.sh`: migrate, then gunicorn) and
-`legacy-appservice-worker.yml` (`Dockerfile.worker`, `python -m app.worker`).
+Nothing deploys from `master`: the legacy App Service workflows were removed.

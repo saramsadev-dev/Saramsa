@@ -283,7 +283,8 @@ jobs:
       # migration that ran is expand-only (Migration safety check), so the old code runs on it.
       - name: Revert API + worker to the previous release
         id: revert
-        if: failure() && steps.roll_api.outcome != 'skipped' && steps.backend_ok.outcome != 'success'
+        # cancelled(): a cancelled run or the job timeout must not leave a half-rolled environment.
+        if: (failure() || cancelled()) && steps.roll_api.outcome != 'skipped' && steps.backend_ok.outcome != 'success'
         env:
           PREV_API: ${{ steps.prev.outputs.api_image }}
           PREV_WORKER: ${{ steps.prev.outputs.worker_image }}
@@ -321,7 +322,7 @@ jobs:
       # A failed web roll reverts the web app only: the backend is healthy and backward compatible,
       # so the previous web image keeps working against it.
       - name: Revert the web app to the previous release
-        if: failure() && steps.roll_web.outcome == 'failure' && steps.prev.outputs.web_image != ''
+        if: (failure() || cancelled()) && contains(fromJSON('["failure", "cancelled"]'), steps.roll_web.outcome) && steps.prev.outputs.web_image != ''
         env:
           PREV_WEB: ${{ steps.prev.outputs.web_image }}
           PREV_RELEASE: ${{ steps.prev.outputs.release }}

@@ -65,6 +65,24 @@ def test_migrate_waits_for_the_advisory_lock(empty_engine):
     assert "users" not in inspect(empty_engine).get_table_names()
 
 
+def test_migrate_runs_ddl_under_a_lock_timeout_and_resets_it(empty_engine, monkeypatch):
+    """DDL must give up instead of queueing behind a long transaction (and blocking the release
+    that is still serving); the session setting must not leak to the connection's next user."""
+    seen = {}
+
+    def fake_upgrade(cfg, target):
+        seen["during"] = cfg.attributes["connection"].execute(text("SHOW lock_timeout")).scalar()
+
+    monkeypatch.setattr("app.cli.command.upgrade", fake_upgrade)
+    monkeypatch.setenv("MIGRATION_DDL_LOCK_TIMEOUT", "7s")
+
+    migrate(engine=empty_engine, poll_interval=0.1)
+
+    assert seen["during"] == "7s"
+    with empty_engine.connect() as conn:  # the pooled connection migrate() just returned
+        assert conn.execute(text("SHOW lock_timeout")).scalar() == "0"
+
+
 # --- round trips with data -----------------------------------------------------------------------
 
 

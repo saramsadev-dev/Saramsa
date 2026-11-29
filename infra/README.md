@@ -15,4 +15,4 @@ worker app and the migration job. Setup, deploy commands and the release process
 (`saramsa-api-prod`, `saramsa-celery-prod-2`, resource group `saramsa`) and the old
 Static Web App frontend. They are exported snapshots, not what the pipeline deploys. They stay
 until the Container Apps cutover is complete (docs/deployment.md, "Django -> v1 cutover"), then
-they are deleted together with `.github/workflows/legacy-appservice-*.yml`.
+they are deleted (the App Service workflows that used this stack are already gone).
