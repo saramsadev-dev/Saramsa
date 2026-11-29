@@ -2,12 +2,38 @@
 
 from __future__ import annotations
 
+import uuid
 import pytest
 from sqlalchemy import text
 
 from app.features.analysis.tests.fixtures import FEEDBACK
 from app.features.workspaces.tests.fixtures import workspace_headers
 from app.jobs.runner import get_job
+from app.features.analysis import ExtractionInfo
+from app.features.work_items.generation.pipeline import build_themes, generate
+
+
+def test_unmapped_feedback_gets_small_separate_analyst_batches():
+    rows = [ExtractionInfo(uuid.uuid4(), f'Issue {i}', {}, 'negative' if i % 2 else 'positive', ()) for i in range(12)]
+    records, themes = build_themes(rows, [])
+    assert [len(theme.refs) for theme in themes] == [5, 5, 2]
+    assert all(theme.key == '__unmapped__' for theme in themes)
+    assert sorted(ref for theme in themes for ref in theme.refs) == sorted(records)
+    assert all(sum(theme.sentiment_counts.values()) == len(theme.refs) for theme in themes)
+
+
+def test_single_unmapped_positive_comment_is_still_reviewed_for_requests():
+    rows = [ExtractionInfo(uuid.uuid4(), 'I love this; please add exports', {}, 'positive', ())]
+    calls = []
+
+    def llm(prompt):
+        calls.append(prompt)
+        return {'work_items': []}
+
+    result = generate(rows, [], template='$comments', analyst_llm=llm, merge_llm=llm)
+    assert len(calls) == 1
+    assert 'please add exports' in calls[0]
+    assert result.items == []
 
 
 def _by_feature(items: list[dict]) -> dict:

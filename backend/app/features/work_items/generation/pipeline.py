@@ -35,6 +35,7 @@ from app.infrastructure.llm import CircuitOpenError, UsageContext, complete
 logger = logging.getLogger(__name__)
 
 ANALYST_CONCURRENCY = 8
+UNMAPPED_BATCH_SIZE = 5
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
 
 
@@ -74,6 +75,7 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
     themes = {f["key"]: Theme(key=f["key"], label=f.get("name") or f["key"], description=f.get("description") or "") for f in features}
     unmapped = Theme(key=UNMAPPED_KEY, label="Not about a known feature", description="Comments the analysis matched to no product feature.")
     records: dict[str, EvidenceRecord] = {}
+    unmapped_sentiments: dict[str, str] = {}
     for index, extraction in enumerate(extractions, start=1):
         if not (extraction.text or "").strip():
             continue  # the feedback item was deleted
@@ -89,13 +91,23 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
         for key, sentiment in targets:
             if key == UNMAPPED_KEY:
                 theme = unmapped
+                unmapped_sentiments[ref] = sentiment
             else:
                 theme = themes.setdefault(key, Theme(key=key, label=key, description=""))
             theme.refs.append(ref)
             theme.sentiment_counts[sentiment] = theme.sentiment_counts.get(sentiment, 0) + 1
     ordered = [t for t in themes.values() if t.refs]
-    if unmapped.refs:
-        ordered.append(unmapped)
+    # Unmatched feedback can contain many unrelated issues. Give each small batch its
+    # own analyst call instead of limiting the entire group to two proposed items.
+    # Keep the same sentinel key so saved items remain explicitly unassigned.
+    for start in range(0, len(unmapped.refs), UNMAPPED_BATCH_SIZE):
+        refs = unmapped.refs[start:start + UNMAPPED_BATCH_SIZE]
+        counts: dict[str, int] = {}
+        for ref in refs:
+            sentiment = unmapped_sentiments[ref]
+            counts[sentiment] = counts.get(sentiment, 0) + 1
+        ordered.append(Theme(key=UNMAPPED_KEY, label=unmapped.label, description=unmapped.description,
+                             refs=refs, sentiment_counts=counts))
     return records, ordered
 
 
@@ -109,7 +121,9 @@ def generate(
     evidence_llm: JsonLlm | None = None,
 ) -> PipelineResult:
     records, themes = build_themes(extractions, features)
-    jobs = [(t, [records[r] for r in t.refs]) for t in themes if analyst.qualifies(t)]
+    # A final one-comment batch may include a positively worded request; let the
+    # analyst see it rather than silently dropping it because of batching.
+    jobs = [(t, [records[r] for r in t.refs]) for t in themes if t.key == UNMAPPED_KEY or analyst.qualifies(t)]
 
     def run(job: tuple[Theme, list[EvidenceRecord]]) -> list[ProposedItem] | Exception:
         theme, theme_records = job

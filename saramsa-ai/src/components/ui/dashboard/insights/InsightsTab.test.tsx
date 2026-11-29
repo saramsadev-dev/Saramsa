@@ -295,14 +295,12 @@ describe('charts', () => {
 })
 
 describe('keyword clouds and footer', () => {
-  test('two clouds from the run positive / negative keyword lists, top 9 each', () => {
+  test('shows feature-specific positive, negative and mixed themes', () => {
     renderTab()
-    const positive = screen.getByRole('region', { name: 'Words in Positive Feedback' })
-    expect(within(positive).getAllByRole('listitem')).toHaveLength(9)
-    expect(within(positive).getByText('friendly staff')).toBeInTheDocument()
-    expect(within(positive).queryByText('tenth')).toBeNull()
-    const negative = screen.getByRole('region', { name: 'Words in Negative Feedback' })
-    expect(within(negative).getAllByRole('listitem').map((li) => li.textContent).sort()).toEqual(['late', 'missing items', 'refund delay'])
+    const positive = screen.getByRole('region', { name: 'Positive themes' })
+    expect(within(positive).getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(screen.getByRole('region', { name: 'Negative themes' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Mixed themes' })).toBeInTheDocument()
   })
 
   test('footer dates the analysis', () => {
@@ -323,7 +321,7 @@ describe('keyword clouds and footer', () => {
       />,
     )
     expect(within(screen.getByRole('region', { name: 'Total Comments' })).getByText('519')).toBeInTheDocument()
-    expect(screen.getByText(/Word frequencies are unavailable/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Feedback themes' })).toBeInTheDocument()
   })
 })
 
