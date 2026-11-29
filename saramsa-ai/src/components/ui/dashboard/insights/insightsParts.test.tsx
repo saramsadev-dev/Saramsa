@@ -86,25 +86,15 @@ describe('keyword clouds', () => {
     expect(words.indexOf(biggest)).toBe(4)
   })
 
-  test('the smallest words are at least 13px and 85% opaque', () => {
-    render(<KeywordClouds counts={{ positive: [{ text: 'fast', count: 3 }, { text: 'easy', count: 2 }, { text: 'cheap', count: 1 }], negative: [{ text: 'slow', count: 1 }] }} />)
-    for (const word of ['fast', 'easy', 'cheap', 'slow']) {
-      const el = screen.getByText(word)
-      expect(parseFloat(el.style.fontSize)).toBeGreaterThanOrEqual(13)
-      expect(parseFloat(el.style.opacity)).toBeGreaterThanOrEqual(0.85)
-    }
-  })
-
-  test('an empty list says so', () => {
-    render(<KeywordClouds counts={{ positive: [], negative: [{ text: 'slow', count: 1 }] }} />)
-    expect(screen.getByText('No positive keywords in this analysis')).toBeInTheDocument()
-  })
-
-  test('size follows actual record counts and old analyses do not show unsupported themes', () => {
+  test('size follows feature-specific sentiment counts', () => {
     const words = cloudWords([{ text: 'rare', count: 1 }, { text: 'common', count: 8 }])
     expect(words.find((w) => w.text === 'common')!.weight).toBeGreaterThan(words.find((w) => w.text === 'rare')!.weight)
-    render(<KeywordClouds counts={null} />)
-    expect(screen.getByText(/Word frequencies are unavailable/)).toBeInTheDocument()
+    const feature = { ...features[0], name: 'Checkout', sentiment_counts: { positive: 2, negative: 1, neutral: 0, mixed: 3 } }
+    render(<KeywordClouds features={[feature]} />)
+    expect(screen.getByRole('listitem', { name: 'Checkout, 2 feedback records' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Checkout, 1 feedback record' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Checkout, 3 feedback records' })).toBeInTheDocument()
+    expect(screen.getByText(/Unmatched comments are not shown/)).toBeInTheDocument()
   })
 })
 

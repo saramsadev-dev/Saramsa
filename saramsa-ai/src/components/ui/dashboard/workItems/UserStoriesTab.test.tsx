@@ -125,6 +125,12 @@ beforeEach(() => {
 });
 
 describe('UserStoriesTab', () => {
+  test('shows when the generation limit omitted proposed items', async () => {
+    api.listUserStories.mockResolvedValue({ items: [{ id: 's1', title: 'Finance review', status: 'completed', report: { cappedDropped: 29 } }], total: 1 });
+    renderTab();
+    expect(await screen.findByText(/Finance review: 29 proposed items were omitted by the generation limit/)).toBeInTheDocument();
+  });
+
   test('scopes to the selected analysis, with nothing ticked by default', async () => {
     renderTab();
     expect(await screen.findByRole('option', { name: /Fix refunds/ })).toBeInTheDocument();
