@@ -20,8 +20,6 @@ export interface InsightsTabProps {
   featureNames: Record<string, string>;
   /** Open the User stories tab with this work item selected. */
   onOpenUserStory: (workItemId: string) => void;
-  onRediscover?: () => void;
-  rediscoverDisabled?: boolean;
 }
 
 /** The run's totals; the UI-shape counts stand in while the run has no results. */
@@ -33,12 +31,13 @@ export function insightTotals(run: AnalysisRun, analysisData: AnalysisData): Ins
 }
 
 /** Insights of one analysis: summary tiles, feature sentiments, charts and keyword clouds. */
-export function InsightsTab({ projectId, run, analysisData, featureNames, onOpenUserStory, onRediscover, rediscoverDisabled }: InsightsTabProps) {
+export function InsightsTab({ projectId, run, analysisData, featureNames, onOpenUserStory }: InsightsTabProps) {
   const data = analysisData.analysisData;
   const features = useMemo(() => sortFeaturesByComments(data.features), [data.features]);
   const totals = insightTotals(run, analysisData);
   const [review, setReview] = useState<{ runId: string; mode: 'skipped' | 'unmapped' } | null>(null);
   const activeReview = review?.runId === run.id ? review.mode : null;
+  const gapReview = run.results?.gapReview;
   const unmapped = run.results?.totals.unmapped ?? 0;
 
   // The selection belongs to one run: switching analyses starts with none.
@@ -60,20 +59,29 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
           {' '}· These comments still count in overall sentiment.
         </div>
       )}
-      {!!run.results?.gapReview?.total && <details className="rounded-lg border p-4">
-        <summary className="cursor-pointer">Suggested topics from unmatched feedback</summary>
-        <p className="my-2 text-sm text-muted-foreground">{run.results.gapReview.reviewed} of {run.results.gapReview.total} unmatched comments reviewed.</p>
-        {run.results.gapReview.topics.length === 0 && <p>No supported suggestions available.</p>}
-        {run.results.gapReview.topics.map((topic, index) => <div key={index} className="mt-3">
-          <strong>{topic.name}</strong>
-          {Object.entries(topic.evidence).map(([id, quote]) => <blockquote key={id} className="ml-3 border-l pl-3">{quote}</blockquote>)}
-        </div>)}
-      </details>}
+      {gapReview && gapReview.total > 0 && (
+        <details className="rounded-lg border p-4">
+          <summary className="cursor-pointer">
+            {gapReview.mapped == null
+              ? 'Suggested topics from unmatched feedback'
+              : 'Automatic feature mapping'}
+          </summary>
+          <p className="my-2 text-sm text-muted-foreground">
+            {gapReview.mapped == null
+              ? `${gapReview.reviewed} of ${gapReview.total} unmatched comments reviewed.`
+              : `${gapReview.mapped} of ${gapReview.total} previously unmatched comments mapped to features.`}
+          </p>
+          {gapReview.topics.map((topic, index) => (
+            <div key={index} className="mt-3">
+              <strong>{topic.name}</strong>
+              {Object.entries(topic.evidence).map(([id, quote]) => (
+                <blockquote key={id} className="ml-3 border-l pl-3">{quote}</blockquote>
+              ))}
+            </div>
+          ))}
+        </details>
+      )}
       {activeReview && <ReviewComments key={`${run.id}-${activeReview}`} projectId={projectId} runId={run.id} mode={activeReview} onClose={() => setReview(null)} />}
-      {onRediscover && (unmapped > 0 || totals.notFeedback > 0) && <p className="text-sm text-muted-foreground">
-        <button type="button" disabled={rediscoverDisabled} onClick={onRediscover} className="underline underline-offset-2 hover:text-foreground disabled:opacity-50">Re-analyze with newly discovered features</button>
-        {' '}· Creates a new analysis and replaces the project's current features for future analyses; usage limits apply.
-      </p>}
       <FeatureSentimentList
         // Expanded rows and fetched comments belong to one run too.
         key={run.id}

@@ -136,6 +136,7 @@ class GapTopic(ApiModel):
 
 
 class GapReview(ApiModel):
+    mapped: int | None = None
     reviewed: int
     total: int
     topics: list[GapTopic]

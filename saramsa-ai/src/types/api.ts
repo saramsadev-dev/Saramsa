@@ -322,7 +322,7 @@ export type RunFeatureResult = {
 };
 
 export type RunResults = {
-  gapReview?: { reviewed: number; total: number; topics: Array<{ name: string; evidence: Record<string, string> }> } | null;
+  gapReview?: { mapped?: number | null; reviewed: number; total: number; topics: Array<{ name: string; evidence: Record<string, string> }> } | null;
   totals: {
     items: number;
     classified: number;

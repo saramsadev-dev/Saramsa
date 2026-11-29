@@ -108,7 +108,7 @@ def test_starting_a_run_charges_the_analysis_quota_and_usage_is_billed_to_the_wo
     assert dict(rows) == {"analysis_classification": 6, "analysis_narration": 1, "analysis_gap_review": 1}
     review = run["results"]["gapReview"]
     assert review["reviewed"] == review["total"] == 1
-    assert list(review["topics"][0]["evidence"].values()) == [FEEDBACK[4]]
+    assert review["mapped"] == 0 and review["topics"] == []
     assert run["status"] == "completed"
 
 

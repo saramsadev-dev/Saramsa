@@ -41,7 +41,7 @@ export function ReviewComments({ projectId, runId, mode, onClose }: {
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         {mode === 'skipped'
-          ? 'These comments are excluded from this analysis. Review them for possible mistakes.'
+          ? 'These comments are excluded from this analysis.'
           : 'These comments are included in overall sentiment, but not in a feature.'}
       </p>
       {loading && <p role="status" className="mt-3 text-sm">Loading comments…</p>}
