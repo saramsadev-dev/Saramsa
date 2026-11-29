@@ -108,3 +108,16 @@ def test_shared_citations_across_merge_batches_get_confirmation():
     assert len(kept) == 64
     assert len(history) == 1
     assert sum('C0' in item.evidence_refs for item in kept) == 1
+
+
+def test_same_title_and_source_collapse_across_types_and_feature_keys():
+    a = proposal("Reduce itinerary loading delays", ["C1"])
+    b = proposal("Reduce itinerary loading delays", ["C1"])
+    b.type, b.theme = "improvement", "organization"
+    b.evidence_refs = ["C2"]
+    c = proposal("Allow offline itinerary access", ["C1"])
+    records = {"C1": EvidenceRecord("C1", uuid.uuid4(), "The itinerary loads slowly and I need offline access.", {})}
+    records["C2"] = EvidenceRecord("C2", uuid.uuid4(), records["C1"].text, {})
+    items, report = validate_and_merge([a, b, c], records)
+    assert {item.title for item in items} == {a.title, c.title}
+    assert len(items) == 2 and len(report["merged_pairs"]) == 1

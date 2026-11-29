@@ -59,6 +59,7 @@ class ProposedItem:
     acceptance_criteria: str
     business_value: str
     theme: str
+    citation_only: bool = False
 
 
 @dataclass(frozen=True)

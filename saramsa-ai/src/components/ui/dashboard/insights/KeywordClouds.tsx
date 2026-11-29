@@ -1,6 +1,7 @@
 'use client';
 
 import type { FeatureSentiment } from '@/types/analysis';
+import type { RecurringPattern } from '@/types/api';
 import { card, cardTitle } from './insightsUi';
 
 export type WordCount = { text: string; count: number };
@@ -35,9 +36,32 @@ function Cloud({ title, keywords, tone }: { title: string; keywords: WordCount[]
 }
 
 /** Feature names and per-feature sentiment counts are grounded in classified comments. */
-export function KeywordClouds({ features }: { features: FeatureSentiment[] }) {
+export function KeywordClouds({ features, patterns }: { features: FeatureSentiment[]; patterns?: RecurringPattern[] | null }) {
   const counts = (tone: 'positive' | 'negative' | 'mixed') => features.map((f) => ({ text: f.name, count: f.sentiment_counts[tone] ?? 0 }));
   return <section aria-labelledby="word-cloud-title" className="space-y-4">
+    {patterns && patterns.length > 0 && (
+      <section className="space-y-3" aria-label="Recurring feedback">
+        <h3 className={cardTitle}>Recurring issues and praise</h3>
+        <p className="text-sm text-muted-foreground">Examples drawn from comments about the same feature.</p>
+        {patterns.map((pattern) => {
+          const refs = Object.entries(pattern.evidence);
+          const feature = features.find((f) => f.featureId === pattern.featureKey);
+          return (
+            <details key={JSON.stringify([pattern.featureKey, pattern.sentiment, pattern.label])} className={`p-4 ${card}`}>
+              <summary className="cursor-pointer break-words">
+                <span className="font-medium">{pattern.label}</span>
+                <span className="ml-2 text-sm text-muted-foreground">
+                  {pattern.sentiment === 'positive' ? 'Praise' : 'Issue'} &middot; {feature?.name ?? pattern.featureKey} &middot; {refs.length} cited comments
+                </span>
+              </summary>
+              {refs.map(([id, quote]) => (
+                <blockquote key={id} className="mt-3 break-words border-l pl-3 text-sm">{quote}</blockquote>
+              ))}
+            </details>
+          );
+        })}
+      </section>
+    )}
     <h3 id="word-cloud-title" className={cardTitle}>Feature topics by sentiment</h3>
     <p className="text-sm text-muted-foreground">The top nine feature topics by sentiment expressed about each feature. The number is the comments matched to that topic and sentiment; a comment can appear under more than one topic. Unmatched comments are not shown here.</p>
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

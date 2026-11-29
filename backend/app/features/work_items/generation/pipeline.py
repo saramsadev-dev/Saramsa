@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter, defaultdict
+from math import log1p
 import re
 import threading
 from collections.abc import Iterable, Sequence
@@ -117,11 +119,11 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
     return records, ordered
 
 
-def _recover_uncited(
+def _review_coverage(
     remaining: list[EvidenceRecord], existing: list[ProposedItem], names: dict[str, str],
     template: str, llm: JsonLlm,
 ) -> tuple[list[ProposedItem], int]:
-    """Cover missing evidence after all feature-scoped analysis and evidence rejection."""
+    """Find missing requests even when another request in the same comment was cited."""
     if not remaining:
         return [], 0
     batches = []
@@ -135,19 +137,38 @@ def _recover_uncited(
         size += len(record.text)
     batches.append(batch)
 
+    cited_by: dict[str, list[str]] = defaultdict(list)
+    for item in existing:
+        for ref in item.evidence_refs:
+            cited_by[ref].append(item.title)
+
+    def words(text: str) -> set[str]:
+        return set(re.findall(r"\w{3,}", text.casefold()))
+
+    # Weight terms that distinguish this backlog's actions. Rank per comment so one
+    # verbose review cannot displace all matches for the other rows in its batch.
+    terms = [words(item.title) | words(item.description[:500]) for item in existing]
+    frequency = Counter(term for item_terms in terms for term in item_terms)
+    weights = {term: log1p(len(existing) / count) for term, count in frequency.items()}
+
     def review_batch(batch):
-        words = set(re.findall(r"\w{3,}", " ".join(r.text for r in batch).casefold()))
-        def overlap(item):
-            return len(words.intersection(re.findall(r"\w{3,}", item.title.casefold())))
-        titles = [item.title for item in sorted(existing, key=overlap, reverse=True)[:50]]
+        titles = {}
+        for record in batch:
+            query = words(record.text)
+            scores = [sum(weights[t] for t in query & item_terms) for item_terms in terms]
+            candidates = sorted(range(len(existing)), key=scores.__getitem__, reverse=True)
+            for i in candidates[:8]:
+                if scores[i] > 0:
+                    titles[existing[i].title] = None
+        already_cited = {record.ref: cited_by[record.ref] for record in batch if record.ref in cited_by}
         theme = Theme(UNMAPPED_KEY, "Any product issue or improvement",
                       "Consider each comment on its own, across all product areas.",
                       refs=[r.ref for r in batch])
         facts = {**compute_segments(batch), "comment_count": len(batch)}
         try:
-            return analyst.propose(template, theme, batch, facts, llm, existing_titles=titles, feature_names=names)
+            return analyst.propose(template, theme, batch, facts, llm, existing_titles=list(titles), feature_names=names, already_cited=already_cited)
         except Exception:
-            logger.warning("Final review of uncited feedback failed", exc_info=True)
+            logger.warning("Final feedback coverage review failed", exc_info=True)
             return None
 
     with ThreadPoolExecutor(max_workers=min(ANALYST_CONCURRENCY, len(batches))) as pool:
@@ -207,19 +228,30 @@ def generate(
     verifier = evidence_llm or merge_llm
     evidence_review = review_evidence(proposed, records, verifier)
     surviving = [item for item in proposed if item.evidence_refs]
-    covered = {ref for item in surviving for ref in item.evidence_refs}
-    remaining = [record for ref, record in records.items() if ref not in covered]
     names = {f["key"]: f.get("name") or f["key"] for f in features}
-    recovered, recovery_failures = _recover_uncited(remaining, surviving, names, template, analyst_llm)
+    recovered, recovery_failures = _review_coverage(list(records.values()), surviving, names, template, analyst_llm)
     if recovered:
         # Run the verifier only on the newly recovered evidence. Exact-title proposals
         # cite a pre-existing action, so review against that action's actual scope.
-        originals = {item.title.casefold(): item for item in surviving}
+        originals: dict[str, list[ProposedItem]] = defaultdict(list)
+        for item in surviving:
+            originals[item.title.casefold()].append(item)
+
+        def compatible_original(proposal):
+            compatible = [candidate for candidate in originals[proposal.title.casefold()]
+                          if not conflicting_entities(candidate.evidence_refs + proposal.evidence_refs, records)]
+            return compatible[0] if len(compatible) == 1 else None
+
+        verifiable = []
         for item in recovered:
-            original = originals.get(item.title.casefold())
-            if original and not conflicting_entities(original.evidence_refs + item.evidence_refs, records):
+            original = compatible_original(item)
+            if original:
                 item.description = original.description
                 item.acceptance_criteria = original.acceptance_criteria
+            elif item.citation_only:
+                continue  # An ambiguous or conflicting link cannot create a draft.
+            verifiable.append(item)
+        recovered = verifiable
         review = review_evidence(recovered, records, verifier)
         for key, count in review.items():
             evidence_review[key] = count + evidence_review.get(key, 0)
@@ -227,12 +259,12 @@ def generate(
             if not item.evidence_refs:
                 uncited += 1
                 continue
-            original = originals.get(item.title.casefold())
-            if original and not conflicting_entities(original.evidence_refs + item.evidence_refs, records):
+            original = compatible_original(item)
+            if original:
                 original.evidence_refs = list(dict.fromkeys(original.evidence_refs + item.evidence_refs))
             else:
                 proposed.append(item)
-                originals[item.title.casefold()] = item
+                originals[item.title.casefold()].append(item)
     items, report = validate_and_merge(proposed, records)
     report["invalid_ids_stripped"] += invalid_ids
     report["dropped_no_citation"] += uncited

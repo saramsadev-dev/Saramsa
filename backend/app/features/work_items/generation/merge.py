@@ -24,7 +24,9 @@ PROMPT = """These are draft work items generated from customer feedback.
 
 Identify groups of items that describe the SAME underlying root cause, i.e. a single engineering
 fix would resolve all items in the group. Do NOT group items that merely belong to the same product
-area but need different fixes.
+area but need different fixes. Different feature or type labels can describe the same action.
+Check for paraphrases of a fix across features.
+Only group items whose scope, affected entity, and expected resolution are compatible.
 
 Return ONLY JSON: {{"merge_groups": [[i, j, ...], ...]}} using the [bracket] indexes. Items not in
 any group are left as they are. An empty list is a valid answer."""
@@ -87,8 +89,13 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str
         return [item for i, item in enumerate(kept) if i not in removed], history
     if len(proposed) < 2:
         return proposed, []
+    def context(item: ProposedItem) -> str:
+        if records is None:
+            return ""
+        return " | sources=" + repr([records[ref].text[:160] for ref in item.evidence_refs[:2] if ref in records])
+
     lines = "\n".join(
-        f"[{i}] ({p.type}) {p.title} | feature={p.theme} | evidence={','.join(p.evidence_refs)}"
+        f"[{i}] ({p.type}) {p.title} | feature={p.theme} | evidence={','.join(p.evidence_refs[:12])} | {p.description[:220]}{context(p)}"
         for i, p in enumerate(proposed)
     )
     try:
@@ -124,8 +131,6 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str
         if tuple(indexes) not in confirmed_sets:
             continue
         members = [proposed[i] for i in indexes]
-        if len({m.type for m in members}) != 1:
-            continue  # a bug and a feature request are never one root cause
         if records is not None and conflicting_entities([r for m in members for r in m.evidence_refs], records):
             continue
         base = max(members, key=lambda m: (len(m.evidence_refs), len(m.description or "")))
