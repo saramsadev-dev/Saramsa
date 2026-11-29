@@ -170,7 +170,14 @@ def upload_file(
     """Parse an uploaded file into a new dataset."""
     fmt = parsing.detect_format(filename)
     content = _read_limited(stream)
-    parsed = parsing.parse(fmt, content)
+    if fmt == 'pdf' and get_settings().environment == 'staging':
+        from app.features.feedback import pdf_automatic
+        from app.features.billing.quota import check_token_budget
+        parsed = parsing.ParsedFile(lines=pdf_automatic.parse_automatic(content, context=UsageContext(
+            task_type='pdf_segmentation', workspace_id=ctx.workspace_id, project_id=ctx.id, user_id=ctx.user.id),
+            budget_check=lambda needed: check_token_budget(session, ctx.workspace_id, needed, work='PDF import')))
+    else:
+        parsed = parsing.parse(fmt, content)
 
     classification = columns.Classification()
     warnings: list[str] = []
