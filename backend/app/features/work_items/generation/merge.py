@@ -15,6 +15,9 @@ from app.features.work_items.generation.schemas import EvidenceRecord, ProposedI
 logger = logging.getLogger(__name__)
 
 
+MAX_MERGE_BATCH = 64
+
+
 PROMPT = """These are draft work items generated from customer feedback.
 
 {lines}
@@ -28,6 +31,14 @@ any group are left as they are. An empty list is a valid answer."""
 
 
 def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str, EvidenceRecord] | None = None) -> tuple[list[ProposedItem], list[dict]]:
+    # Proposals arrive in feature order. Bound the number compared in one model call.
+    if len(proposed) > MAX_MERGE_BATCH:
+        kept, history = [], []
+        for start in range(0, len(proposed), MAX_MERGE_BATCH):
+            batch, merges = semantic_merge(proposed[start:start + MAX_MERGE_BATCH], llm, records)
+            kept.extend(batch)
+            history.extend(merges)
+        return kept, history
     if len(proposed) < 2:
         return proposed, []
     lines = "\n".join(

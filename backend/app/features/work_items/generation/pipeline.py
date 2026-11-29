@@ -5,11 +5,11 @@ The model decides *what* and *how bad* (reading real comments); code decides *ho
 
 1. Themes: the run's product features, each with the comments classified into it (and one for the
    comments about no feature). Context attributes (plan, rating, platform...) ride along as metadata.
-2. Analyst (``work_items`` prompt): one call per feature with 2+ comments or a non-positive one,
+2. Analyst (``work_items`` prompt): one call per batch of feature comments,
    in parallel. The model cites comments by short id (``C12``) and never quotes them itself.
 3. Semantic merge: one call groups same-root-cause drafts; code merges them.
 4. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, collapse each item's
-   near-identical evidence (``dedupe``), score each item, cap at 25, then prioritize the kept
+   near-identical evidence (``dedupe``), score each item, then prioritize the resulting
    items against each other (Critical and High are rationed per generation).
 """
 
@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import threading
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 
@@ -35,7 +36,9 @@ from app.infrastructure.llm import CircuitOpenError, UsageContext, complete
 logger = logging.getLogger(__name__)
 
 ANALYST_CONCURRENCY = 8
+FEATURE_BATCH_SIZE = 12
 UNMAPPED_BATCH_SIZE = 5
+BATCH_TEXT_CHARS = 24_000
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
 
 
@@ -75,7 +78,6 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
     themes = {f["key"]: Theme(key=f["key"], label=f.get("name") or f["key"], description=f.get("description") or "") for f in features}
     unmapped = Theme(key=UNMAPPED_KEY, label="Not about a known feature", description="Comments the analysis matched to no product feature.")
     records: dict[str, EvidenceRecord] = {}
-    unmapped_sentiments: dict[str, str] = {}
     for index, extraction in enumerate(extractions, start=1):
         if not (extraction.text or "").strip():
             continue  # the feedback item was deleted
@@ -91,23 +93,28 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
         for key, sentiment in targets:
             if key == UNMAPPED_KEY:
                 theme = unmapped
-                unmapped_sentiments[ref] = sentiment
             else:
                 theme = themes.setdefault(key, Theme(key=key, label=key, description=""))
+            theme.sentiments_by_ref[ref] = sentiment
             theme.refs.append(ref)
-            theme.sentiment_counts[sentiment] = theme.sentiment_counts.get(sentiment, 0) + 1
-    ordered = [t for t in themes.values() if t.refs]
-    # Unmatched feedback can contain many unrelated issues. Give each small batch its
-    # own analyst call instead of limiting the entire group to two proposed items.
-    # Keep the same sentinel key so saved items remain explicitly unassigned.
-    for start in range(0, len(unmapped.refs), UNMAPPED_BATCH_SIZE):
-        refs = unmapped.refs[start:start + UNMAPPED_BATCH_SIZE]
-        counts: dict[str, int] = {}
-        for ref in refs:
-            sentiment = unmapped_sentiments[ref]
-            counts[sentiment] = counts.get(sentiment, 0) + 1
-        ordered.append(Theme(key=UNMAPPED_KEY, label=unmapped.label, description=unmapped.description,
-                             refs=refs, sentiment_counts=counts))
+    ordered = []
+    for theme in [*themes.values(), unmapped]:
+        batch_size = UNMAPPED_BATCH_SIZE if theme.key == UNMAPPED_KEY else FEATURE_BATCH_SIZE
+        batch = Theme(theme.key, theme.label, theme.description)
+        chars = 0
+        for ref in theme.refs:
+            length = len(records[ref].text)
+            if batch.refs and (len(batch.refs) >= batch_size or chars + length > BATCH_TEXT_CHARS):
+                ordered.append(batch)
+                batch = Theme(theme.key, theme.label, theme.description)
+                chars = 0
+            batch.refs.append(ref)
+            sentiment = theme.sentiments_by_ref[ref]
+            batch.sentiments_by_ref[ref] = sentiment
+            batch.sentiment_counts[sentiment] = batch.sentiment_counts.get(sentiment, 0) + 1
+            chars += length
+        if batch.refs:
+            ordered.append(batch)
     return records, ordered
 
 
@@ -121,9 +128,8 @@ def generate(
     evidence_llm: JsonLlm | None = None,
 ) -> PipelineResult:
     records, themes = build_themes(extractions, features)
-    # A final one-comment batch may include a positively worded request; let the
-    # analyst see it rather than silently dropping it because of batching.
-    jobs = [(t, [records[r] for r in t.refs]) for t in themes if t.key == UNMAPPED_KEY or analyst.qualifies(t)]
+    # Positively worded requests also reach the analyst.
+    jobs = [(t, [records[r] for r in t.refs]) for t in themes]
 
     def run(job: tuple[Theme, list[EvidenceRecord]]) -> list[ProposedItem] | Exception:
         theme, theme_records = job
@@ -144,14 +150,52 @@ def generate(
     if jobs and len(failures) == len(jobs):
         raise GenerationFailed("Work items could not be generated: every model call failed")
 
-    proposed = [p for o in outcomes if not isinstance(o, Exception) for p in o]
+    proposed = []
+    invalid_ids = 0
+    uncited = 0
+
+    def collect(batch_jobs, batch_outcomes):
+        nonlocal invalid_ids, uncited
+        for (theme, _), outcome in zip(batch_jobs, batch_outcomes):
+            if isinstance(outcome, Exception):
+                continue
+            allowed = set(theme.refs)
+            for proposal in outcome:
+                refs = [ref.strip() for ref in proposal.evidence_refs if ref.strip() in allowed]
+                invalid_ids += len(proposal.evidence_refs) - len(refs)
+                if not refs:
+                    uncited += 1
+                    continue
+                proposal.evidence_refs = list(dict.fromkeys(refs))
+                proposed.append(proposal)
+
+    collect(jobs, outcomes)
+    citations = {(item.theme, ref) for item in proposed for ref in item.evidence_refs}
+    recovery_jobs = []
+    for theme, theme_records in jobs:
+        remaining = [record for record in theme_records if (theme.key, record.ref) not in citations]
+        if remaining:
+            # Ask once more for concrete actions in the uncovered comments. Keep original
+            # evidence IDs, and do not manufacture drafts from praise or general opinions.
+            refs = [record.ref for record in remaining]
+            counts = Counter(theme.sentiments_by_ref[ref] for ref in refs)
+            review = Theme(theme.key, theme.label, theme.description, refs=refs, sentiment_counts=dict(counts))
+            recovery_jobs.append((review, remaining))
+    recovery_failures = 0
+    if recovery_jobs:
+        with ThreadPoolExecutor(max_workers=min(ANALYST_CONCURRENCY, len(recovery_jobs))) as pool:
+            reviewed = list(pool.map(log_context.in_context(run), recovery_jobs))
+        recovery_failures = sum(isinstance(result, Exception) for result in reviewed)
+        collect(recovery_jobs, reviewed)
     proposed, semantic_merges = semantic_merge(proposed, merge_llm, records)
     evidence_review = review_evidence(proposed, records, evidence_llm or merge_llm)
     items, report = validate_and_merge(proposed, records)
+    report["invalid_ids_stripped"] += invalid_ids
+    report["dropped_no_citation"] += uncited
     report.update(
         comments=len(records),
-        features_considered=len(jobs),
-        analyst_failures=len(failures),
+        features_considered=len({theme.key for theme, _ in jobs}),
+        analyst_failures=len(failures) + recovery_failures,
         proposed=len(proposed),
         semantic_merges=semantic_merges,
         evidence_review=evidence_review,

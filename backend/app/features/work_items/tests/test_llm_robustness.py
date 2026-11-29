@@ -36,14 +36,13 @@ def _item(**kw) -> dict:
             "evidence_ids": ["C1"], "description": "d", "acceptance_criteria": ["a", "b"]} | kw
 
 
-def test_the_analyst_keeps_at_most_the_allowed_items_and_skips_non_objects():
+def test_the_analyst_keeps_distinct_proposals_and_skips_non_objects():
     records = _records(5)
     answer = {"work_items": ["not an item", None, 7] + [_item(title=f"Item {i}", severity="minor") for i in range(10)]}
 
     proposals = analyst.propose(TEMPLATE, _theme(records), records, {}, lambda prompt: answer)
 
-    # Only the first MAX_ITEMS entries are read, and past BASE_ITEMS only a critical one is kept.
-    assert len(proposals) <= analyst.BASE_ITEMS
+    assert len(proposals) == 10
     assert all(isinstance(p, ProposedItem) for p in proposals)
 
 

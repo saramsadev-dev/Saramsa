@@ -67,3 +67,29 @@ def test_merge_keeps_uncertain_and_malformed_groups_separate():
         raise RuntimeError('unavailable')
     merged, log = semantic_merge(items, fail)
     assert len(merged) == 2 and not log
+
+
+def test_citation_review_strips_only_grounded_mismatches():
+    records = {'C1': EvidenceRecord('C1', uuid.uuid4(), 'The filter is fast', {}),
+               'C2': EvidenceRecord('C2', uuid.uuid4(), 'The chart freezes', {})}
+    item = proposal('Fix chart freezes', ['C1', 'C2'])
+    review = {'items': [{'id': 0, 'assessment': 'needs_review', 'unrelated': [
+        {'ref': 'C1', 'quote': 'The filter is fast'}, {'ref': 'C2', 'quote': 'invented feedback'},
+        None, {'ref': 'C404', 'quote': 'The filter is fast'}]}]}
+    result = review_evidence([item], records, lambda _: review)
+    assert result['unrelated_citations_removed'] == 1
+    assert item.evidence_refs == ['C2']
+
+
+def test_large_backlog_is_compared_in_bounded_merge_batches():
+    items = [proposal(f'Fix issue {i}', [f'C{i}']) for i in range(140)]
+    prompts = []
+
+    def llm(prompt):
+        prompts.append(prompt)
+        return {'merge_groups': []}
+
+    kept, history = semantic_merge(items, llm)
+    assert kept == items and history == []
+    assert len(prompts) == 3
+    assert max(prompt.count(' | feature=') for prompt in prompts) <= 64
