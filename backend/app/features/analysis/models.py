@@ -18,7 +18,7 @@ ACTIVE_STATUSES = ("queued", "running")
 FINISHED_STATUSES = ("completed", "partial")
 RETRYABLE_STATUSES = ("partial", "failed", "cancelled")
 #: Sentiment of a comment, or of a comment about one feature. ``none``: no opinion expressed.
-SENTIMENTS = ("positive", "negative", "neutral", "none")
+SENTIMENTS = ("positive", "negative", "neutral", "mixed", "none")
 
 
 class AnalysisRun(TimestampMixin, Base):

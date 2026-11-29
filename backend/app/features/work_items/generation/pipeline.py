@@ -26,6 +26,7 @@ from app.core import log_context
 from app.features.analysis import ExtractionInfo
 from app.features.work_items.generation import analyst
 from app.features.work_items.generation.analyst import JsonLlm
+from app.features.work_items.generation.evidence_review import review_evidence
 from app.features.work_items.generation.guardrails import compute_segments, validate_and_merge
 from app.features.work_items.generation.merge import semantic_merge
 from app.features.work_items.generation.schemas import UNMAPPED_KEY, EvidenceRecord, PipelineResult, ProposedItem, Theme
@@ -105,6 +106,7 @@ def generate(
     template: str,
     analyst_llm: JsonLlm,
     merge_llm: JsonLlm,
+    evidence_llm: JsonLlm | None = None,
 ) -> PipelineResult:
     records, themes = build_themes(extractions, features)
     jobs = [(t, [records[r] for r in t.refs]) for t in themes if analyst.qualifies(t)]
@@ -129,7 +131,8 @@ def generate(
         raise GenerationFailed("Work items could not be generated: every model call failed")
 
     proposed = [p for o in outcomes if not isinstance(o, Exception) for p in o]
-    proposed, semantic_merges = semantic_merge(proposed, merge_llm)
+    proposed, semantic_merges = semantic_merge(proposed, merge_llm, records)
+    evidence_review = review_evidence(proposed, records, evidence_llm or merge_llm)
     items, report = validate_and_merge(proposed, records)
     report.update(
         comments=len(records),
@@ -137,5 +140,6 @@ def generate(
         analyst_failures=len(failures),
         proposed=len(proposed),
         semantic_merges=semantic_merges,
+        evidence_review=evidence_review,
     )
     return PipelineResult(items=items, report=report)

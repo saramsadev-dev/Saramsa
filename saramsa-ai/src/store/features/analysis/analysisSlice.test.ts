@@ -223,14 +223,14 @@ describe('run adapters', () => {
     const data = runToAnalysisData(run() as any)
     expect(data.id).toBe('run-1')
     expect(data.datasetId).toBe('ds-1')
-    expect(data.analysisData.overall).toEqual({ positive: 50, negative: 50, neutral: 0 })
-    expect(data.analysisData.counts).toEqual({ total: 2, positive: 1, negative: 1, neutral: 0, notFeedback: 3 })
+    expect(data.analysisData.overall).toEqual({ positive: 50, negative: 50, neutral: 0, mixed: 0, none: 0 })
+    expect(data.analysisData.counts).toEqual({ total: 2, positive: 1, negative: 1, neutral: 0, mixed: 0, none: 0, notFeedback: 3 })
     expect(data.analysisData.features[0]).toMatchObject({
       featureId: 'checkout',
       name: 'Checkout',
       comment_count: 2,
       keywords: ['pay'],
-      sample_comments: { positive: ['smooth'], negative: [], neutral: [] },
+      sample_comments: { positive: ['smooth'], negative: [], neutral: [], mixed: [], none: [] },
     })
     expect(data.analysisData.positive_keywords).toEqual(['smooth'])
     expect(data.insights).toEqual(['Checkout splits opinion'])

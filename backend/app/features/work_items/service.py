@@ -81,6 +81,7 @@ GENERATE_JOB = "work_items.generate"
 GENERATE_FOR_RUN_JOB = "work_items.generate_for_run"
 ANALYST_TASK = "work_item_generation"
 MERGE_TASK = "work_item_merge"
+EVIDENCE_REVIEW_TASK = "work_item_evidence_review"
 REWRITE_TASK = "work_item_rewrite"
 TRACKERS = ("azure", "jira", "asana", "linear")
 FINISHED_RUN_STATUSES = ("completed", "partial")
@@ -335,6 +336,7 @@ def _generate(session: Session, story: UserStory) -> tuple[list[GeneratedItem], 
     result = generate(
         extractions, features, template=template,
         analyst_llm=model.bind(context(ANALYST_TASK)), merge_llm=model.bind(context(MERGE_TASK)),
+        evidence_llm=model.bind(context(EVIDENCE_REVIEW_TASK)),
     )
     names = {f["key"]: f.get("name") or f["key"] for f in features}
     return result.items, {**result.report, "llm_calls": model.calls}, names

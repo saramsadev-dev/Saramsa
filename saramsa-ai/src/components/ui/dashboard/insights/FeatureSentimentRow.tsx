@@ -41,21 +41,25 @@ const BAR_SEGMENT: Record<Tone, string> = {
   positive: 'bg-saramsa-brand/70',
   negative: 'bg-saramsa-gradient-to/70',
   neutral: 'bg-muted-foreground/50',
+  mixed: 'bg-violet-500/70',
+  none: 'bg-slate-500/50',
 };
 const BAR_DOT: Record<Tone, string> = {
   positive: 'bg-saramsa-brand',
   negative: 'bg-saramsa-gradient-to',
   neutral: 'bg-muted-foreground/60',
+  mixed: 'bg-violet-500',
+  none: 'bg-slate-500',
 };
 
 /** Three-colour bar of a feature's sentiment counts, with the percentages on hover and for screen readers. */
 export function CompactSentimentBar({ counts }: { counts: FeatureSentiment['sentiment_counts'] }) {
   const tipId = useId();
-  const total = counts.positive + counts.neutral + counts.negative;
-  const shares = (['positive', 'negative', 'neutral'] as Tone[]).map((tone) => ({
+  const total = counts.positive + counts.neutral + counts.negative + (counts.mixed ?? 0) + (counts.none ?? 0);
+  const shares = (['positive', 'negative', 'neutral', 'mixed', 'none'] as Tone[]).map((tone) => ({
     tone,
-    share: shareOf(counts[tone], total),
-    width: total > 0 ? (counts[tone] / total) * 100 : 0,
+    share: shareOf(counts[tone] ?? 0, total),
+    width: total > 0 ? ((counts[tone] ?? 0) / total) * 100 : 0,
   }));
   const label = shares.map((s) => `${s.share}% ${s.tone}`).join(', ');
   return (
@@ -374,6 +378,12 @@ export function FeatureSentimentRow({
               )}
             </section>
           )}
+          {(['mixed', 'none'] as const).map((tone) => (counts[tone] ?? 0) > 0 && (
+            <section key={tone} aria-label={`${TONE_LABEL[tone]} comments on ${name}`}>
+              <h4 className={`mb-2 text-xs font-semibold ${TONE_TEXT[tone]}`}>{TONE_LABEL[tone]} ({fmt(counts[tone] ?? 0)})</h4>
+              <SentimentComments projectId={projectId} runId={runId} feature={feature} tone={tone} />
+            </section>
+          ))}
           <FeatureUserStories
             projectId={projectId}
             runId={runId}

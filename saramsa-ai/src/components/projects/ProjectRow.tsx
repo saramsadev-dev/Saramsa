@@ -28,11 +28,11 @@ export function formatRelative(iso: string, now = Date.now()): string {
 }
 
 function SentimentBar({ sentiment, className }: { sentiment: NonNullable<ProjectSummary['sentiment']>; className?: string }) {
-  const total = sentiment.positive + sentiment.neutral + sentiment.negative;
+  const total = sentiment.positive + sentiment.neutral + sentiment.negative + (sentiment.mixed ?? 0) + (sentiment.none ?? 0);
   const share = (n: number) => (total ? (n / total) * 100 : 0);
   const label = `Sentiment: ${Math.round(share(sentiment.positive))}% positive, ${Math.round(
     share(sentiment.neutral),
-  )}% neutral, ${Math.round(share(sentiment.negative))}% negative`;
+  )}% neutral, ${Math.round(share(sentiment.negative))}% negative, ${Math.round(share(sentiment.mixed ?? 0))}% mixed, ${Math.round(share(sentiment.none ?? 0))}% no opinion`;
   return (
     <div
       className={cn('flex h-1.5 overflow-hidden rounded-full bg-secondary', className)}
@@ -44,12 +44,14 @@ function SentimentBar({ sentiment, className }: { sentiment: NonNullable<Project
       <span className="h-full bg-saramsa-brand" style={{ width: `${share(sentiment.positive)}%` }} />
       <span className="h-full bg-muted-foreground/30" style={{ width: `${share(sentiment.neutral)}%` }} />
       <span className="h-full bg-saramsa-gradient-to" style={{ width: `${share(sentiment.negative)}%` }} />
+      <span className="h-full bg-violet-500" style={{ width: `${share(sentiment.mixed ?? 0)}%` }} />
+      <span className="h-full bg-slate-500" style={{ width: `${share(sentiment.none ?? 0)}%` }} />
     </div>
   );
 }
 
 const negativeShare = (s: NonNullable<ProjectSummary['sentiment']>) => {
-  const total = s.positive + s.neutral + s.negative;
+  const total = s.positive + s.neutral + s.negative + (s.mixed ?? 0) + (s.none ?? 0);
   return total ? Math.round((s.negative / total) * 100) : 0;
 };
 

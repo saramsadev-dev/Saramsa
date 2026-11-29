@@ -60,9 +60,9 @@ def _norm(value: Any) -> str:
 
 
 def normalize_sentiment(value: Any) -> str:
-    """``positive`` / ``negative`` / ``neutral``, or ``none`` for no opinion (or anything unreadable)."""
+    """Normalize positive, negative, neutral, or mixed; unreadable values become none."""
     v = str(value or "").lower().strip()
-    for sentiment in ("positive", "negative", "neutral"):
+    for sentiment in ("positive", "negative", "neutral", "mixed"):
         if v.startswith(sentiment[:3]):
             return sentiment
     return "none"
@@ -129,7 +129,11 @@ class Classifier:
     def __init__(self, system_prompt: str, features: Sequence[ProductFeature], context: UsageContext):
         settings = get_settings()
         self.max_features = settings.analysis_max_features_per_comment
-        self.system = system_prompt.replace("{max_features}", str(self.max_features))
+        self.system = system_prompt.replace("{max_features}", str(self.max_features)) + (
+            '\nOutput policy: use mixed for a comment or category containing both praise and criticism; '
+            'use none only when no opinion is expressed. Assess each category independently. '
+            'Do not force a match to an unrelated category.'
+        )
         self.features = tuple(features)
         self.context = context
         self._lookup: dict[str, str] = {}
@@ -152,8 +156,10 @@ class Classifier:
             f'Feedback comment:\n"""\n{text}\n"""\n\n'
             "Return JSON exactly in this shape:\n"
             '{"matched": [{"aspect": "<exact category name>", "confidence": "high|medium|low", '
-            '"sentiment": "positive|negative|neutral|none"}], '
-            '"overall_sentiment": "positive|negative|neutral|none", "is_feedback": true|false}'
+            '"sentiment": "positive|negative|neutral|mixed|none"}], '
+            '"overall_sentiment": "positive|negative|neutral|mixed|none", "is_feedback": true|false}\n'
+            'Use mixed when the same subject has both praise and criticism; use none when no opinion is expressed. '
+            'Judge each category only from the words about that category. Do not force an unrelated category.'
         )
         return [{"role": "system", "content": self.system}, {"role": "user", "content": user}]
 
@@ -233,9 +239,9 @@ class Classifier:
                                  timeout=settings.analysis_classify_timeout_seconds)
                 rechecked = self.parse(retry.text)
                 # An explicit opinion conflicts with a non-feedback verdict; keep it.
-                if not rechecked.is_feedback and (classified.sentiment in ('positive', 'negative') or
-                                                 rechecked.sentiment in ('positive', 'negative')):
-                    return replace(rechecked if rechecked.sentiment in ('positive', 'negative') else classified,
+                if not rechecked.is_feedback and (classified.sentiment in ('positive', 'negative', 'mixed') or
+                                                 rechecked.sentiment in ('positive', 'negative', 'mixed')):
+                    return replace(rechecked if rechecked.sentiment in ('positive', 'negative', 'mixed') else classified,
                                    is_feedback=True)
                 return rechecked
             except LlmError:

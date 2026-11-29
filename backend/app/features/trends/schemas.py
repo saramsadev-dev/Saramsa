@@ -13,6 +13,8 @@ class SentimentCounts(ApiModel):
     positive: int = 0
     negative: int = 0
     neutral: int = 0
+    mixed: int = 0
+    none: int = 0
 
 
 class SentimentShares(ApiModel):
@@ -21,6 +23,8 @@ class SentimentShares(ApiModel):
     positive: float
     negative: float
     neutral: float
+    mixed: float = 0
+    none: float = 0
 
 
 class RunPoint(ApiModel):
@@ -57,6 +61,8 @@ class FeatureChange(ApiModel):
     positive: float
     negative: float
     neutral: float
+    mixed: float = 0
+    none: float = 0
 
 
 class FeatureTrend(ApiModel):
@@ -108,6 +114,8 @@ class RunChange(ApiModel):
     positive: float
     negative: float
     neutral: float
+    mixed: float = 0
+    none: float = 0
 
 
 class ComparisonOut(ApiModel):

@@ -454,6 +454,8 @@ export function WorkItemDetail({
 
       <TagEditor tags={item.tags ?? []} readOnly={readOnly} onChange={(tags) => void onSave({ tags })} />
 
+      <p className="mt-3 text-xs text-muted-foreground">Review the draft, proposed criteria and source evidence before using this work item.</p>
+
       {insights.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {insights.slice(0, 2).map((insight) => (
@@ -542,7 +544,7 @@ export function WorkItemDetail({
         </div>
       )}
 
-      <div className={`mt-7 ${sectionLabel}`}>Acceptance criteria</div>
+      <div className={`mt-7 ${sectionLabel}`}>Proposed acceptance criteria</div>
       <ul ref={criteriaBox} className="mt-2 space-y-0.5 text-[15px] text-foreground/90">
         {readOnly && criteria.length === 0 ? (
           <li className="text-sm text-zinc-500">None</li>

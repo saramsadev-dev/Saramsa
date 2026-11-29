@@ -59,7 +59,9 @@ def test_push_sends_the_item_to_the_linked_tracker_and_records_the_created_issue
     assert fields["priority"] == {"name": "High"}
     assert fields["labels"] == ["Delivery-Time", "reliability"]
     description = json.dumps(fields["description"])
-    assert item["description"] in description and item["acceptanceCriteria"] in description
+    for line in (item["description"] + "\n" + item["acceptanceCriteria"]).splitlines():
+        if line.strip():
+            assert json.dumps(line)[1:-1] in description
 
     # Written back on the work item, and still there when read again.
     for pushed in (resp.json(), wi.item(item["id"]).json()):

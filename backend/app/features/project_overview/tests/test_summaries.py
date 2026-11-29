@@ -30,7 +30,7 @@ def test_summary_reflects_the_latest_finished_run_and_open_work_items(wi):
     run = wi.setup.get(wi.run["id"]).json()
     assert summary["lastAnalysedAt"] == run["completedAt"]
     # FEEDBACK: 4 negative (late x2, refund, crash), 1 positive (quick), 1 about nothing (neutral).
-    assert summary["sentiment"] == {"positive": 1, "neutral": 1, "negative": 4}
+    assert summary["sentiment"] == {"positive": 1, "neutral": 0, "negative": 4, "mixed": 0, "none": 1}
     assert summary["commentCount"] == 6
     assert summary["workItemCount"] == len(items) - 1
 

@@ -7,7 +7,7 @@ import { plural } from '@/lib/plural';
 import type { InsightTotals } from './SummaryCards';
 import { card, cardTitle, fmt, mono, shareOf, TONE_COLOR, TONE_LABEL, type Tone } from './insightsUi';
 
-const TONES: Tone[] = ['positive', 'negative', 'neutral'];
+const TONES: Tone[] = ['positive', 'negative', 'neutral', 'mixed', 'none'];
 
 type Counts = Record<Tone, number>;
 
@@ -18,20 +18,24 @@ export type FeatureBarDatum = {
   positive: number;
   neutral: number;
   negative: number;
+  mixed: number;
+  none: number;
   counts: Counts;
 };
 
 export function featureBarData(features: FeatureSentiment[], nameOf: (f: FeatureSentiment) => string): FeatureBarDatum[] {
   return features.map((f) => {
     const c = f.sentiment_counts;
-    const total = c.positive + c.neutral + c.negative;
+    const total = c.positive + c.neutral + c.negative + (c.mixed ?? 0) + (c.none ?? 0);
     return {
       id: f.featureId,
       name: nameOf(f),
       positive: shareOf(c.positive, total),
       neutral: shareOf(c.neutral, total),
       negative: shareOf(c.negative, total),
-      counts: { positive: c.positive, neutral: c.neutral, negative: c.negative },
+      mixed: shareOf(c.mixed ?? 0, total),
+      none: shareOf(c.none ?? 0, total),
+      counts: { positive: c.positive, neutral: c.neutral, negative: c.negative, mixed: c.mixed ?? 0, none: c.none ?? 0 },
     };
   });
 }
@@ -44,12 +48,12 @@ export function donutData(features: FeatureSentiment[], selected: string[], tota
   const picked = features.filter((f) => selected.includes(f.featureId));
   if (picked.length === 0) {
     return {
-      counts: { positive: totals.positive, neutral: totals.neutral, negative: totals.negative },
+      counts: { positive: totals.positive, neutral: totals.neutral, negative: totals.negative, mixed: totals.mixed ?? 0, none: totals.none ?? 0 },
       comments: totals.items,
       selectedCount: 0,
     };
   }
-  const counts: Counts = { positive: 0, neutral: 0, negative: 0 };
+  const counts: Counts = { positive: 0, neutral: 0, negative: 0, mixed: 0, none: 0 };
   for (const f of picked) for (const t of TONES) counts[t] += f.sentiment_counts[t] ?? 0;
   return { counts, comments: picked.reduce((s, f) => s + f.comment_count, 0), selectedCount: picked.length };
 }
@@ -128,7 +132,7 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
     [features, featureNames],
   );
   const donut = donutData(features, selected, totals);
-  const sum = donut.counts.positive + donut.counts.neutral + donut.counts.negative;
+  const sum = TONES.reduce((sum, tone) => sum + donut.counts[tone], 0);
   const slices = TONES.map((tone) => ({ tone, value: donut.counts[tone], share: shareOf(donut.counts[tone], sum) }));
   const tilted = bars.length > 4;
   const title =
@@ -153,7 +157,7 @@ export function SentimentCharts({ features, featureNames, selected, totals }: Se
               className="h-[280px]"
               style={{ minWidth: `max(100%, ${bars.length * 64}px)` }}
               role="img"
-              aria-label={`Share of positive, neutral and negative comments for ${bars.length} ${plural(bars.length, 'feature')}`}
+              aria-label={`Sentiment shares for ${bars.length} ${plural(bars.length, 'feature')}`}
             >
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 280 }}>
                 <BarChart data={bars} margin={{ top: 8, right: 8, left: 0, bottom: tilted ? 8 : 0 }} barGap={2}>

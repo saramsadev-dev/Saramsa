@@ -36,7 +36,7 @@ def project_summaries(session: Session, user: User, project_ids: list[uuid.UUID]
             ProjectSummaryOut(
                 project_id=pid,
                 last_analysed_at=run.finished_at if run else None,
-                sentiment=SentimentCounts(positive=run.positive, neutral=run.neutral, negative=run.negative)
+                sentiment=SentimentCounts(positive=run.positive, neutral=run.neutral, negative=run.negative, mixed=run.mixed, none=run.none)
                 if run
                 else None,
                 comment_count=run.comment_count if run else 0,

@@ -84,8 +84,8 @@ def build_input(
             "keywords": feature["keywords"][:MAX_FEATURE_KEYWORDS],
         })
         picked: list[str] = []
-        for sentiment in ("negative", "positive", "neutral"):
-            for sample in feature["sample_comments"][sentiment]:
+        for sentiment in ("negative", "mixed", "positive", "neutral", "none"):
+            for sample in feature["sample_comments"].get(sentiment, []):
                 if len(picked) < MAX_SAMPLES_PER_FEATURE:
                     picked.append(
                         compose_text(sample["text"][:SAMPLE_CHARS], attributes.get(str(sample["feedback_item_id"])))

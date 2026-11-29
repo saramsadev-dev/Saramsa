@@ -226,6 +226,15 @@ def test_classification_is_charged_to_the_projects_workspace(client, db, project
     assert rows == [("column_classification", project_setup.workspace.id, project_setup.project.id)]
 
 
+def test_explicit_product_and_location_identifiers_are_preserved_even_if_model_calls_them_noise(client, project_setup, classifier_reply):
+    classifier_reply(["comment"], noise=["product_id", "store_name", "reviewer_id"])
+    content = b'comment,product_id,store_name,reviewer_id\n"Too tight",P123,Central,person-1\n'
+    resp = upload(client, project_setup, "feedback.csv", content)
+    assert resp.status_code == 201, resp.text
+    item = items_of(client, project_setup, resp.json()["id"])[0]
+    assert item["attributes"] == {"product_id": "P123", "store_name": "Central"}
+
+
 def test_a_table_upload_is_refused_when_the_token_quota_is_used_up(client, db, project_setup, fake_azure, monkeypatch):
     monkeypatch.setattr(get_settings(), "quota_llm_tokens_per_month", 0)
 

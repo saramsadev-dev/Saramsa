@@ -12,6 +12,8 @@ class SentimentCounts(ApiModel):
     positive: int
     neutral: int
     negative: int
+    mixed: int = 0
+    none: int = 0
 
 
 class ProjectSummaryOut(ApiModel):

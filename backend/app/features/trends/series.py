@@ -31,7 +31,7 @@ ALERT_POINTS = 10.0
 
 def _shares(raw: dict | None) -> SentimentShares:
     raw = raw or {}
-    return SentimentShares(**{s: round(float(raw.get(s, 0.0)), 1) for s in ("positive", "negative", "neutral")})
+    return SentimentShares(**{s: round(float(raw.get(s, 0.0)), 1) for s in ("positive", "negative", "neutral", "mixed", "none")})
 
 
 def _unmapped(run: RunInfo) -> float:
@@ -63,7 +63,7 @@ def _feature_point(run: RunInfo, feature: dict) -> FeaturePoint:
 def _deltas(older: dict | None, newer: dict | None) -> dict[str, float]:
     """Newer minus older sentiment share, from the unrounded shares."""
     older, newer = older or {}, newer or {}
-    return {s: round(float(newer.get(s, 0.0)) - float(older.get(s, 0.0)), 1) for s in ("positive", "negative", "neutral")}
+    return {s: round(float(newer.get(s, 0.0)) - float(older.get(s, 0.0)), 1) for s in ("positive", "negative", "neutral", "mixed", "none")}
 
 
 def _change(older: dict, newer: dict) -> FeatureChange:

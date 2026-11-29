@@ -45,6 +45,8 @@ HARD RULES:
 4. Split DISTINCT root causes into separate items; do not lump unrelated problems together.
 5. Do not pad: if the feedback supports only one real work item, return one. Zero is acceptable.
 6. $strength_rule
+7. Each cited comment must directly support the specific issue. Never infer that separate products, stores or businesses are the same; keep different known entities separate. If scope is unknown, say so.
+8. Distinguish customer-stated facts from proposed solutions. Acceptance criteria are draft hypotheses for a reviewer, not established facts.
 
 Return ONLY a JSON object: {"work_items": [{...}, ...]}"""
 

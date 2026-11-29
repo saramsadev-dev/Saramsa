@@ -14,6 +14,7 @@ from app.features.product_features import ProductFeature
 SAMPLES_PER_SENTIMENT = 10
 KEYWORDS_PER_FEATURE = 10
 MAX_DIMENSION_VALUES = 50
+SENTIMENT_BUCKETS = ("positive", "negative", "neutral", "mixed", "none")
 
 # Common English stopwords plus generic feedback filler, kept off keyword edges.
 _STOPWORDS = frozenset("""
@@ -46,8 +47,8 @@ _BAD_BOUNDARY = _STOPWORDS | _UNIGRAM_NOISE
 
 
 def three_way(sentiment: str) -> str:
-    """Counts are positive / negative / neutral; ``none`` (no opinion) counts as neutral."""
-    return sentiment if sentiment in ("positive", "negative") else "neutral"
+    """Preserve distinct sentiment buckets; unknown values have no expressed opinion."""
+    return sentiment if sentiment in SENTIMENT_BUCKETS else "none"
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,26 @@ def feedback_only(records: Iterable[Record]) -> list[Record]:
     sentiment share. ``sentiment == "none"`` is no substitute, since it also marks real questions
     and feature requests."""
     return [r for r in records if r.is_feedback]
+
+
+def feedback_word_counts(records: Iterable[Record], *, limit: int = 10) -> dict[str, list[dict[str, Any]]]:
+    """Count each English word at most once per feedback record and overall sentiment.
+
+    These are words *in* feedback classified with a sentiment, not a claim that each
+    word expresses that sentiment. Exclude mixed and no-opinion records entirely.
+    """
+    import re
+
+    counts: dict[str, Counter] = {"positive": Counter(), "negative": Counter()}
+    for record in records:
+        if not record.is_feedback or record.sentiment not in counts:
+            continue
+        words = set(re.findall(r"[a-zA-Z]{3,}", record.text.lower())) - _BAD_BOUNDARY
+        counts[record.sentiment].update(words)
+    return {
+        tone: [{"text": word, "count": count} for word, count in sorted(counter.items(), key=lambda x: (-x[1], x[0]))[:limit]]
+        for tone, counter in counts.items()
+    }
 
 
 def extract_keywords(texts_by_feature: dict[str, list[str]], *, top_n: int = KEYWORDS_PER_FEATURE) -> dict[str, list[str]]:
@@ -135,7 +156,7 @@ def extract_keywords(texts_by_feature: dict[str, list[str]], *, top_n: int = KEY
 
 
 def _shares(counts: Counter, total: int) -> dict[str, float]:
-    return {s: (counts.get(s, 0) / total * 100 if total else 0.0) for s in ("positive", "negative", "neutral")}
+    return {s: (counts.get(s, 0) / total * 100 if total else 0.0) for s in SENTIMENT_BUCKETS}
 
 
 def _dimensions(records: Iterable[Record]) -> dict[str, dict[str, int]]:
@@ -172,7 +193,7 @@ def aggregate(
             sentiment = three_way(record.feature_sentiments.get(key, record.sentiment))
             per_feature[key][sentiment] += 1
             texts[key].append(record.text)
-            bucket = samples.setdefault(key, {"positive": [], "negative": [], "neutral": []})[sentiment]
+            bucket = samples.setdefault(key, {s: [] for s in SENTIMENT_BUCKETS})[sentiment]
             if len(bucket) < SAMPLES_PER_SENTIMENT and all(s["text"] != record.text for s in bucket):
                 bucket.append({"feedback_item_id": str(record.item_id), "text": record.text})
 
@@ -188,7 +209,7 @@ def aggregate(
             "name": feature.name,
             "description": f"Customer feedback about {feature.name}.",
             "comment_count": total,
-            "sentiment_counts": {s: counts.get(s, 0) for s in ("positive", "negative", "neutral")},
+            "sentiment_counts": {s: counts.get(s, 0) for s in SENTIMENT_BUCKETS},
             "sentiment": _shares(counts, total),
             "keywords": keywords.get(feature.key, []),
             "sample_comments": samples[feature.key],
@@ -196,6 +217,7 @@ def aggregate(
     feature_results.sort(key=lambda f: -f["comment_count"])  # stable: taxonomy order breaks ties
 
     classified = len(records)
+    word_counts = feedback_word_counts(records)
     return {
         "totals": {
             "items": items_total - not_feedback,
@@ -206,29 +228,28 @@ def aggregate(
             "positive": overall.get("positive", 0),
             "negative": overall.get("negative", 0),
             "neutral": overall.get("neutral", 0),
+            "mixed": overall.get("mixed", 0),
+            "none": overall.get("none", 0),
             "not_feedback": not_feedback,
         },
         "overall": _shares(overall, classified),
         "features": feature_results,
-        "positive_keywords": [],
-        "negative_keywords": [],
+        "positive_keywords": [item["text"] for item in word_counts["positive"]],
+        "negative_keywords": [item["text"] for item in word_counts["negative"]],
+        "keyword_counts": word_counts,
         "insights": [],
         "dimensions": _dimensions(records),
     }
 
 
 def finish_keywords(results: dict[str, Any]) -> None:
-    """Overall positive / negative keywords: the top three of each feature, by its dominant sentiment."""
-    positive: list[str] = []
-    negative: list[str] = []
-    for feature in results["features"]:
-        shares = feature["sentiment"]
-        if shares["positive"] > shares["negative"]:
-            positive.extend(feature["keywords"][:3])
-        elif shares["negative"] > shares["positive"]:
-            negative.extend(feature["keywords"][:3])
-    results["positive_keywords"] = list(dict.fromkeys(positive))[:10]
-    results["negative_keywords"] = list(dict.fromkeys(negative))[:10]
+    """Keep sentiment-specific word counts; never relabel narrated feature themes as sentiment."""
+    if "keyword_counts" in results:
+        return
+    # Legacy callers without records cannot derive reliable sentiment-specific words.
+    results["positive_keywords"] = []
+    results["negative_keywords"] = []
+    return
 
 
 def mapping_rate(records: Sequence[Record]) -> float | None:

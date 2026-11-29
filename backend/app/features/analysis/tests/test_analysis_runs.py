@@ -15,6 +15,22 @@ def _feature(results: dict, key: str) -> dict:
     return next(f for f in results["features"] if f["key"] == key)
 
 
+def test_mixed_and_no_opinion_are_preserved_in_api_totals_and_filters(setup, azure):
+    setup.add_features()
+    azure.classify = lambda comment: {
+        "matched": [{"aspect": "Delivery Time", "confidence": "high",
+                     "sentiment": "mixed" if "but" in comment else "none"}],
+        "overall_sentiment": "mixed" if "but" in comment else "none", "is_feedback": True,
+    }
+    run = setup.start(setup.paste(["Delivery is quick but sometimes late", "When does delivery arrive?"])).json()
+    results = setup.get(run["id"]).json()["results"]
+    assert results["totals"]["mixed"] == 1 and results["totals"]["none"] == 1
+    assert results["totals"]["neutral"] == 0
+    assert _feature(results, "delivery_time")["sentimentCounts"]["mixed"] == 1
+    assert setup.extractions(run["id"], feature="delivery_time", sentiment="mixed").json()["total"] == 1
+    assert setup.extractions(run["id"], feature="delivery_time", sentiment="none").json()["total"] == 1
+
+
 def test_a_run_classifies_every_item_aggregates_and_narrates(setup, azure):
     taxonomy = setup.add_features()
     dataset_id = setup.paste(items=[
@@ -41,12 +57,12 @@ def test_a_run_classifies_every_item_aggregates_and_narrates(setup, azure):
     results = setup.get(run["id"]).json()["results"]
     assert results["totals"] == {
         "items": 7, "classified": 7, "failed": 0, "mapped": 6, "unmapped": 1,
-        "positive": 1, "negative": 5, "neutral": 1, "notFeedback": 0,
+        "positive": 1, "negative": 5, "neutral": 0, "mixed": 0, "none": 1, "notFeedback": 0,
     }
     delivery = _feature(results, "delivery_time")
     assert delivery["name"] == "Delivery Time"
     assert delivery["commentCount"] == 3
-    assert delivery["sentimentCounts"] == {"positive": 1, "negative": 2, "neutral": 0}
+    assert delivery["sentimentCounts"] == {"positive": 1, "negative": 2, "neutral": 0, "mixed": 0, "none": 0}
     # Narration's description and themes replace the defaults.
     assert delivery["description"] == "Orders arrive late and cold."
     assert delivery["keywords"] == ["late cold food", "courier got lost"]
@@ -407,7 +423,7 @@ def test_comments_that_are_not_feedback_are_kept_but_left_out_of_the_results(set
     assert run["progress"]["itemsClassified"] == 9
     totals = setup.get(run["id"]).json()["results"]["totals"]
     assert totals["items"] == 6 and totals["classified"] == 6 and totals["notFeedback"] == 3
-    assert totals["positive"] + totals["negative"] + totals["neutral"] == 6
+    assert sum(totals[k] for k in ("positive", "negative", "neutral", "mixed", "none")) == 6
     # The question with no opinion is still feedback.
     assert totals["unmapped"] == 1
     extractions = setup.extractions(run["id"], limit=100).json()

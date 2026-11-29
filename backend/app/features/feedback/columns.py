@@ -70,6 +70,10 @@ def _usable_seed(column: str, rows: list[dict[str, Any]]) -> bool:
 
 _SYSTEM = "You classify spreadsheet columns. You always return a single valid JSON object and nothing else."
 
+# Explicit entity identifiers are useful for separating product or location issues. Do not
+# retain arbitrary IDs (which may identify an individual reviewer) on this basis.
+_ENTITY_COLUMNS = frozenset({"product_id", "product_name", "clothing_id", "clothing_name", "sku", "business_id", "business_name", "store_id", "store_name", "location_id", "location_name", "branch_id", "branch_name", "hotel_id", "hotel_name"})
+
 _LABELS = {
     "Feature Area": "Feature",
     "Subscription Type": "Plan",
@@ -196,6 +200,7 @@ def classify_columns(headers: list[str], rows: list[dict[str, Any]], *, context:
         return Classification()
     taken = set(text_columns)
     context_columns = [c for c in _names(answer.get("context")) if c in valid and c not in taken]
+    context_columns.extend(c for c in headers if attribute_key(c) in _ENTITY_COLUMNS and c not in taken)
     category = answer.get("taxonomy_seed_column")
     if not (isinstance(category, str) and category in valid):
         category = None

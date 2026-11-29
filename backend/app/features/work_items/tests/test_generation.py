@@ -21,10 +21,10 @@ def test_generation_creates_a_user_story_with_work_items_grounded_in_the_runs_co
     assert story["title"] == f"Work items from {wi.run['name']}"
     assert story["workItemCount"] == 4
     assert story["completedAt"] is not None and story["error"] is None
-    # One analyst call per feature with comments (and one for the unmapped comment), one merge call.
+    # One analyst call per feature, one merge call and one evidence-review call.
     assert sorted(k for k, _ in llm.analyst_prompts) == ["__unmapped__", "delivery_time", "ios_app", "refunds"]
     assert len(llm.merge_prompts) == 1
-    assert story["report"]["llmCalls"] == 5
+    assert story["report"]["llmCalls"] == 6
     assert story["report"]["featuresConsidered"] == 4 and story["report"]["comments"] == 6
 
     page = wi.items(userStoryId=story["id"])
@@ -75,7 +75,7 @@ def test_generation_creates_a_user_story_with_work_items_grounded_in_the_runs_co
         text("SELECT task_type, count(*) FROM llm_usage WHERE project_id = :p AND task_type LIKE 'work_item%' GROUP BY task_type"),
         {"p": wi.setup.project.id},
     ).all()
-    assert dict(rows) == {"work_item_generation": 4, "work_item_merge": 1}
+    assert dict(rows) == {"work_item_generation": 4, "work_item_merge": 1, "work_item_evidence_review": 1}
     usage = wi.client.get("/api/v1/billing/usage", headers=workspace_headers(wi.setup.owner, wi.setup.workspace.id)).json()
     assert usage["workItemGeneration"]["used"] == 1
 

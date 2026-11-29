@@ -8,6 +8,8 @@ export type SentimentBreakdown = {
   positive: number;
   negative: number;
   neutral: number;
+  mixed?: number;
+  none?: number;
 };
 
 // An example comment, optionally with the model's short rationale.
@@ -22,6 +24,8 @@ export type SampleComments = {
   positive?: SampleComment[];
   negative?: SampleComment[];
   neutral?: SampleComment[];
+  mixed?: SampleComment[];
+  none?: SampleComment[];
 };
 
 export type FeatureSentiment = {
@@ -56,7 +60,7 @@ export type AnalysisData = {
   analysisData: {
     overall: SentimentBreakdown;
     /** `total`: feedback comments; `notFeedback`: lines skipped as not feedback (bot lines, auto-replies...), counted nowhere else. */
-    counts: { total: number; positive: number; negative: number; neutral: number; notFeedback: number };
+    counts: { total: number; positive: number; negative: number; neutral: number; mixed?: number; none?: number; notFeedback: number };
     features: FeatureSentiment[];
     positive_keywords: string[];
     negative_keywords: string[];

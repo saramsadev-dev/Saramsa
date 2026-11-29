@@ -27,9 +27,9 @@ export interface InsightsTabProps {
 /** The run's totals; the UI-shape counts stand in while the run has no results. */
 export function insightTotals(run: AnalysisRun, analysisData: AnalysisData): InsightTotals {
   const t = run.results?.totals;
-  if (t) return { items: t.items, positive: t.positive, negative: t.negative, neutral: t.neutral, notFeedback: t.notFeedback ?? 0 };
+  if (t) return { items: t.items, positive: t.positive, negative: t.negative, neutral: t.neutral, mixed: t.mixed ?? 0, none: t.none ?? 0, notFeedback: t.notFeedback ?? 0 };
   const c = analysisData.analysisData.counts;
-  return { items: c.total, positive: c.positive, negative: c.negative, neutral: c.neutral, notFeedback: c.notFeedback ?? 0 };
+  return { items: c.total, positive: c.positive, negative: c.negative, neutral: c.neutral, mixed: c.mixed ?? 0, none: c.none ?? 0, notFeedback: c.notFeedback ?? 0 };
 }
 
 /** Insights of one analysis: summary tiles, feature sentiments, charts and keyword clouds. */
@@ -37,8 +37,6 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
   const data = analysisData.analysisData;
   const features = useMemo(() => sortFeaturesByComments(data.features), [data.features]);
   const totals = insightTotals(run, analysisData);
-  const positiveKeywords = run.results?.positiveKeywords ?? data.positive_keywords;
-  const negativeKeywords = run.results?.negativeKeywords ?? data.negative_keywords;
   const [review, setReview] = useState<{ runId: string; mode: 'skipped' | 'unmapped' } | null>(null);
   const activeReview = review?.runId === run.id ? review.mode : null;
   const unmapped = run.results?.totals.unmapped ?? 0;
@@ -80,7 +78,7 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
         onOpenUserStory={onOpenUserStory}
       />
       <SentimentCharts features={features} featureNames={featureNames} selected={selected} totals={totals} />
-      <KeywordClouds positive={positiveKeywords} negative={negativeKeywords} />
+      <KeywordClouds counts={run.results?.keywordCounts ?? null} />
       {date && <p className="text-right text-xs text-muted-foreground/70">Analysis from {date}</p>}
     </div>
   );

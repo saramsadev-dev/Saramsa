@@ -9,8 +9,8 @@ from __future__ import annotations
 import logging
 
 from app.features.work_items.generation.analyst import JsonLlm
-from app.features.work_items.generation.guardrails import merge_proposals
-from app.features.work_items.generation.schemas import ProposedItem
+from app.features.work_items.generation.guardrails import conflicting_entities, merge_proposals
+from app.features.work_items.generation.schemas import EvidenceRecord, ProposedItem
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ Return ONLY JSON: {{"merge_groups": [[i, j, ...], ...]}} using the [bracket] ind
 any group are left as they are. An empty list is a valid answer."""
 
 
-def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm) -> tuple[list[ProposedItem], list[dict]]:
+def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str, EvidenceRecord] | None = None) -> tuple[list[ProposedItem], list[dict]]:
     if len(proposed) < 2:
         return proposed, []
     lines = "\n".join(
@@ -44,6 +44,17 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm) -> tuple[list[Pro
     consumed: set[int] = set()
     log: list[dict] = []
     groups = (parsed.get("merge_groups") if isinstance(parsed, dict) else None) or []
+    if groups:
+        try:
+            verified = llm(PROMPT.format(lines=lines) + "\nReview these proposed groups independently: " + str(groups) +
+                           "\nReturn only groups that are the same concrete problem and same resolution. When uncertain, leave items separate.")
+            confirmed = (verified.get("merge_groups") if isinstance(verified, dict) else None) or []
+            confirmed_sets = {tuple(sorted(g)) for g in confirmed if isinstance(g, list) and all(type(i) is int for i in g)}
+        except Exception:
+            logger.warning("Work-item merge review failed; keeping items separate", exc_info=True)
+            confirmed_sets = set()
+    else:
+        confirmed_sets = set()
     for group in groups:
         if not isinstance(group, list) or len(group) < 2:
             continue
@@ -53,9 +64,13 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm) -> tuple[list[Pro
             continue
         if len(indexes) < 2 or any(i < 0 or i >= len(proposed) or i in consumed for i in indexes):
             continue
+        if tuple(indexes) not in confirmed_sets:
+            continue
         members = [proposed[i] for i in indexes]
         if len({m.type for m in members}) != 1:
             continue  # a bug and a feature request are never one root cause
+        if records is not None and conflicting_entities([r for m in members for r in m.evidence_refs], records):
+            continue
         base = max(members, key=lambda m: (len(m.evidence_refs), len(m.description or "")))
         result[indexes[0]] = merge_proposals(members, base)
         for i in indexes[1:]:

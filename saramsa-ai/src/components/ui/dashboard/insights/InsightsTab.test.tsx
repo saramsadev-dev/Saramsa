@@ -138,7 +138,7 @@ describe('feature level sentiments', () => {
 
   test('the sentiment bar and the description tooltip are named for assistive tech', () => {
     renderTab()
-    expect(screen.getAllByRole('img', { name: '20% positive, 67% negative, 13% neutral' }).length).toBe(1)
+    expect(screen.getAllByRole('img', { name: '20% positive, 67% negative, 13% neutral, 0% mixed, 0% none' }).length).toBe(1)
     expect(screen.getByRole('button', { name: 'About Customer Service' })).toHaveAccessibleDescription('Customer Service description')
   })
 
@@ -250,7 +250,7 @@ describe('charts', () => {
   test('the donut is one image named after its title, with the count and the mix', async () => {
     const user = userEvent.setup()
     renderTab()
-    const donut = screen.getByRole('img', { name: /^Overall Sentiment Distribution: 519 comments, 11% positive, 66% negative, .*neutral$/ })
+    const donut = screen.getByRole('img', { name: /^Overall Sentiment Distribution: 519 comments, 11% positive, 66% negative, .*neutral, 0% mixed, 0% no opinion$/ })
     expect(donut).toHaveTextContent(/^519\s*comments$/)
 
     await user.click(screen.getByRole('button', { name: 'Select Delivery & Couriers for the charts' }))
@@ -297,11 +297,11 @@ describe('charts', () => {
 describe('keyword clouds and footer', () => {
   test('two clouds from the run positive / negative keyword lists, top 9 each', () => {
     renderTab()
-    const positive = screen.getByRole('region', { name: 'Positive Sentiments' })
+    const positive = screen.getByRole('region', { name: 'Words in Positive Feedback' })
     expect(within(positive).getAllByRole('listitem')).toHaveLength(9)
     expect(within(positive).getByText('friendly staff')).toBeInTheDocument()
     expect(within(positive).queryByText('tenth')).toBeNull()
-    const negative = screen.getByRole('region', { name: 'Negative Sentiments' })
+    const negative = screen.getByRole('region', { name: 'Words in Negative Feedback' })
     expect(within(negative).getAllByRole('listitem').map((li) => li.textContent).sort()).toEqual(['late', 'missing items', 'refund delay'])
   })
 
@@ -323,7 +323,7 @@ describe('keyword clouds and footer', () => {
       />,
     )
     expect(within(screen.getByRole('region', { name: 'Total Comments' })).getByText('519')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Negative Sentiments' })).getByText('late')).toBeInTheDocument()
+    expect(screen.getByText(/Word frequencies are unavailable/)).toBeInTheDocument()
   })
 })
 
