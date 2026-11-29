@@ -57,9 +57,10 @@ the owner sets up once, the release process and the rollback runbook. Everything
 | Frontend | `npm run dev` | web Container App `vars.ACA_WEB_APP` (Vercel only if `vars.STAGING_FRONTEND_VERCEL=true`) | Vercel production (`agent.saramsa.ai`) |
 | Images (ACR) | - | `saramsa-backend`/`saramsa-web` `:<git-sha>` by digest | the same backend digest, also tagged `:v1.2.3` (web too) |
 
-Today's production (until the cutover below) is still App Service: `saramsa-api-prod`,
-`saramsa-celery-prod-2` in resource group `saramsa`, deployed from `master` by the legacy
-workflows.
+The old App Service stack (`saramsa-api-prod`, `saramsa-celery-prod-2`, resource group `saramsa`)
+still exists but nothing deploys to it any more: the legacy App Service workflows were removed
+(2026-11-29). They would have pushed this (v1) backend onto the Django stack and its database as
+soon as `staging` was merged into `master`.
 
 ## Workflows
 
@@ -74,10 +75,9 @@ workflows.
 | `_build-images.yml` | reusable | `saramsa-backend` + `saramsa-web` `:<sha>` into ACR (registry layer cache), digests as commit statuses `image/backend`, `image/web` |
 | `_deploy.yml` | reusable | restore point, migrations, roll, health, smoke, auto-revert, web app, Vercel, release tags |
 | `ai-autofix.yml` | failed push runs on master/staging | uploads failure context (read-only, see Security) |
-| `legacy-appservice-api.yml`, `legacy-appservice-worker.yml` | push to `master` | **legacy** App Service deploys, until the cutover |
 
 A push to `staging` starts only `deploy-staging.yml` (the tests run inside it through
-`workflow_call`; the legacy workflows only react to `master`).
+`workflow_call`).
 
 **Concurrency.** Test and build jobs: `cancel-in-progress: true` per ref (a newer push cancels
 them). Deploy jobs: group `deploy-staging` / `deploy-production`, `cancel-in-progress: false`
@@ -120,7 +120,7 @@ One job, so production needs one approval and holds the environment lock through
 11. Commit status `deploy/<environment>` = success.
 
 The containers start with `RUN_MIGRATIONS_ON_STARTUP=false` (set by the Bicep), so
-`backend/startup.sh` goes straight to gunicorn. App Service (legacy) keeps the default `true`.
+`backend/startup.sh` goes straight to gunicorn.
 
 ## GitHub configuration
 
@@ -150,14 +150,11 @@ two reviewers reachable (see Open decisions).
 | `WEB_IMAGE_NAME` | `saramsa-web` | web repository in ACR |
 | `STAGING_FRONTEND_VERCEL` | (false) | `true` = also deploy staging's frontend to Vercel |
 | `VERCEL_CLI_VERSION` | `39` | Vercel CLI version for `npm i -g vercel@...` (pin an exact version) |
-| `LEGACY_APPSERVICE_DEPLOY` | (enabled) | set to `disabled` to stop the legacy App Service workflows |
 
 ### Repository secrets
 
 | Secret | Purpose |
 |---|---|
-| `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | **legacy App Service workflows only** (`saramsa/saramsa-api`, `saramsa-worker`, `saramsa-api-base` on Docker Hub, built from `Dockerfile.api`/`.worker`/`.api-base`). The Container Apps pipeline uses ACR and needs no registry secret. Remove after the cutover. |
-| `AZUREAPPSERVICE_*` (existing) | legacy App Service workflows only |
 | `AZURE_OPENAI_*` (existing) | `ai-quality.yml` live run |
 
 ### Environment variables (same names in `staging` and `production`)
@@ -461,8 +458,9 @@ staging can never eat production's compute hours, storage or branch slots.
 4. `promote.yml` checks the commit is on `staging` and has `deploy/staging = success`, then
    waits for a `production` reviewer. On approval: restore point `pre-v1.4.0`, migrations,
    roll, health + smoke, auto-revert on failure, Vercel `--prod`, then tags `:v1.4.0` in ACR.
-5. Merge `staging` into `master` after the release (master mirrors production once the legacy
-   App Service is gone).
+5. Merge `staging` into `master` after the release (master mirrors production). Nothing deploys
+   from `master`: the legacy App Service workflows are gone and `saramsa-ai/vercel.json` turns
+   Vercel's Git deployments off for `master` and `staging` (the promote deploys the frontend).
 
 Versions follow semver; a hotfix is a PR into `staging` like any other change (tag `v1.4.1`).
 
@@ -611,10 +609,10 @@ Fallback (until the window closes): point DNS / the frontend back at App Service
 database; nothing was written to it.
 
 After
-- [ ] Set `vars.LEGACY_APPSERVICE_DEPLOY=disabled`; add `"master": false` to
-      `saramsa-ai/vercel.json` if master still auto-deploys.
-- [ ] After a stable period: delete `legacy-appservice-*.yml`, the legacy `infra/*.bicep`, the App
-      Service apps and plan, and archive the Django database.
+- [x] Legacy App Service workflows deleted; `"master": false` in `saramsa-ai/vercel.json`
+      (2026-11-29). The old workflow files on `master` disappear with the first merge of `staging`.
+- [ ] After a stable period: delete the legacy `infra/*.bicep`, `Dockerfile.api`, `Dockerfile.worker`,
+      `Dockerfile.api-base`, the App Service apps and plan, and archive the Django database.
 - [ ] Decide what `master` means from now on (mirror of production, or retire it in favour of
       `staging` + tags).
 

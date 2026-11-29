@@ -21,8 +21,6 @@ on:
       - E2E
       - Staging pipeline
       - Promote to production
-      - Legacy - Deploy API (master, App Service)
-      - Legacy - Deploy Worker (master, App Service)
     types:
       - completed
   workflow_dispatch:
