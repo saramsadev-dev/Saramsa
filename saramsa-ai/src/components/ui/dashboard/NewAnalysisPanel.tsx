@@ -45,6 +45,8 @@ interface NewAnalysisPanelProps {
   /** `error` is a "usage limit reached" refusal: shown calmly with a Billing link. */
   errorIsQuota?: boolean;
   isAnalysing: boolean;
+  rediscoverFeatures?: boolean;
+  onRediscoverFeaturesChange?: (value: boolean) => void;
   onAnalyseFile: () => void;
   /** Project settings › Feedback sources. */
   onOpenSources: () => void;
@@ -68,6 +70,8 @@ export function NewAnalysisPanel({
   error,
   errorIsQuota = false,
   isAnalysing,
+  rediscoverFeatures = false,
+  onRediscoverFeaturesChange,
   onAnalyseFile,
   onOpenSources,
 }: NewAnalysisPanelProps) {
@@ -205,6 +209,13 @@ export function NewAnalysisPanel({
           )}
         </div>
       )}
+
+      {file && <label className="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+        <input type="checkbox" checked={rediscoverFeatures} onChange={(event) => onRediscoverFeaturesChange?.(event.target.checked)} />
+        <span>Discover features from this file
+          <span className="block text-xs text-zinc-500">Replaces the project's current features for future analyses. Earlier analyses keep their features.</span>
+        </span>
+      </label>}
 
       {slack && <SlackChannelsCard slack={slack} slackName={slackName} />}
 

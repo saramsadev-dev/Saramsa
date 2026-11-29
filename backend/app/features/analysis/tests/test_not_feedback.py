@@ -110,3 +110,89 @@ def test_results_stored_before_the_flag_read_as_zero_skipped():
     })
     assert results.model_dump(by_alias=True)["totals"]["notFeedback"] == 5
 
+
+
+@pytest.mark.parametrize('text', [
+    'The SIP calculator is simple and effective for planning my retirement.',
+    'The portfolio overlap analysis is a killer feature.',
+    'The fund comparison is well-designed and makes the choice clear.',
+    'Good entertainment',
+    'A good atmosphere and a welcoming team.',
+    'One of the best service centres I have visited for years.',
+])
+def test_substantive_feedback_is_rechecked_when_first_answer_says_no(monkeypatch, text):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    answers = iter([
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'neutral', 'matched': []})),
+        SimpleNamespace(text=json.dumps({'is_feedback': True, 'overall_sentiment': 'positive', 'matched': []})),
+    ])
+    calls = []
+    def complete(messages, **kwargs):
+        calls.append(messages)
+        return next(answers)
+    monkeypatch.setattr(classification, 'complete', complete)
+    result = _classifier().classify(text)
+    assert result.is_feedback is True
+    assert result.sentiment == 'positive'
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize('text', ['Thanks!', '+1', 'alice joined the channel', "We've received your ticket and will reply soon."])
+def test_obvious_noise_does_not_require_an_extra_model_call(monkeypatch, text):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    calls = []
+    def complete(messages, **kwargs):
+        calls.append(messages)
+        return SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'none', 'matched': []}))
+    monkeypatch.setattr(classification, 'complete', complete)
+    assert _classifier().classify(text).is_feedback is False
+    assert len(calls) == 1
+
+
+def test_failed_recheck_keeps_ambiguous_comment(monkeypatch):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    from app.infrastructure.llm import LlmError
+    calls = 0
+    def complete(messages, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'neutral', 'matched': []}))
+        raise LlmError('temporary failure')
+    monkeypatch.setattr(classification, 'complete', complete)
+    assert _classifier().classify('The service centre treated me well.').is_feedback is True
+    assert calls == 2
+
+
+def test_consistent_non_feedback_decision_is_preserved(monkeypatch):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    monkeypatch.setattr(classification, 'complete', lambda *args, **kwargs: SimpleNamespace(
+        text=json.dumps({'is_feedback': False, 'overall_sentiment': 'none', 'matched': []})))
+    assert _classifier().classify('The release is scheduled for Monday.').is_feedback is False
+
+
+def test_conflicting_explicit_opinion_is_retained(monkeypatch):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    answers = iter([
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'positive', 'matched': []})),
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'none', 'matched': []})),
+    ])
+    monkeypatch.setattr(classification, 'complete', lambda *args, **kwargs: next(answers))
+    assert _classifier().classify('Good entertainment').is_feedback is True
+
+
+def test_opinion_in_recheck_is_retained_even_when_flag_conflicts(monkeypatch):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    answers = iter([
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'neutral', 'matched': []})),
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'positive', 'matched': []})),
+    ])
+    monkeypatch.setattr(classification, 'complete', lambda *args, **kwargs: next(answers))
+    result = _classifier().classify('The service was excellent.')
+    assert result.is_feedback is True and result.sentiment == 'positive'

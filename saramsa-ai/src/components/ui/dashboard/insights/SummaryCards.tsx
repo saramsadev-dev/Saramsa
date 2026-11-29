@@ -24,10 +24,11 @@ export function topFeatures(features: FeatureSentiment[], tone: 'positive' | 'ne
 interface SummaryCardsProps {
   totals: InsightTotals;
   features: FeatureSentiment[];
+  onReviewSkipped?: () => void;
 }
 
 /** Total / Positive / Negative comment tiles with the features driving each sentiment. */
-export function SummaryCards({ totals, features }: SummaryCardsProps) {
+export function SummaryCards({ totals, features, onReviewSkipped }: SummaryCardsProps) {
   const classified = totals.positive + totals.negative + totals.neutral || totals.items;
   const topPositive = topFeatures(features, 'positive');
   const topNegative = topFeatures(features, 'negative');
@@ -40,7 +41,7 @@ export function SummaryCards({ totals, features }: SummaryCardsProps) {
       lines: [
         'Comments analysed in this run',
         // Bot lines, auto-replies and bare thanks are left out of every number on the page.
-        totals.notFeedback > 0 ? `${fmt(totals.notFeedback)} skipped as not feedback` : null,
+        null,
       ],
     },
     {
@@ -77,6 +78,11 @@ export function SummaryCards({ totals, features }: SummaryCardsProps) {
                 {line}
               </p>
             ))}
+            {t.label === 'Total Comments' && totals.notFeedback > 0 && (
+              <button type="button" onClick={onReviewSkipped} className="text-left text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                {fmt(totals.notFeedback)} skipped as not feedback
+              </button>
+            )}
           </div>
         </section>
       ))}

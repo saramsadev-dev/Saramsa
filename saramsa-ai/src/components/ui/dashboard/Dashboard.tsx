@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
 import {
   ingestFile,
+  startAnalysisRun,
   fetchAnalysisHistory,
   fetchAnalysisById,
   setAnalysisData,
@@ -44,6 +45,7 @@ import { toast } from 'sonner';
 import { AnalysisRunList } from './AnalysisRunList';
 import { runDisplayName } from './AnalysisRunItem';
 import { InsightsTab } from './insights';
+import { ReviewComments } from './insights/ReviewComments';
 import { card } from './insights/insightsUi';
 import { UserStoriesTab } from './workItems/UserStoriesTab';
 import {
@@ -131,11 +133,13 @@ export function DashboardComponent({
     key: 0,
   });
   const [topFile, setTopFile] = useState<File | null>(null);
+  const [rediscoverFeatures, setRediscoverFeatures] = useState(false);
   const [topError, setTopError] = useState<string | null>(null);
   const [topErrorIsQuota, setTopErrorIsQuota] = useState(false);
   const [isSwitchingAnalysis, setIsSwitchingAnalysis] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [reviewAllSkipped, setReviewAllSkipped] = useState<string | null>(null);
   const [storiesSidebar, setStoriesSidebar] = useState<'collapsed' | 'expanded' | null>(null);
   const [narrowViewport, setNarrowViewport] = useState(false);
   useEffect(() => {
@@ -386,10 +390,12 @@ export function DashboardComponent({
 
   // Poll the selected analysis every 2 s while it runs (progress, then its results), unless an
   // upload/retry/resume already does. Runs started elsewhere (Slack, another tab) are covered.
-  const watchedRunId =
-    selectedEntry?.status === HISTORY_STATUS.ANALYZING && selectedEntry.task_id && !trackedRunIds.includes(selectedEntry.task_id)
-      ? selectedEntry.task_id
-      : null;
+  const resultsPending = selectedRun?.id === selectedAnalysisId &&
+    (selectedRun.status === 'completed' || selectedRun.status === 'partial') && selectedRun.results === null;
+  const activeSelectedRunId = selectedEntry?.status === HISTORY_STATUS.ANALYZING && selectedEntry.task_id
+    ? selectedEntry.task_id
+    : selectedRun?.id === selectedAnalysisId && (isRunActive(selectedRun.status) || resultsPending) ? selectedRun.id : null;
+  const watchedRunId = activeSelectedRunId && !trackedRunIds.includes(activeSelectedRunId) ? activeSelectedRunId : null;
   const watchesRef = useRef<Map<string, { abort: () => void }>>(new Map());
   useEffect(() => {
     if (!watchedRunId || watchesRef.current.has(watchedRunId)) return;
@@ -422,6 +428,7 @@ export function DashboardComponent({
 
     const tempId = makeAnalyzingId(String(Date.now()));
     const fileToSubmit = topFile;
+    const rediscoverForThisRun = rediscoverFeatures;
     const fail = (message: string, isQuota = false) => {
       dispatch(removeFromHistory(tempId));
       dispatch(setSelectedAnalysisId(null));
@@ -434,6 +441,7 @@ export function DashboardComponent({
       setTopErrorIsQuota(false);
       dispatch(clearError());
       setTopFile(null);
+      setRediscoverFeatures(false);
       dispatch(prependToHistory({
         id: tempId,
         analysis_date: new Date().toISOString(),
@@ -447,7 +455,7 @@ export function DashboardComponent({
 
       // The slice selects the finished run, shows it and follows its user stories, which the
       // backend generates (no generation request from here).
-      const action = await dispatch(ingestFile({ file: fileToSubmit, projectId, placeholderId: tempId }));
+      const action = await dispatch(ingestFile({ file: fileToSubmit, projectId, placeholderId: tempId, rediscoverFeatures: rediscoverForThisRun }));
       if (!ingestFile.fulfilled.match(action)) {
         fail(action.payload ?? getApiErrorMessage(action.error, 'File ingestion failed. Please try again.'), action.meta.apiCode === QUOTA_EXCEEDED);
       }
@@ -508,9 +516,31 @@ export function DashboardComponent({
     }
   };
 
+  const handleRediscover = async () => {
+    if (!selectedRun || isProjectAnalyzing) return;
+    const ids = selectedRun.datasetIds?.length ? selectedRun.datasetIds : selectedRun.datasetId ? [selectedRun.datasetId] : [];
+    if (!ids.length) {
+      toast.error('The source dataset is no longer available.');
+      return;
+    }
+    const tempId = makeAnalyzingId(String(Date.now()));
+    dispatch(setAnalysisData(null));
+    dispatch(prependToHistory({ id: tempId, analysis_date: new Date().toISOString(), comments_count: 0,
+      positive_pct: 0, status: 'analyzing', file_name: 'Rediscovering features' }));
+    dispatch(setSelectedAnalysisId(tempId));
+    chooseTab('insights');
+    const action = await dispatch(startAnalysisRun({ projectId, datasetIds: ids, placeholderId: tempId, rediscoverFeatures: true }));
+    if (startAnalysisRun.rejected.match(action)) {
+      dispatch(removeFromHistory(tempId));
+      dispatch(setSelectedAnalysisId(selectedRun.id));
+      toast.error(action.payload ?? 'Failed to start the analysis.');
+    }
+  };
+
   const runName = selectedEntry ? runDisplayName(selectedEntry, selectedIndex, analysisHistory.length) : analysisData?.name;
   const isLoadingRun = fetchingAnalysisById || isSwitchingAnalysis;
-  const isRunning = selectedEntry?.status === HISTORY_STATUS.ANALYZING || isAnalyzingPlaceholder(selectedAnalysisId);
+  const isRunning = selectedEntry?.status === HISTORY_STATUS.ANALYZING || isAnalyzingPlaceholder(selectedAnalysisId)
+    || (selectedRun?.id === selectedAnalysisId && isRunActive(selectedRun.status));
   const featureNames = useMemo(
     () => Object.fromEntries((analysisData?.analysisData?.features ?? []).map((f) => [f.featureId, f.name])),
     [analysisData?.analysisData?.features],
@@ -542,8 +572,10 @@ export function DashboardComponent({
     !isRunning && (selectedEntry?.status === HISTORY_STATUS.FAILED || selectedEntry?.status === HISTORY_STATUS.CANCELLED);
 
   const renderRunning = () => {
-    const progressText = runProgressText(selectedEntry);
-    const p = selectedEntry?.progress;
+    const progressEntry = selectedRun?.id === selectedAnalysisId && isRunActive(selectedRun.status)
+      ? runToHistoryEntry(selectedRun) : selectedEntry;
+    const progressText = runProgressText(progressEntry);
+    const p = progressEntry?.progress;
     const pct = p && p.total > 0 ? Math.min(100, Math.round(((p.classified + p.failed) / p.total) * 100)) : null;
     const waiting = currentTaskStatus === 'uploading' && isAnalyzingPlaceholder(selectedAnalysisId) ? 'Uploading the file…' : 'Starting the analysis…';
     return (
@@ -599,9 +631,10 @@ export function DashboardComponent({
         </div>
       );
     }
-    if (isLoadingRun || !shownData || !selectedRun || selectedRun.id !== shownData.id) {
+    if (isLoadingRun || resultsPending || !shownData || !selectedRun || selectedRun.id !== shownData.id) {
       return (
         <div className="space-y-4" aria-busy="true">
+          <p role="status" className="text-sm text-muted-foreground">Loading analysis…</p>
           <div className="h-[84px] animate-pulse rounded-2xl border border-border/60 bg-secondary/40" />
           <div className="h-64 animate-pulse rounded-2xl border border-border/60 bg-secondary/30" />
         </div>
@@ -615,6 +648,8 @@ export function DashboardComponent({
           analysisData={shownData}
           featureNames={featureNames}
           onOpenUserStory={openUserStory}
+          onRediscover={canEdit ? handleRediscover : undefined}
+          rediscoverDisabled={isProjectAnalyzing}
         />
       );
     }
@@ -626,6 +661,12 @@ export function DashboardComponent({
             All {skippedAll.toLocaleString('en-US')} {skippedAll === 1 ? 'line was' : 'lines were'} skipped as not
             customer feedback (bot messages, auto-replies, bare thanks and the like).
           </div>
+          <button type="button" className="mt-3 underline" onClick={() => setReviewAllSkipped(shownData.id)}>Review skipped comments</button>
+          {reviewAllSkipped === shownData.id && <ReviewComments projectId={projectId} runId={shownData.id} mode="skipped" onClose={() => setReviewAllSkipped(null)} />}
+          {canEdit && <p className="mt-3 text-muted-foreground">
+            <button type="button" disabled={isProjectAnalyzing} className="underline disabled:opacity-50" onClick={() => void handleRediscover()}>Re-analyze with newly discovered features</button>
+            {' '}· Creates a new analysis and replaces the project's current features for future analyses; usage limits apply.
+          </p>}
         </div>
       );
     }
@@ -818,6 +859,8 @@ export function DashboardComponent({
               error={topError}
               errorIsQuota={topErrorIsQuota}
               isAnalysing={isProjectAnalyzing}
+              rediscoverFeatures={rediscoverFeatures}
+              onRediscoverFeaturesChange={setRediscoverFeatures}
               onAnalyseFile={handleAnalyseFile}
               onOpenSources={() => openSettings('sources')}
             />

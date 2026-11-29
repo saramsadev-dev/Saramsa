@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/apiRequest', async (importOriginal) => ({
@@ -334,3 +334,35 @@ describe('no client-side comment fetch', () => {
   })
 })
 
+
+
+test('shows skipped comments on request with the non-feedback filter', async () => {
+  const user = userEvent.setup()
+  renderTab()
+  await user.click(screen.getByRole('button', { name: '12 skipped as not feedback' }))
+  await screen.findByRole('region', { name: 'Skipped comments' })
+  await waitFor(() => expect(api).toHaveBeenCalledWith('get', '/projects/p1/analysis-runs/run-1/extractions',
+    expect.objectContaining({ isFeedback: false, limit: 20, offset: 0 })))
+})
+
+test('shows unmapped comments without mixing in skipped comments', async () => {
+  const user = userEvent.setup()
+  const run = makeRun()
+  run.results!.totals.unmapped = 40
+  renderTab(run)
+  await user.click(screen.getByRole('button', { name: '40 comments not matched to a feature' }))
+  await screen.findByRole('region', { name: 'Unmapped comments' })
+  await waitFor(() => expect(api).toHaveBeenCalledWith('get', '/projects/p1/analysis-runs/run-1/extractions',
+    expect.objectContaining({ isFeedback: true, feature: 'none', limit: 20, offset: 0 })))
+})
+
+test('offers a new analysis when the feature list leaves comments unmapped', async () => {
+  const user = userEvent.setup()
+  const run = makeRun()
+  run.results!.totals.unmapped = 40
+  const onRediscover = vi.fn()
+  render(<InsightsTab projectId="p1" run={run} analysisData={makeAnalysisData(run)} featureNames={{}} onOpenUserStory={vi.fn()} onRediscover={onRediscover} />)
+  await user.click(screen.getByRole('button', { name: 'Re-analyze with newly discovered features' }))
+  expect(onRediscover).toHaveBeenCalledOnce()
+  expect(screen.getByText(/replaces the project's current features for future analyses/)).toBeInTheDocument()
+})
