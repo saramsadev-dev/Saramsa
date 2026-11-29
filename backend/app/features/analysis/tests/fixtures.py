@@ -99,6 +99,12 @@ class ScriptedAzure:
             if self.fail_when(comment):
                 return httpx.Response(400, json={"error": {"message": "content filtered", "code": "content_filter"}})
             return httpx.Response(200, json=chat_body(json.dumps(self.classify(comment)), prompt_tokens=300, completion_tokens=40))
+        if system.startswith("Audit tentative customer-feedback"):
+            payload = json.loads(user)
+            answer = {"assignments": [{"id": ref, "decision": "keep", "feature": payload["candidates"][ref],
+                                       "quote": text, "sentiment": "neutral"}
+                                      for ref, text in payload["comments"].items()]}
+            return httpx.Response(200, json=chat_body(json.dumps(answer), prompt_tokens=50, completion_tokens=20))
         if system.startswith("Review unmatched customer feedback"):
             comments = json.loads(user)["comments"]
             answer = {"assignments": [{"id": ref, "feature": self.gap_name, "quote": quote, "sentiment": "none"}

@@ -378,3 +378,17 @@ test('opens suggested topics with their verified feedback and review coverage', 
   expect(screen.getByText('Renewal reminders')).toBeVisible()
   expect(screen.getByText('Please remind me before renewal.')).toBeVisible()
 })
+
+test('shows corrections even when every comment had a first-pass feature', async () => {
+  const run = makeRun()
+  run.results!.gapReview = {
+    total: 0, reviewed: 0, mapped: 0, topics: [],
+    tentativeTotal: 5, tentativeReviewed: 4, tentativeCorrected: 1,
+    corrections: [{ name: 'Broker account sync', evidence: { c1: 'My broker link breaks.' } }],
+  }
+  renderTab(run)
+  await userEvent.click(screen.getByText('Automatic feature mapping'))
+  expect(screen.getByText('4 of 5 tentative assignments reviewed. 1 corrected.')).toBeVisible()
+  expect(screen.getByText('My broker link breaks.')).toBeVisible()
+  expect(screen.queryByText(/previously unmatched comments mapped/)).toBeNull()
+})
