@@ -125,7 +125,7 @@ def test_substantive_feedback_is_rechecked_when_first_answer_says_no(monkeypatch
     from app.features.analysis import classification
     answers = iter([
         SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'neutral', 'matched': []})),
-        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'positive', 'matched': []})),
+        SimpleNamespace(text=json.dumps({'is_feedback': True, 'overall_sentiment': 'positive', 'matched': []})),
     ])
     calls = []
     def complete(messages, **kwargs):
@@ -165,3 +165,22 @@ def test_failed_recheck_keeps_ambiguous_comment(monkeypatch):
     monkeypatch.setattr(classification, 'complete', complete)
     assert _classifier().classify('The service centre treated me well.').is_feedback is True
     assert calls == 2
+
+
+def test_consistent_non_feedback_decision_is_preserved(monkeypatch):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    monkeypatch.setattr(classification, 'complete', lambda *args, **kwargs: SimpleNamespace(
+        text=json.dumps({'is_feedback': False, 'overall_sentiment': 'none', 'matched': []})))
+    assert _classifier().classify('The release is scheduled for Monday.').is_feedback is False
+
+
+def test_conflicting_explicit_opinion_is_retained(monkeypatch):
+    from types import SimpleNamespace
+    from app.features.analysis import classification
+    answers = iter([
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'positive', 'matched': []})),
+        SimpleNamespace(text=json.dumps({'is_feedback': False, 'overall_sentiment': 'none', 'matched': []})),
+    ])
+    monkeypatch.setattr(classification, 'complete', lambda *args, **kwargs: next(answers))
+    assert _classifier().classify('Good entertainment').is_feedback is True

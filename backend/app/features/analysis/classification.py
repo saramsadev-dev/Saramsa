@@ -220,8 +220,8 @@ class Classifier:
             if classified.is_feedback or clearly_not_feedback(text):
                 return classified
             # A false skip hides the text from every result and User story. Ask once
-            # more for a classification in the context of customer feedback; if that
-            # fails or still says no, retain the original as feedback for review.
+            # more for a classification in the context of customer feedback. When
+            # the recheck fails, retain the original as feedback rather than hiding it.
             messages = self.messages(text)
             messages[0]['content'] += (
                 '\nThis text may be customer feedback even if it does not match the available feature categories. '
@@ -231,7 +231,11 @@ class Classifier:
                 retry = complete(messages, context=self.context, json_mode=True,
                                  reasoning_effort=settings.analysis_reasoning_effort or None,
                                  timeout=settings.analysis_classify_timeout_seconds)
-                classified = self.parse(retry.text)
+                rechecked = self.parse(retry.text)
+                # An explicit opinion conflicts with a non-feedback verdict; keep it.
+                if not rechecked.is_feedback and classified.sentiment in ('positive', 'negative'):
+                    return replace(classified, is_feedback=True)
+                return rechecked
             except LlmError:
                 logger.warning('Could not recheck a possible false non-feedback classification')
             return replace(classified, is_feedback=True)
