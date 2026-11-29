@@ -67,12 +67,68 @@ def test_uncovered_comment_gets_its_own_analyst_review():
         prompts.append(prompt)
         ref = 'C1' if 'Chart hangs' in prompt else 'C2'
         return {'work_items': [{'title': 'Chart' if ref == 'C1' else 'Billing',
-                                'type': 'bug', 'evidence_ids': [ref]}]}
+                                'type': 'bug', 'evidence_ids': [ref],
+                                'evidence_quotes': {ref: 'Unexpected charge'}}]}
 
     result = generate(rows, [], template='$comments', analyst_llm=analyst, merge_llm=lambda _: {})
     assert len(prompts) == 2
     assert 'Unexpected charge' in prompts[1] and 'Chart hangs' not in prompts[1]
     assert {item.title for item in result.items} == {'Chart', 'Billing'}
+
+
+def test_wrong_feature_and_removed_citation_are_reconsidered_after_review():
+    from app.features.analysis import FeatureSentiment
+
+    rows = [
+        ExtractionInfo(uuid.uuid4(), 'Transfers take five days', {}, 'negative',
+                       (FeatureSentiment('orders', 'negative', 'low'),)),
+        ExtractionInfo(uuid.uuid4(), 'The chart flickers', {}, 'negative',
+                       (FeatureSentiment('charts', 'negative', 'high'),)),
+    ]
+    features = [{'key': 'orders', 'name': 'Order scheduling'}, {'key': 'charts', 'name': 'Charts'}]
+
+    def propose(prompt):
+        if 'Final coverage check' in prompt:
+            assert 'Transfers take five days' in prompt
+            return {'work_items': [
+                {'title': 'Improve remittance speed', 'evidence_ids': ['C1'],
+                 'evidence_quotes': {'C1': 'Transfers take five days'}},
+                {'title': 'Invented remediation', 'evidence_ids': ['C1'],
+                 'evidence_quotes': {'C1': 'Invented evidence'}},
+            ]}
+        if 'Transfers take five days' in prompt:
+            return {'work_items': [{'title': 'Schedule market orders', 'evidence_ids': ['C1']}]}
+        return {'work_items': [{'title': 'Fix chart flickering', 'evidence_ids': ['C2']}]}
+
+    def verify(prompt):
+        if 'Schedule market orders' in prompt:
+            return {'items': [{'id': 0, 'assessment': 'needs_review', 'unrelated': [
+                {'ref': 'C1', 'quote': 'Transfers take five days'}]}, {'id': 1, 'assessment': 'supported'}]}
+        return {'items': [{'id': 0, 'assessment': 'supported'}]}
+
+    result = generate(rows, features, template='$comments', analyst_llm=propose,
+                      merge_llm=lambda _: {}, evidence_llm=verify)
+    assert {item.title for item in result.items} == {'Improve remittance speed', 'Fix chart flickering'}
+    action = next(item for item in result.items if item.title == 'Improve remittance speed')
+    assert action.theme == '__unmapped__'
+    assert action.evidence[0]['feedback_item_id'] == str(rows[0].feedback_item_id)
+
+
+def test_global_recovery_can_add_a_verified_citation_to_an_existing_draft():
+    rows = [ExtractionInfo(uuid.uuid4(), text, {}, 'negative', ())
+            for text in ['Transfer takes five days', 'Transfer takes six days']]
+
+    def propose(prompt):
+        ref = 'C2' if 'Final coverage check' in prompt else 'C1'
+        return {'work_items': [{'title': 'Reduce transfer delays', 'type': 'improvement',
+                                'description': 'Customers report slow transfers', 'evidence_ids': [ref],
+                                'evidence_quotes': {ref: 'Transfer takes six days'}}]}
+
+    result = generate(rows, [], template='$comments', analyst_llm=propose, merge_llm=lambda _: {})
+    assert [item.title for item in result.items] == ['Reduce transfer delays']
+    evidence = result.items[0].evidence
+    ids = {ident for e in evidence for ident in [e['feedback_item_id'], *e['duplicate_ids']]}
+    assert ids == {str(row.feedback_item_id) for row in rows}
 
 
 def test_more_than_25_grounded_drafts_are_saved_and_paginated(wi, llm):

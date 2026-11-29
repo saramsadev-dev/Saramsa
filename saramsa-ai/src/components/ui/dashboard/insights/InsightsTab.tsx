@@ -30,6 +30,17 @@ export function insightTotals(run: AnalysisRun, analysisData: AnalysisData): Ins
   return { items: c.total, positive: c.positive, negative: c.negative, neutral: c.neutral, mixed: c.mixed ?? 0, none: c.none ?? 0, notFeedback: c.notFeedback ?? 0 };
 }
 
+function TopicEvidence({ topics }: { topics: Array<{ name: string; evidence: Record<string, string> }> }) {
+  return <>{topics.map((topic, index) => (
+    <div key={index} className="mt-3">
+      <strong>{topic.name}</strong>
+      {Object.entries(topic.evidence).map(([id, quote]) => (
+        <blockquote key={id} className="ml-3 border-l pl-3">{quote}</blockquote>
+      ))}
+    </div>
+  ))}</>;
+}
+
 /** Insights of one analysis: summary tiles, feature sentiments, charts and keyword clouds. */
 export function InsightsTab({ projectId, run, analysisData, featureNames, onOpenUserStory }: InsightsTabProps) {
   const data = analysisData.analysisData;
@@ -59,26 +70,28 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
           {' '}· These comments still count in overall sentiment.
         </div>
       )}
-      {gapReview && gapReview.total > 0 && (
+      {gapReview && (gapReview.total > 0 || (gapReview.tentativeTotal ?? 0) > 0) && (
         <details className="rounded-lg border p-4">
           <summary className="cursor-pointer">
             {gapReview.mapped == null
               ? 'Suggested topics from unmatched feedback'
               : 'Automatic feature mapping'}
           </summary>
-          <p className="my-2 text-sm text-muted-foreground">
+          {gapReview.total > 0 && <p className="my-2 text-sm text-muted-foreground">
             {gapReview.mapped == null
               ? `${gapReview.reviewed} of ${gapReview.total} unmatched comments reviewed.`
               : `${gapReview.mapped} of ${gapReview.total} previously unmatched comments mapped to features.`}
-          </p>
-          {gapReview.topics.map((topic, index) => (
-            <div key={index} className="mt-3">
-              <strong>{topic.name}</strong>
-              {Object.entries(topic.evidence).map(([id, quote]) => (
-                <blockquote key={id} className="ml-3 border-l pl-3">{quote}</blockquote>
-              ))}
+          </p>}
+          <TopicEvidence topics={gapReview.topics} />
+          {(gapReview.tentativeTotal ?? 0) > 0 && (
+            <div className="mt-4">
+              <p className="text-sm text-muted-foreground">
+                {gapReview.tentativeReviewed ?? 0} of {gapReview.tentativeTotal} tentative assignments reviewed.
+                {' '}{gapReview.tentativeCorrected ?? 0} corrected.
+              </p>
+              <TopicEvidence topics={gapReview.corrections ?? []} />
             </div>
-          ))}
+          )}
         </details>
       )}
       {activeReview && <ReviewComments key={`${run.id}-${activeReview}`} projectId={projectId} runId={run.id} mode={activeReview} onClose={() => setReview(null)} />}

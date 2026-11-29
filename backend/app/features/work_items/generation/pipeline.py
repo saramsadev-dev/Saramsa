@@ -19,7 +19,6 @@ import json
 import logging
 import re
 import threading
-from collections import Counter
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 
@@ -28,7 +27,7 @@ from app.features.analysis import ExtractionInfo
 from app.features.work_items.generation import analyst
 from app.features.work_items.generation.analyst import JsonLlm
 from app.features.work_items.generation.evidence_review import review_evidence
-from app.features.work_items.generation.guardrails import compute_segments, validate_and_merge
+from app.features.work_items.generation.guardrails import conflicting_entities, compute_segments, validate_and_merge
 from app.features.work_items.generation.merge import semantic_merge
 from app.features.work_items.generation.schemas import UNMAPPED_KEY, EvidenceRecord, PipelineResult, ProposedItem, Theme
 from app.infrastructure.llm import CircuitOpenError, UsageContext, complete
@@ -118,6 +117,44 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
     return records, ordered
 
 
+def _recover_uncited(
+    remaining: list[EvidenceRecord], existing: list[ProposedItem], names: dict[str, str],
+    template: str, llm: JsonLlm,
+) -> tuple[list[ProposedItem], int]:
+    """Cover missing evidence after all feature-scoped analysis and evidence rejection."""
+    if not remaining:
+        return [], 0
+    batches = []
+    batch = []
+    size = 0
+    for record in remaining:
+        if batch and (len(batch) == FEATURE_BATCH_SIZE or size + len(record.text) > BATCH_TEXT_CHARS):
+            batches.append(batch)
+            batch, size = [], 0
+        batch.append(record)
+        size += len(record.text)
+    batches.append(batch)
+
+    def review_batch(batch):
+        words = set(re.findall(r"\w{3,}", " ".join(r.text for r in batch).casefold()))
+        def overlap(item):
+            return len(words.intersection(re.findall(r"\w{3,}", item.title.casefold())))
+        titles = [item.title for item in sorted(existing, key=overlap, reverse=True)[:50]]
+        theme = Theme(UNMAPPED_KEY, "Any product issue or improvement",
+                      "Consider each comment on its own, across all product areas.",
+                      refs=[r.ref for r in batch])
+        facts = {**compute_segments(batch), "comment_count": len(batch)}
+        try:
+            return analyst.propose(template, theme, batch, facts, llm, existing_titles=titles, feature_names=names)
+        except Exception:
+            logger.warning("Final review of uncited feedback failed", exc_info=True)
+            return None
+
+    with ThreadPoolExecutor(max_workers=min(ANALYST_CONCURRENCY, len(batches))) as pool:
+        outcomes = list(pool.map(log_context.in_context(review_batch), batches))
+    return [p for outcome in outcomes if outcome for p in outcome], sum(outcome is None for outcome in outcomes)
+
+
 def generate(
     extractions: Iterable[ExtractionInfo],
     features: Sequence[dict],
@@ -154,41 +191,48 @@ def generate(
     invalid_ids = 0
     uncited = 0
 
-    def collect(batch_jobs, batch_outcomes):
-        nonlocal invalid_ids, uncited
-        for (theme, _), outcome in zip(batch_jobs, batch_outcomes):
-            if isinstance(outcome, Exception):
+    for (theme, _), outcome in zip(jobs, outcomes):
+        if isinstance(outcome, Exception):
+            continue
+        allowed = set(theme.refs)
+        for proposal in outcome:
+            refs = [ref.strip() for ref in proposal.evidence_refs if ref.strip() in allowed]
+            invalid_ids += len(proposal.evidence_refs) - len(refs)
+            if not refs:
+                uncited += 1
                 continue
-            allowed = set(theme.refs)
-            for proposal in outcome:
-                refs = [ref.strip() for ref in proposal.evidence_refs if ref.strip() in allowed]
-                invalid_ids += len(proposal.evidence_refs) - len(refs)
-                if not refs:
-                    uncited += 1
-                    continue
-                proposal.evidence_refs = list(dict.fromkeys(refs))
-                proposed.append(proposal)
-
-    collect(jobs, outcomes)
-    citations = {(item.theme, ref) for item in proposed for ref in item.evidence_refs}
-    recovery_jobs = []
-    for theme, theme_records in jobs:
-        remaining = [record for record in theme_records if (theme.key, record.ref) not in citations]
-        if remaining:
-            # Ask once more for concrete actions in the uncovered comments. Keep original
-            # evidence IDs, and do not manufacture drafts from praise or general opinions.
-            refs = [record.ref for record in remaining]
-            counts = Counter(theme.sentiments_by_ref[ref] for ref in refs)
-            review = Theme(theme.key, theme.label, theme.description, refs=refs, sentiment_counts=dict(counts))
-            recovery_jobs.append((review, remaining))
-    recovery_failures = 0
-    if recovery_jobs:
-        with ThreadPoolExecutor(max_workers=min(ANALYST_CONCURRENCY, len(recovery_jobs))) as pool:
-            reviewed = list(pool.map(log_context.in_context(run), recovery_jobs))
-        recovery_failures = sum(isinstance(result, Exception) for result in reviewed)
-        collect(recovery_jobs, reviewed)
+            proposal.evidence_refs = list(dict.fromkeys(refs))
+            proposed.append(proposal)
     proposed, semantic_merges = semantic_merge(proposed, merge_llm, records)
-    evidence_review = review_evidence(proposed, records, evidence_llm or merge_llm)
+    verifier = evidence_llm or merge_llm
+    evidence_review = review_evidence(proposed, records, verifier)
+    surviving = [item for item in proposed if item.evidence_refs]
+    covered = {ref for item in surviving for ref in item.evidence_refs}
+    remaining = [record for ref, record in records.items() if ref not in covered]
+    names = {f["key"]: f.get("name") or f["key"] for f in features}
+    recovered, recovery_failures = _recover_uncited(remaining, surviving, names, template, analyst_llm)
+    if recovered:
+        # Run the verifier only on the newly recovered evidence. Exact-title proposals
+        # cite a pre-existing action, so review against that action's actual scope.
+        originals = {item.title.casefold(): item for item in surviving}
+        for item in recovered:
+            original = originals.get(item.title.casefold())
+            if original and not conflicting_entities(original.evidence_refs + item.evidence_refs, records):
+                item.description = original.description
+                item.acceptance_criteria = original.acceptance_criteria
+        review = review_evidence(recovered, records, verifier)
+        for key, count in review.items():
+            evidence_review[key] = count + evidence_review.get(key, 0)
+        for item in recovered:
+            if not item.evidence_refs:
+                uncited += 1
+                continue
+            original = originals.get(item.title.casefold())
+            if original and not conflicting_entities(original.evidence_refs + item.evidence_refs, records):
+                original.evidence_refs = list(dict.fromkeys(original.evidence_refs + item.evidence_refs))
+            else:
+                proposed.append(item)
+                originals[item.title.casefold()] = item
     items, report = validate_and_merge(proposed, records)
     report["invalid_ids_stripped"] += invalid_ids
     report["dropped_no_citation"] += uncited

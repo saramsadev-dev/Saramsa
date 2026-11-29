@@ -85,3 +85,29 @@ def test_null_is_rechecked_as_a_business_experience_and_uses_original_quote(monk
     result = gaps.resolve_gaps([record], [], None)
     assert result.report["mapped"] == result.report["reviewed"] == 1
     assert result.report["topics"][0]["evidence"][ref] == "shop\u2019s bike repairs"
+
+
+def test_tentative_assignments_require_a_verified_replacement_but_high_confidence_bypasses_review(monkeypatch):
+    from dataclasses import replace
+
+    def assigned(text, confidence):
+        return replace(row(text), feature_keys=("orders",), feature_confidences={"orders": confidence},
+                       feature_sentiments={"orders": "negative"})
+
+    records = [assigned("Funding my account took days", "low"), assigned("Placing orders is slow", "medium"),
+               assigned("Great orders", "high"), assigned("Unable to tell", "low")]
+    old = ProductFeature("orders", "Order execution", "Placing orders", ())
+    def reply(i, decision, feature, quote):
+        return {"id": str(records[i].item_id), "decision": decision, "feature": feature,
+                "quote": quote, "sentiment": "negative"}
+    entries = [reply(0, "replace", "Account funding", "Funding my account"),
+               reply(1, "keep", "Order execution", "Placing orders"),
+               reply(2, "replace", "Wrong", "Great orders"),
+               reply(3, "replace", "Other", "invented quote")]
+    stub(monkeypatch, [json.dumps({"assignments": entries}), "malformed"])
+    result = gaps.resolve_gaps(records, [old], None)
+    assert result.report["tentative_total"] == 3
+    assert result.report["tentative_reviewed"] == 2 and result.report["tentative_corrected"] == 1
+    assert result.report["total"] == result.report["mapped"] == 0
+    assert [r.feature_keys for r in result.records] == [("account_funding",), ("orders",), ("orders",), ("orders",)]
+    assert result.records[3] == records[3]

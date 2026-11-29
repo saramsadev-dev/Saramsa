@@ -136,6 +136,10 @@ class GapTopic(ApiModel):
 
 
 class GapReview(ApiModel):
+    tentative_total: int = 0
+    tentative_reviewed: int = 0
+    tentative_corrected: int = 0
+    corrections: list[GapTopic] = Field(default_factory=list)
     mapped: int | None = None
     reviewed: int
     total: int
