@@ -364,3 +364,16 @@ test('offers a new analysis when the feature list leaves comments unmapped', asy
   expect(onRediscover).toHaveBeenCalledOnce()
   expect(screen.getByText(/replaces the project's current features for future analyses/)).toBeInTheDocument()
 })
+
+test('opens suggested topics with their verified feedback and review coverage', async () => {
+  const run = makeRun()
+  run.results!.gapReview = {
+    reviewed: 2, total: 3,
+    topics: [{ name: 'Renewal reminders', evidence: { c1: 'Please remind me before renewal.' } }],
+  }
+  renderTab(run)
+  await userEvent.click(screen.getByText('Suggested topics from unmatched feedback'))
+  expect(screen.getByText('2 of 3 unmatched comments reviewed.')).toBeVisible()
+  expect(screen.getByText('Renewal reminders')).toBeVisible()
+  expect(screen.getByText('Please remind me before renewal.')).toBeVisible()
+})
