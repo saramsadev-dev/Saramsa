@@ -120,7 +120,7 @@ def test_global_recovery_can_add_a_verified_citation_to_an_existing_draft():
 
     def propose(prompt):
         ref = 'C2' if 'Final coverage check' in prompt else 'C1'
-        return {'work_items': [{'title': 'Reduce transfer delays', 'type': 'improvement',
+        return {'citation_links' if ref == 'C2' else 'work_items': [{'title': 'Reduce transfer delays', 'type': 'improvement',
                                 'description': 'Customers report slow transfers', 'evidence_ids': [ref],
                                 'evidence_quotes': {ref: 'Transfer takes six days'}}]}
 
@@ -422,3 +422,26 @@ def test_conflicting_citation_links_cannot_create_a_draft_with_only_a_title():
     result = generate(rows, [], template="$comments", analyst_llm=analyst, merge_llm=lambda _: {})
     assert len(result.items) == 1
     assert len(result.items[0].evidence) == 2
+
+
+def test_final_merge_runs_after_a_distinct_recovered_draft_preserves_its_own_scope():
+    rows = [ExtractionInfo(uuid.uuid4(), t, {}, "negative", ())
+            for t in ("Can't edit a folder name", "Can't edit an export name")]
+
+    def propose(prompt):
+        recovery = "Final coverage check" in prompt
+        ref = "C2" if recovery else "C1"
+        return {"work_items": [{"title": "Allow editing names", "description": rows[int(ref[1:]) - 1].text,
+                                "evidence_ids": [ref], "evidence_quotes": {ref: rows[int(ref[1:]) - 1].text}}]}
+
+    comparisons = []
+
+    def judge(prompt):
+        comparisons.append(prompt)
+        assert "folder name" in prompt and "export name" in prompt
+        return {"merge_groups": []}
+
+    result = generate(rows, [], template="$comments", analyst_llm=propose, merge_llm=judge,
+                      evidence_llm=lambda _: {"items": [{"id": 0, "assessment": "supported"}]})
+    assert len(comparisons) == 1 and len(result.items) == 2
+    assert {item.description for item in result.items} == {r.text for r in rows}
