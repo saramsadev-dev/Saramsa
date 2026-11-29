@@ -96,7 +96,12 @@ def _tokens(title: str) -> set:
     return set(_TOKEN.findall((title or "").lower()))
 
 
-def _should_merge(a: ProposedItem, b: ProposedItem) -> bool:
+def _should_merge(a: ProposedItem, b: ProposedItem, records: dict[str, EvidenceRecord]) -> bool:
+    same_title = " ".join(a.title.casefold().split()) == " ".join(b.title.casefold().split())
+    if same_title:
+        a_sources = {records[ref].text.strip() for ref in a.evidence_refs}
+        if any(records[ref].text.strip() in a_sources for ref in b.evidence_refs):
+            return True
     if a.type != b.type:
         return False
     evidence = _jaccard(set(a.evidence_refs), set(b.evidence_refs))
@@ -149,7 +154,7 @@ def validate_and_merge(
 
     merged: list[ProposedItem] = []
     for item in cited:
-        index = next((i for i, existing in enumerate(merged) if _should_merge(existing, item) and not conflicting_entities(existing.evidence_refs + item.evidence_refs, records)), None)
+        index = next((i for i, existing in enumerate(merged) if _should_merge(existing, item, records) and not conflicting_entities(existing.evidence_refs + item.evidence_refs, records)), None)
         if index is None:
             merged.append(item)
             continue

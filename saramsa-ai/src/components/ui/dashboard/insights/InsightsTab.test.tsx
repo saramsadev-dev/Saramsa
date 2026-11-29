@@ -392,3 +392,14 @@ test('shows corrections even when every comment had a first-pass feature', async
   expect(screen.getByText('My broker link breaks.')).toBeVisible()
   expect(screen.queryByText(/previously unmatched comments mapped/)).toBeNull()
 })
+
+test('shows recurring issue evidence separately from feature-topic frequencies', async () => {
+  const run = makeRun()
+  const feature = run.results!.features[0]
+  run.results!.recurringPatterns = [{ label: 'Orders arrive cold', featureKey: feature.key, sentiment: 'negative',
+    evidence: { a: 'The order was cold on arrival.', b: 'Our meal arrived cold.' } }]
+  renderTab(run)
+  await userEvent.click(screen.getByText('Orders arrive cold'))
+  expect(screen.getByText('2 cited comments', { exact: false })).toBeVisible()
+  expect(screen.getByText('Our meal arrived cold.')).toBeVisible()
+})

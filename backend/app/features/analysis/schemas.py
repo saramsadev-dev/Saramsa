@@ -146,7 +146,15 @@ class GapReview(ApiModel):
     topics: list[GapTopic]
 
 
+class RecurringPattern(ApiModel):
+    label: str
+    feature_key: str
+    sentiment: Literal["positive", "negative"]
+    evidence: dict[str, str]
+
+
 class RunResults(ApiModel):
+    recurring_patterns: list[RecurringPattern] | None = None
     gap_review: GapReview | None = None
     totals: Totals
     overall: SentimentShares

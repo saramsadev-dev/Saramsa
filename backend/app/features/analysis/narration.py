@@ -16,6 +16,7 @@ import json
 import logging
 from typing import Any
 
+from app.features.analysis.patterns import INSTRUCTIONS, sources_for_patterns, verified_patterns
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.infrastructure.llm import LlmError, UsageContext, complete
@@ -122,7 +123,7 @@ def _clean_keywords(raw: Any) -> list[str]:
     return out[:MAX_FEATURE_KEYWORDS]
 
 
-def validate(content: str, allowed_keys: set[str]) -> tuple[dict[str, Any] | None, str]:
+def validate(content: str, allowed_keys: set[str], *, sources=None, names=None) -> tuple[dict[str, Any] | None, str]:
     """``({"insights": [...], "features": {key: {"description", "keywords"}}}, "")`` or ``(None, reason)``."""
     try:
         data = json.loads(content)
@@ -151,6 +152,7 @@ def validate(content: str, allowed_keys: set[str]) -> tuple[dict[str, Any] | Non
     return {
         "insights": [str(i).strip() for i in insights if str(i).strip()][:MAX_INSIGHTS],
         "features": narrated,
+        "recurring_patterns": verified_patterns(data.get("recurring_patterns"), sources or {}, names or {}),
     }, ""
 
 
@@ -167,16 +169,24 @@ def narrate(
     settings = get_settings()
     narration_input = build_input(results, evidence, attributes)
     prompt = template.replace("{narration_input}", json.dumps(narration_input, ensure_ascii=True))
-    allowed = {f["key"] for f in results["features"]}
+    sources = sources_for_patterns(results["features"])
+    names = {f["key"]: f["name"] for f in results["features"]}
+    messages = [{"role": "system", "content": prompt}]
+    if sources:
+        public_sources = {ref: {k: source[k] for k in ("feature", "sentiment", "text")}
+                          for ref, source in sources.items()}
+        messages[0]["content"] += INSTRUCTIONS
+        messages.append({"role": "user", "content": json.dumps(public_sources, ensure_ascii=False)})
+    allowed = set(names)
     problem = "no attempt made"
     for attempt in range(settings.narration_max_attempts):
         try:
-            result = complete(prompt, context=context, json_mode=True)
+            result = complete(messages, context=context, json_mode=True)
         except LlmError as exc:
             problem = exc.message
             logger.warning("Narration attempt %d failed: %s", attempt + 1, problem)
             continue
-        narration, problem = validate(result.text, allowed)
+        narration, problem = validate(result.text, allowed, sources=sources, names=names)
         if narration is not None:
             return narration
         logger.warning("Narration attempt %d returned an unusable answer: %s", attempt + 1, problem)
@@ -187,6 +197,7 @@ def apply(results: dict[str, Any], narration: dict[str, Any]) -> None:
     """Put the narration into the results: insights, and each feature's description and themes
     (the statistical keywords stay where the model gave no themes)."""
     results["insights"] = narration["insights"]
+    results["recurring_patterns"] = narration.get("recurring_patterns", [])
     for feature in results["features"]:
         narrated = narration["features"].get(feature["key"])
         if not narrated:

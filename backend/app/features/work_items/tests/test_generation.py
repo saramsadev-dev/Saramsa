@@ -65,14 +65,14 @@ def test_uncovered_comment_gets_its_own_analyst_review():
 
     def analyst(prompt):
         prompts.append(prompt)
-        ref = 'C1' if 'Chart hangs' in prompt else 'C2'
+        ref = 'C2' if 'Final coverage check' in prompt else 'C1'
         return {'work_items': [{'title': 'Chart' if ref == 'C1' else 'Billing',
                                 'type': 'bug', 'evidence_ids': [ref],
                                 'evidence_quotes': {ref: 'Unexpected charge'}}]}
 
     result = generate(rows, [], template='$comments', analyst_llm=analyst, merge_llm=lambda _: {})
     assert len(prompts) == 2
-    assert 'Unexpected charge' in prompts[1] and 'Chart hangs' not in prompts[1]
+    assert 'Unexpected charge' in prompts[1] and '"C1": ["Chart"]' in prompts[1]
     assert {item.title for item in result.items} == {'Chart', 'Billing'}
 
 
@@ -162,10 +162,10 @@ def test_generation_creates_a_user_story_with_work_items_grounded_in_the_runs_co
     assert story["title"] == f"Work items from {wi.run['name']}"
     assert story["workItemCount"] == 4
     assert story["completedAt"] is not None and story["error"] is None
-    # One analyst call per feature, one merge call and one evidence-review call.
-    assert sorted(k for k, _ in llm.analyst_prompts) == ["__unmapped__", "delivery_time", "ios_app", "refunds"]
+    # Feature analysts, final coverage, merge and evidence verification are metered.
+    assert sorted(k for k, _ in llm.analyst_prompts) == ["__unmapped__", "__unmapped__", "delivery_time", "ios_app", "refunds"]
     assert len(llm.merge_prompts) == 1
-    assert story["report"]["llmCalls"] == 6
+    assert story["report"]["llmCalls"] == 7
     assert story["report"]["featuresConsidered"] == 4 and story["report"]["comments"] == 6
 
     page = wi.items(userStoryId=story["id"])
@@ -216,7 +216,7 @@ def test_generation_creates_a_user_story_with_work_items_grounded_in_the_runs_co
         text("SELECT task_type, count(*) FROM llm_usage WHERE project_id = :p AND task_type LIKE 'work_item%' GROUP BY task_type"),
         {"p": wi.setup.project.id},
     ).all()
-    assert dict(rows) == {"work_item_generation": 4, "work_item_merge": 1, "work_item_evidence_review": 1}
+    assert dict(rows) == {"work_item_generation": 5, "work_item_merge": 1, "work_item_evidence_review": 1}
     usage = wi.client.get("/api/v1/billing/usage", headers=workspace_headers(wi.setup.owner, wi.setup.workspace.id)).json()
     assert usage["workItemGeneration"]["used"] == 1
 
@@ -318,7 +318,7 @@ def test_the_generation_job_is_idempotent(wi, llm, deferred_jobs):
 
     again = wi.client.get(f"{wi.url}/user-stories/{story['id']}", headers=wi.headers()).json()
     assert again["status"] == "completed" and again["workItemCount"] == 4
-    assert len(llm.analyst_prompts) == 4
+    assert len(llm.analyst_prompts) == 5
 
 
 def test_user_stories_list_rename_and_delete(wi, llm):
@@ -390,3 +390,35 @@ def test_a_generation_still_running_refuses_another_even_with_regenerate(wi, llm
         assert resp.json()["error"]["code"] == "user_stories_generation_in_progress"
         assert resp.json()["error"]["message"] == "User stories are already being generated for this analysis."
     assert deferred_jobs.queued == [("work_items.generate", {"user_story_id": story["id"]})]
+
+def test_coverage_links_second_issue_in_already_cited_comment():
+    texts = ["Search misses attachments and comments.", "Comments never appear in search."]
+    rows = [ExtractionInfo(uuid.uuid4(), text, {}, "negative", ()) for text in texts]
+
+    def analyst(prompt):
+        if "Final coverage check" in prompt:
+            assert '"C1": ["Index attachments"]' in prompt
+            return {"citation_links": [{"title": "Index comments", "evidence_ids": ["C1"],
+                                        "evidence_quotes": {"C1": "misses attachments and comments"}}]}
+        return {"work_items": [{"title": "Index attachments", "evidence_ids": ["C1"]},
+                               {"title": "Index comments", "evidence_ids": ["C2"]}]}
+
+    result = generate(rows, [], template="$comments", analyst_llm=analyst, merge_llm=lambda _: {})
+    assert len(result.items) == 2
+    item = next(item for item in result.items if item.title == "Index comments")
+    assert {e["quote"] for e in item.evidence} == set(texts)
+def test_conflicting_citation_links_cannot_create_a_draft_with_only_a_title():
+    rows = [ExtractionInfo(uuid.uuid4(), text, meta, "negative", ())
+            for text, meta in [("Door sticks", {}), ("Door sticks badly", {"store_id": "A"}),
+                               ("Door sticks shut", {"store_id": "B"})]]
+
+    def analyst(prompt):
+        if "Final coverage check" in prompt:
+            return {"citation_links": [{"title": "Repair door", "evidence_ids": [ref],
+                                        "evidence_quotes": {ref: "Door sticks"}} for ref in ("C2", "C3")]}
+        return {"work_items": [{"title": "Repair door", "description": "Repair the sticking door",
+                                "evidence_ids": ["C1"]}]}
+
+    result = generate(rows, [], template="$comments", analyst_llm=analyst, merge_llm=lambda _: {})
+    assert len(result.items) == 1
+    assert len(result.items[0].evidence) == 2

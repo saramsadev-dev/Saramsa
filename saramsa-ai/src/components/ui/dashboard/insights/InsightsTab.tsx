@@ -108,7 +108,7 @@ export function InsightsTab({ projectId, run, analysisData, featureNames, onOpen
         onOpenUserStory={onOpenUserStory}
       />
       <SentimentCharts features={features} featureNames={featureNames} selected={selected} totals={totals} />
-      <KeywordClouds features={features} />
+      <KeywordClouds features={features} patterns={run.results?.recurringPatterns} />
       {date && <p className="text-right text-xs text-muted-foreground/70">Analysis from {date}</p>}
     </div>
   );

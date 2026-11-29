@@ -321,7 +321,15 @@ export type RunFeatureResult = {
   };
 };
 
+export type RecurringPattern = {
+  label: string;
+  featureKey: string;
+  sentiment: 'positive' | 'negative';
+  evidence: Record<string, string>;
+};
+
 export type RunResults = {
+  recurringPatterns?: RecurringPattern[] | null;
   gapReview?: {
     mapped?: number | null;
     reviewed: number;
