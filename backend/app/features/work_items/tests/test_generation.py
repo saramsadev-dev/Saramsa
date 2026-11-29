@@ -407,3 +407,18 @@ def test_coverage_links_second_issue_in_already_cited_comment():
     assert len(result.items) == 2
     item = next(item for item in result.items if item.title == "Index comments")
     assert {e["quote"] for e in item.evidence} == set(texts)
+def test_conflicting_citation_links_cannot_create_a_draft_with_only_a_title():
+    rows = [ExtractionInfo(uuid.uuid4(), text, meta, "negative", ())
+            for text, meta in [("Door sticks", {}), ("Door sticks badly", {"store_id": "A"}),
+                               ("Door sticks shut", {"store_id": "B"})]]
+
+    def analyst(prompt):
+        if "Final coverage check" in prompt:
+            return {"citation_links": [{"title": "Repair door", "evidence_ids": [ref],
+                                        "evidence_quotes": {ref: "Door sticks"}} for ref in ("C2", "C3")]}
+        return {"work_items": [{"title": "Repair door", "description": "Repair the sticking door",
+                                "evidence_ids": ["C1"]}]}
+
+    result = generate(rows, [], template="$comments", analyst_llm=analyst, merge_llm=lambda _: {})
+    assert len(result.items) == 1
+    assert len(result.items[0].evidence) == 2

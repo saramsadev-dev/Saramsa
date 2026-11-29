@@ -262,7 +262,7 @@ def generate(
             original = compatible_original(item)
             if original:
                 original.evidence_refs = list(dict.fromkeys(original.evidence_refs + item.evidence_refs))
-            else:
+            elif not item.citation_only:
                 proposed.append(item)
                 originals[item.title.casefold()].append(item)
     items, report = validate_and_merge(proposed, records)
