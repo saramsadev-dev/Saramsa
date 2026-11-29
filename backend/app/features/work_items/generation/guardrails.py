@@ -1,6 +1,6 @@
 """Guardrails between the analyst's proposals and saved work items: only real citations, known
 vocabulary, evidence and segments rendered by code, near-duplicate items merged and each item's
-near-identical evidence collapsed, at most 25 items."""
+near-identical evidence collapsed."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from app.features.work_items.generation.schemas import (
     ProposedItem,
 )
 
-MAX_ITEMS = 25
 QUOTE_MAX_CHARS = 200
 SEVERITY_RANK = {"minor": 0, "moderate": 1, "major": 2, "critical": 3}
 
@@ -159,9 +158,7 @@ def validate_and_merge(
         merged[index] = merge_proposals([existing, item], base)
         report["merged_pairs"].append({"kept": existing.title, "merged": item.title})
 
-    # Score each item on its own, keep the best MAX_ITEMS, then prioritize them against each other:
-    # the rationed Critical/High slots are relative to the items actually saved.
-    # Volume, segments and the quote count all mean distinct evidence, not copies of one ticket.
+    # Rank every distinct, cited proposal; priority controls ordering and urgency.
     distinct = [dedupe_evidence([records[ref] for ref in item.evidence_refs]) for item in merged]
     scored = sorted(
         (
@@ -171,9 +168,6 @@ def validate_and_merge(
         key=lambda entry: entry[3].score,
         reverse=True,
     )
-    if len(scored) > MAX_ITEMS:
-        report["capped_dropped"] = len(scored) - MAX_ITEMS
-        scored = scored[:MAX_ITEMS]
     priorities = prioritize([score for *_, score in scored])
 
     items: list[GeneratedItem] = []

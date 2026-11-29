@@ -197,7 +197,7 @@ def _caps(item: ItemScore) -> list[tuple[str, str]]:
 
 def prioritize(items: list[ItemScore]) -> list[tuple[str, PriorityBreakdown]]:
     """Priorities for one whole generation, in the order given. Must see the final batch (after
-    merging and the item cap): the rationing is relative to it."""
+    evidence validation and merging): the rationing is relative to it."""
     critical_slots, high_slots = slots(len(items))
     critical = _critical(items, critical_slots)
     high = _Ration(high_slots)

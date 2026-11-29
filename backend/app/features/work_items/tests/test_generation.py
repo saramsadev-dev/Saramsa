@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import uuid
+
 import pytest
 from sqlalchemy import text
 
@@ -31,9 +33,66 @@ def test_single_unmapped_positive_comment_is_still_reviewed_for_requests():
         return {'work_items': []}
 
     result = generate(rows, [], template='$comments', analyst_llm=llm, merge_llm=llm)
-    assert len(calls) == 1
-    assert 'please add exports' in calls[0]
+    assert len(calls) == 2
+    assert all('please add exports' in call for call in calls)
     assert result.items == []
+
+
+def test_generation_keeps_the_full_ranked_backlog_and_rejects_cross_batch_citations():
+    rows = [ExtractionInfo(uuid.uuid4(), f'Issue {i}', {}, 'negative', ()) for i in range(32)]
+
+    def analyst(prompt):
+        ids = re.findall(r'\[(C\d+)\] Issue', prompt)
+        other = 'C32' if 'C32' not in ids else 'C1'
+        return {'work_items': [
+            {'title': f'Issue for {ref}', 'type': 'bug', 'severity': 'major',
+             'category': 'reliability', 'evidence_ids': [ref, other]}
+            for ref in ids
+        ]}
+
+    result = generate(rows, [], template='$comments', analyst_llm=analyst,
+                      merge_llm=lambda _: {}, evidence_llm=lambda _: {})
+    assert len(result.items) == len(rows)
+    assert result.report['capped_dropped'] == 0
+    assert result.report['invalid_ids_stripped'] == len(rows)
+    assert all(len(item.evidence) == 1 for item in result.items)
+
+
+def test_uncovered_comment_gets_its_own_analyst_review():
+    rows = [ExtractionInfo(uuid.uuid4(), text, {}, 'negative', ())
+            for text in ['Chart hangs', 'Unexpected charge']]
+    prompts = []
+
+    def analyst(prompt):
+        prompts.append(prompt)
+        ref = 'C1' if 'Chart hangs' in prompt else 'C2'
+        return {'work_items': [{'title': 'Chart' if ref == 'C1' else 'Billing',
+                                'type': 'bug', 'evidence_ids': [ref]}]}
+
+    result = generate(rows, [], template='$comments', analyst_llm=analyst, merge_llm=lambda _: {})
+    assert len(prompts) == 2
+    assert 'Unexpected charge' in prompts[1] and 'Chart hangs' not in prompts[1]
+    assert {item.title for item in result.items} == {'Chart', 'Billing'}
+
+
+def test_more_than_25_grounded_drafts_are_saved_and_paginated(wi, llm):
+    comments = [{'text': f'I am still waiting for the refund for order number {i}. Please check what happened to the payment.'} for i in range(32)]
+    run = wi.setup.start(wi.setup.paste(items=comments)).json()
+    assert run['status'] == 'completed'
+
+    def one_per_ref(key, rows):
+        return [{'title': f'Issue {ref}', 'type': 'bug', 'severity': 'major', 'category': 'billing',
+                 'evidence_ids': [ref]} for ref, text in rows]
+
+    llm.analyst = one_per_ref
+    story = wi.generated(run_id=run['id'])
+    first = wi.items(userStoryId=story['id'], limit=25)
+    second = wi.items(userStoryId=story['id'], limit=25, offset=25)
+    assert first['total'] == story['workItemCount'] == 32
+    assert story['report']['cappedDropped'] == 0
+    items = first['items'] + second['items']
+    assert len({item['id'] for item in items}) == 32
+    assert {item['evidence'][0]['quote'] for item in items} == {row['text'] for row in comments}
 
 
 def _by_feature(items: list[dict]) -> dict:

@@ -321,7 +321,7 @@ describe('keyword clouds and footer', () => {
       />,
     )
     expect(within(screen.getByRole('region', { name: 'Total Comments' })).getByText('519')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Feedback themes' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Feature topics by sentiment' })).toBeInTheDocument()
   })
 })
 
@@ -354,15 +354,16 @@ test('shows unmapped comments without mixing in skipped comments', async () => {
     expect.objectContaining({ isFeedback: true, feature: 'none', limit: 20, offset: 0 })))
 })
 
-test('offers a new analysis when the feature list leaves comments unmapped', async () => {
-  const user = userEvent.setup()
+test('shows automatic assignments with evidence and no re-analysis action', async () => {
   const run = makeRun()
-  run.results!.totals.unmapped = 40
-  const onRediscover = vi.fn()
-  render(<InsightsTab projectId="p1" run={run} analysisData={makeAnalysisData(run)} featureNames={{}} onOpenUserStory={vi.fn()} onRediscover={onRediscover} />)
-  await user.click(screen.getByRole('button', { name: 'Re-analyze with newly discovered features' }))
-  expect(onRediscover).toHaveBeenCalledOnce()
-  expect(screen.getByText(/replaces the project's current features for future analyses/)).toBeInTheDocument()
+  run.results!.totals.unmapped = 0
+  run.results!.gapReview = { reviewed: 9, total: 9, mapped: 9,
+    topics: [{ name: 'Renewal reminders', evidence: { c1: 'Please remind me before renewal.' } }] }
+  renderTab(run)
+  await userEvent.click(screen.getByText('Automatic feature mapping'))
+  expect(screen.getByText('9 of 9 previously unmatched comments mapped to features.')).toBeVisible()
+  expect(screen.getByText('Please remind me before renewal.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /re-analyze/i })).toBeNull()
 })
 
 test('opens suggested topics with their verified feedback and review coverage', async () => {

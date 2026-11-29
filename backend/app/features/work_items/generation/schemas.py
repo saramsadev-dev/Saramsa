@@ -43,6 +43,7 @@ class Theme:
     refs: list[str] = field(default_factory=list)
     #: Sentiment about this feature: positive / negative / neutral / mixed / none.
     sentiment_counts: dict[str, int] = field(default_factory=dict)
+    sentiments_by_ref: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

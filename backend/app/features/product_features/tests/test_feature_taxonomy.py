@@ -284,3 +284,33 @@ def test_discovery_job_is_idempotent(setup, discovery_reply, fake_azure):
 
     assert setup.versions().json()["total"] == 1
     assert len(fake_azure.requests) == 1
+
+def test_analysis_extension_keeps_a_concurrent_edit_active_and_both_histories(setup, db):
+    from app.features.product_features import ProductFeature, extend_analysis_taxonomy
+
+    setup.edit([{"name": "Billing"}])
+    pinned = get_active_taxonomy(db, setup.project.id)
+    setup.edit([{"name": "Payments"}])
+    dataset = setup.paste(FEEDBACK)
+    from uuid import UUID
+    saved = extend_analysis_taxonomy(db, pinned, [ProductFeature("renewals", "Renewals", "", ())], UUID(dataset), None)
+    db.commit()
+    assert [f.key for f in saved.features] == ["billing", "renewals"]
+    assert [f["name"] for f in setup.active().json()["features"]] == ["Payments"]
+    assert setup.versions().json()["items"][0]["isActive"] is False
+
+
+def test_large_discovered_taxonomy_can_be_edited_without_raising_the_manual_creation_limit(setup, db):
+    from app.features.product_features import ProductFeature, extend_analysis_taxonomy
+    from uuid import UUID
+
+    features = [{"name": f"Topic {i}"} for i in range(50)]
+    assert setup.edit(features + [{"name": "Extra"}]).status_code == 422
+    setup.edit(features)
+    pinned = get_active_taxonomy(db, setup.project.id)
+    dataset = setup.paste(FEEDBACK)
+    extend_analysis_taxonomy(db, pinned, [ProductFeature("renewals", "Renewals", "", ())], UUID(dataset), None)
+    db.commit()
+    large = setup.active().json()["features"]
+    assert len(large) == 51
+    assert setup.edit(large).status_code == 200

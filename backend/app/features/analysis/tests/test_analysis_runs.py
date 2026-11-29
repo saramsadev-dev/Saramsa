@@ -100,15 +100,15 @@ def test_starting_a_run_charges_the_analysis_quota_and_usage_is_billed_to_the_wo
 
     usage = setup.client.get("/api/v1/billing/usage", headers=workspace_headers(setup.owner, setup.workspace.id)).json()
     assert usage["analysis"]["used"] == 1
-    assert usage["llmTokens"]["used"] == 6 * 340 + 3500 + 70
+    assert usage["llmTokens"]["used"] == 6 * 340 + 3500 + 140
     rows = db.execute(
         text("SELECT task_type, count(*) FROM llm_usage WHERE workspace_id = :ws AND project_id = :p GROUP BY task_type"),
         {"ws": setup.workspace.id, "p": setup.project.id},
     ).all()
-    assert dict(rows) == {"analysis_classification": 6, "analysis_narration": 1, "analysis_gap_review": 1}
+    assert dict(rows) == {"analysis_classification": 6, "analysis_narration": 1, "analysis_gap_review": 2}
     review = run["results"]["gapReview"]
     assert review["reviewed"] == review["total"] == 1
-    assert list(review["topics"][0]["evidence"].values()) == [FEEDBACK[4]]
+    assert review["mapped"] == 0 and review["topics"] == []
     assert run["status"] == "completed"
 
 

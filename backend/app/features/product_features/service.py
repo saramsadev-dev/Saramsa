@@ -227,6 +227,7 @@ def _save_version(
     dataset_id: uuid.UUID | None,
     created_by_id: uuid.UUID | None,
     regenerated: bool,
+    activate: bool = True,
 ) -> FeatureTaxonomy:
     """Add the next version and make it the active one. A regeneration starts a new cooldown;
     anything else carries the previous version's cooldown bookkeeping over."""
@@ -239,11 +240,12 @@ def _save_version(
     else:
         last_regenerated_at, analyses = None, 0
     version = repo.latest_version(session, project_id) + 1
-    repo.deactivate_all(session, project_id)
+    if activate:
+        repo.deactivate_all(session, project_id)
     row = FeatureTaxonomy(
         project_id=project_id,
         version=version,
-        is_active=True,
+        is_active=activate,
         source=source,
         method=method,
         domain=domain,
@@ -259,6 +261,20 @@ def _save_version(
         extra={"project_id": str(project_id), "version": version, "source": source, "feature_count": len(features)},
     )
     return row
+
+
+def extend_analysis_taxonomy(session: Session, pinned: TaxonomyInfo, additions: list[ProductFeature],
+                             dataset_id: uuid.UUID, user_id: uuid.UUID | None) -> TaxonomyInfo:
+    """Preserve pinned keys. A concurrent project edit keeps its active version."""
+    if not additions:
+        return pinned
+    repo.lock_project(session, pinned.project_id)
+    current = repo.get_active(session, pinned.project_id)
+    row = _save_version(session, pinned.project_id,
+                        features=[dataclasses.asdict(f) for f in (*pinned.features, *additions)],
+                        source="extended", method=pinned.method, domain=pinned.domain, dataset_id=dataset_id,
+                        created_by_id=user_id, regenerated=False, activate=current is not None and current.id == pinned.id)
+    return _info(row)
 
 
 def discover_taxonomy(
@@ -337,6 +353,10 @@ def list_versions(session: Session, ctx: ProjectContext, *, limit: int, offset: 
 
 def edit_taxonomy(session: Session, ctx: ProjectContext, body: TaxonomyIn) -> TaxonomyOut:
     """Save the user's features (names, descriptions, keywords) as the new active version."""
+    active = repo.get_active(session, ctx.id)
+    limit = max(50, len(active.features) if active else 0)
+    if len(body.features) > limit:
+        raise ValidationFailed(f"At most {limit} features are allowed for this project")
     features: list[dict] = []
     names: set[str] = set()
     keys: set[str] = set()
@@ -350,7 +370,6 @@ def edit_taxonomy(session: Session, ctx: ProjectContext, body: TaxonomyIn) -> Ta
         keys.add(key)
         features.append({"key": key, "name": f.name, "description": f.description, "keywords": list(clean_keywords(f.keywords))})
 
-    active = repo.get_active(session, ctx.id)
     if body.domain is not None:
         domain = body.domain or None
     else:

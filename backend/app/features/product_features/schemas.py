@@ -28,7 +28,7 @@ class FeatureIn(ApiModel):
 
 
 class TaxonomyIn(ApiModel):
-    features: list[FeatureIn] = Field(min_length=1, max_length=50)
+    features: list[FeatureIn] = Field(min_length=1)
     #: Omitted: kept from the active version.
     domain: Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)] | None = None
 

@@ -879,7 +879,7 @@ export function UserStoriesTab({
 
       {scope === 'analysis' && runStories?.filter((story) => story.status === 'completed' && Number(story.report?.cappedDropped) > 0).map((story) => (
         <p key={story.id} className="shrink-0 px-4 pt-3 text-sm text-muted-foreground sm:px-6" role="status">
-          {story.title}: {Number(story.report.cappedDropped)} proposed {Number(story.report.cappedDropped) === 1 ? 'item was' : 'items were'} omitted by the generation limit. Review the feedback as well as the saved drafts.
+          {story.title}: {Number(story.report.cappedDropped)} proposed {Number(story.report.cappedDropped) === 1 ? 'item was' : 'items were'} omitted by the generation limit.
         </p>
       ))}
 

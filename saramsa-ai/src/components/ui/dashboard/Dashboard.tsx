@@ -6,7 +6,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
 import {
   ingestFile,
-  startAnalysisRun,
   fetchAnalysisHistory,
   fetchAnalysisById,
   setAnalysisData,
@@ -516,27 +515,6 @@ export function DashboardComponent({
     }
   };
 
-  const handleRediscover = async () => {
-    if (!selectedRun || isProjectAnalyzing) return;
-    const ids = selectedRun.datasetIds?.length ? selectedRun.datasetIds : selectedRun.datasetId ? [selectedRun.datasetId] : [];
-    if (!ids.length) {
-      toast.error('The source dataset is no longer available.');
-      return;
-    }
-    const tempId = makeAnalyzingId(String(Date.now()));
-    dispatch(setAnalysisData(null));
-    dispatch(prependToHistory({ id: tempId, analysis_date: new Date().toISOString(), comments_count: 0,
-      positive_pct: 0, status: 'analyzing', file_name: 'Rediscovering features' }));
-    dispatch(setSelectedAnalysisId(tempId));
-    chooseTab('insights');
-    const action = await dispatch(startAnalysisRun({ projectId, datasetIds: ids, placeholderId: tempId, rediscoverFeatures: true }));
-    if (startAnalysisRun.rejected.match(action)) {
-      dispatch(removeFromHistory(tempId));
-      dispatch(setSelectedAnalysisId(selectedRun.id));
-      toast.error(action.payload ?? 'Failed to start the analysis.');
-    }
-  };
-
   const runName = selectedEntry ? runDisplayName(selectedEntry, selectedIndex, analysisHistory.length) : analysisData?.name;
   const isLoadingRun = fetchingAnalysisById || isSwitchingAnalysis;
   const isRunning = selectedEntry?.status === HISTORY_STATUS.ANALYZING || isAnalyzingPlaceholder(selectedAnalysisId)
@@ -648,8 +626,6 @@ export function DashboardComponent({
           analysisData={shownData}
           featureNames={featureNames}
           onOpenUserStory={openUserStory}
-          onRediscover={canEdit ? handleRediscover : undefined}
-          rediscoverDisabled={isProjectAnalyzing}
         />
       );
     }
@@ -661,12 +637,8 @@ export function DashboardComponent({
             All {skippedAll.toLocaleString('en-US')} {skippedAll === 1 ? 'line was' : 'lines were'} skipped as not
             customer feedback (bot messages, auto-replies, bare thanks and the like).
           </div>
-          <button type="button" className="mt-3 underline" onClick={() => setReviewAllSkipped(shownData.id)}>Review skipped comments</button>
+          <button type="button" className="mt-3 underline" onClick={() => setReviewAllSkipped(shownData.id)}>View skipped comments</button>
           {reviewAllSkipped === shownData.id && <ReviewComments projectId={projectId} runId={shownData.id} mode="skipped" onClose={() => setReviewAllSkipped(null)} />}
-          {canEdit && <p className="mt-3 text-muted-foreground">
-            <button type="button" disabled={isProjectAnalyzing} className="underline disabled:opacity-50" onClick={() => void handleRediscover()}>Re-analyze with newly discovered features</button>
-            {' '}· Creates a new analysis and replaces the project's current features for future analyses; usage limits apply.
-          </p>}
         </div>
       );
     }

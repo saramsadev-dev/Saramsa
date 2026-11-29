@@ -43,7 +43,7 @@ from sqlalchemy.orm import Session
 
 from app.core import log_context
 from app.core.config import get_settings
-from app.features.analysis.gaps import review_gaps
+from app.features.analysis.gaps import resolve_gaps
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from app.features.analysis import narration
@@ -75,6 +75,7 @@ from app.features.product_features import (
     Regeneration,
     TaxonomyInfo,
     discover_taxonomy,
+    extend_analysis_taxonomy,
     get_active_taxonomy,
     get_taxonomy,
     record_analysis,
@@ -592,7 +593,10 @@ def _pipeline(session: Session, run: AnalysisRun) -> None:
     if failed / len(items) > get_settings().analysis_max_failure_rate:
         raise AnalysisFailed(f"{failed} of {len(items)} comments could not be classified")
 
-    results = aggregate(taxonomy.features, records, items_total=len(items), failed=failed)
+    resolution = resolve_gaps(records, taxonomy.features, context("analysis_gap_review"))
+    records = resolution.records
+    features = (*taxonomy.features, *resolution.additions)
+    results = aggregate(features, records, items_total=len(items), failed=failed)
     feedback = feedback_only(records)  # the narration sees only what the results count
     evidence = [
         {"aspect_key": key, "sentiment": r.feature_sentiments.get(key, r.sentiment), "text": r.text,
@@ -604,10 +608,21 @@ def _pipeline(session: Session, run: AnalysisRun) -> None:
     narration.apply(
         results, narration.narrate(template, results, evidence, attributes, context=context(narration.TASK_TYPE))
     )
-    results["gap_review"] = review_gaps(records, taxonomy.features, context("analysis_gap_review"))
+    results["gap_review"] = resolution.report
     finish_keywords(results)
     results["domain"] = taxonomy.domain
-    _finish(session, run.id, "partial" if failed else "completed", results=results)
+    # Publish the extraction updates, version and results in one transaction. _finish
+    # rolls everything back if this run was cancelled during the model calls.
+    taxonomy = extend_analysis_taxonomy(session, taxonomy, resolution.additions, dataset.id, run.requested_by_id)
+    if resolution.assignments:
+        for row in repo.iter_extractions(session, run.id):
+            match = resolution.assignments.get(str(row.feedback_item_id))
+            if match:
+                key, sentiment = match
+                row.feature_keys = [key]
+                row.feature_sentiments = {key: sentiment}
+                row.feature_confidences = {key: "medium"}
+    _finish(session, run.id, "partial" if failed else "completed", results=results, taxonomy_id=taxonomy.id)
 
 
 def _ensure_taxonomy(

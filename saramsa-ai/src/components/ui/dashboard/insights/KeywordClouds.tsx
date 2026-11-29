@@ -38,7 +38,7 @@ function Cloud({ title, keywords, tone }: { title: string; keywords: WordCount[]
 export function KeywordClouds({ features }: { features: FeatureSentiment[] }) {
   const counts = (tone: 'positive' | 'negative' | 'mixed') => features.map((f) => ({ text: f.name, count: f.sentiment_counts[tone] ?? 0 }));
   return <section aria-labelledby="word-cloud-title" className="space-y-4">
-    <h3 id="word-cloud-title" className={cardTitle}>Feedback themes</h3>
+    <h3 id="word-cloud-title" className={cardTitle}>Feature topics by sentiment</h3>
     <p className="text-sm text-muted-foreground">The top nine feature topics by sentiment expressed about each feature. The number is the comments matched to that topic and sentiment; a comment can appear under more than one topic. Unmatched comments are not shown here.</p>
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Cloud title="Positive themes" keywords={counts('positive')} tone="positive" />
