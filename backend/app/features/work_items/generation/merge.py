@@ -2,11 +2,13 @@
 
 String similarity misses duplicates phrased differently. The model returns index groups only,
 never item content, so it can't alter, invent or drop items; code checks every group (valid
-indexes, one type) and performs the merge."""
+indexes and compatible scopes) and performs the merge."""
 
 from __future__ import annotations
 
 import logging
+import unicodedata
+from collections import defaultdict
 
 from app.features.work_items.generation.analyst import JsonLlm
 from app.features.work_items.generation.guardrails import conflicting_entities, merge_proposals
@@ -54,12 +56,15 @@ def _shared_evidence_sets(items: list[ProposedItem]) -> list[list[int]]:
     return [group for group in groups.values() if len(group) > 1]
 
 
-def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str, EvidenceRecord] | None = None) -> tuple[list[ProposedItem], list[dict]]:
+def semantic_merge(
+    proposed: list[ProposedItem], llm: JsonLlm, records: dict[str, EvidenceRecord] | None = None,
+    *, matching_titles: bool = False,
+) -> tuple[list[ProposedItem], list[dict]]:
     # Proposals arrive in feature order. Bound the number compared in one model call.
     if len(proposed) > MAX_MERGE_BATCH:
         kept, history, windows = [], [], []
         for start in range(0, len(proposed), MAX_MERGE_BATCH):
-            batch, merges = semantic_merge(proposed[start:start + MAX_MERGE_BATCH], llm, records)
+            batch, merges = semantic_merge(proposed[start:start + MAX_MERGE_BATCH], llm, records, matching_titles=matching_titles)
             kept.extend(batch)
             history.extend(merges)
             windows.extend([start] * len(batch))
@@ -80,7 +85,7 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str
             comparisons.append(pending)
         removed: set[int] = set()
         for section in comparisons:
-            batch, merges = semantic_merge([kept[i] for i in section], llm, records)
+            batch, merges = semantic_merge([kept[i] for i in section], llm, records, matching_titles=matching_titles)
             if merges:
                 for index, item in zip(section, batch):
                     kept[index] = item
@@ -92,14 +97,20 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str
     def context(item: ProposedItem) -> str:
         if records is None:
             return ""
-        return " | sources=" + repr([records[ref].text[:160] for ref in item.evidence_refs[:2] if ref in records])
+        sources = " | sources=" + repr([records[ref].text[:160] for ref in item.evidence_refs[:2] if ref in records])
+        return sources + (" | outcome=" + item.acceptance_criteria[:160] if matching_titles else "")
 
     lines = "\n".join(
         f"[{i}] ({p.type}) {p.title} | feature={p.theme} | evidence={','.join(p.evidence_refs[:12])} | {p.description[:220]}{context(p)}"
         for i, p in enumerate(proposed)
     )
+    prompt = PROMPT.format(lines=lines)
+    if matching_titles:
+        prompt += ("\nMatching titles alone do not establish equivalence. Compare behavior, sources, "
+                   "and intended outcome. Keep independent workflows, platforms and distinct changes "
+                   "separate even if their titles match.")
     try:
-        parsed = llm(PROMPT.format(lines=lines))
+        parsed = llm(prompt)
     except Exception:
         logger.warning("Work-item merge call failed; keeping the items unmerged", exc_info=True)
         return proposed, []
@@ -110,7 +121,7 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str
     groups = (parsed.get("merge_groups") if isinstance(parsed, dict) else None) or []
     if groups:
         try:
-            verified = llm(PROMPT.format(lines=lines) + "\nReview these proposed groups independently: " + str(groups) +
+            verified = llm(prompt + "\nReview these proposed groups independently: " + str(groups) +
                            "\nReturn only groups that are the same concrete problem and same resolution. When uncertain, leave items separate.")
             confirmed = (verified.get("merge_groups") if isinstance(verified, dict) else None) or []
             confirmed_sets = {tuple(sorted(g)) for g in confirmed if isinstance(g, list) and all(type(i) is int for i in g)}
@@ -134,9 +145,41 @@ def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str
         if records is not None and conflicting_entities([r for m in members for r in m.evidence_refs], records):
             continue
         base = max(members, key=lambda m: (len(m.evidence_refs), len(m.description or "")))
-        result[indexes[0]] = merge_proposals(members, base)
+        result[indexes[0]] = merge_proposals(members, base, preserve_criteria=matching_titles)
         for i in indexes[1:]:
             result[i] = None
         consumed.update(indexes)
         log.append({"kept": base.title, "merged": [m.title for m in members if m is not base]})
     return [p for p in result if p is not None], log
+
+def consolidate_matching_titles(
+    proposed: list[ProposedItem], llm: JsonLlm, records: dict[str, EvidenceRecord],
+) -> tuple[list[ProposedItem], list[dict]]:
+    """Compare competing final drafts by title across feature batches and recovery.
+
+    The normalized title selects candidates. Two scope judgments and the existing
+    entity guard decide whether the evidence can be combined.
+    """
+    by_title: dict[str, list[int]] = defaultdict(list)
+    for index, item in enumerate(proposed):
+        if not item.evidence_refs:
+            continue
+        title = unicodedata.normalize("NFC", item.title).casefold()
+        title = " ".join(title.split()).rstrip(".!?")
+        if title:
+            by_title[title].append(index)
+
+    kept = list(proposed)
+    removed = set()
+    history = []
+    for indexes in by_title.values():
+        if len(indexes) < 2:
+            continue
+        candidates = [proposed[i] for i in indexes]
+        consolidated, merges = semantic_merge(candidates, llm, records, matching_titles=True)
+        if merges:
+            for index, item in zip(indexes, consolidated):
+                kept[index] = item
+            removed.update(indexes[len(consolidated):])
+            history.extend(merges)
+    return [item for i, item in enumerate(kept) if i not in removed], history

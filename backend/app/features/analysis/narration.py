@@ -16,7 +16,7 @@ import json
 import logging
 from typing import Any
 
-from app.features.analysis.patterns import INSTRUCTIONS, sources_for_patterns, verified_patterns
+from app.features.analysis.patterns import INSTRUCTIONS, sources_for_patterns, validate_support, verified_patterns
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.infrastructure.llm import LlmError, UsageContext, complete
@@ -188,6 +188,8 @@ def narrate(
             continue
         narration, problem = validate(result.text, allowed, sources=sources, names=names)
         if narration is not None:
+            texts = {source["id"]: source["text"] for source in sources.values()}
+            narration["recurring_patterns"] = validate_support(narration["recurring_patterns"], texts, context=context)
             return narration
         logger.warning("Narration attempt %d returned an unusable answer: %s", attempt + 1, problem)
     raise NarrationFailed(f"Narration failed after {settings.narration_max_attempts} attempts: {problem}")

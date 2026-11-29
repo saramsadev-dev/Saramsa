@@ -111,8 +111,20 @@ def _should_merge(a: ProposedItem, b: ProposedItem, records: dict[str, EvidenceR
     return evidence >= 0.5 and title >= 0.6
 
 
-def merge_proposals(members: list[ProposedItem], base: ProposedItem) -> ProposedItem:
+def merge_proposals(members: list[ProposedItem], base: ProposedItem, *, preserve_criteria: bool = False) -> ProposedItem:
     """Union of the evidence, the highest severity; text from ``base`` (gaps filled from others)."""
+    criteria = base.acceptance_criteria or next((m.acceptance_criteria for m in members if m.acceptance_criteria), "")
+    if preserve_criteria:
+        lines = []
+        seen = set()
+        for member in [base, *(m for m in members if m is not base)]:
+            for line in member.acceptance_criteria.splitlines():
+                label = re.sub(r"^\s*(?:[-*\u2022]\s+|\d+[.)]\s+)", "", line)
+                key = " ".join(label.casefold().split()).rstrip(".")
+                if key and key not in seen:
+                    lines.append(line.strip())
+                    seen.add(key)
+        criteria = "\n".join(lines)
     return ProposedItem(
         title=base.title,
         type=base.type,
@@ -120,7 +132,7 @@ def merge_proposals(members: list[ProposedItem], base: ProposedItem) -> Proposed
         severity=max((m.severity for m in members), key=lambda s: SEVERITY_RANK.get(s, 1)),
         evidence_refs=list(dict.fromkeys(ref for m in members for ref in m.evidence_refs)),
         description=base.description,
-        acceptance_criteria=base.acceptance_criteria or next((m.acceptance_criteria for m in members if m.acceptance_criteria), ""),
+        acceptance_criteria=criteria,
         business_value=base.business_value or next((m.business_value for m in members if m.business_value), ""),
         theme=base.theme,
     )

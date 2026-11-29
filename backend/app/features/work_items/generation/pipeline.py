@@ -30,7 +30,7 @@ from app.features.work_items.generation import analyst
 from app.features.work_items.generation.analyst import JsonLlm
 from app.features.work_items.generation.evidence_review import review_evidence
 from app.features.work_items.generation.guardrails import conflicting_entities, compute_segments, validate_and_merge
-from app.features.work_items.generation.merge import semantic_merge
+from app.features.work_items.generation.merge import consolidate_matching_titles, semantic_merge
 from app.features.work_items.generation.schemas import UNMAPPED_KEY, EvidenceRecord, PipelineResult, ProposedItem, Theme
 from app.infrastructure.llm import CircuitOpenError, UsageContext, complete
 
@@ -244,7 +244,7 @@ def generate(
 
         verifiable = []
         for item in recovered:
-            original = compatible_original(item)
+            original = compatible_original(item) if item.citation_only else None
             if original:
                 item.description = original.description
                 item.acceptance_criteria = original.acceptance_criteria
@@ -259,12 +259,14 @@ def generate(
             if not item.evidence_refs:
                 uncited += 1
                 continue
-            original = compatible_original(item)
+            original = compatible_original(item) if item.citation_only else None
             if original:
                 original.evidence_refs = list(dict.fromkeys(original.evidence_refs + item.evidence_refs))
             elif not item.citation_only:
                 proposed.append(item)
                 originals[item.title.casefold()].append(item)
+    proposed, final_merges = consolidate_matching_titles(proposed, merge_llm, records)
+    semantic_merges.extend(final_merges)
     items, report = validate_and_merge(proposed, records)
     report["invalid_ids_stripped"] += invalid_ids
     report["dropped_no_citation"] += uncited

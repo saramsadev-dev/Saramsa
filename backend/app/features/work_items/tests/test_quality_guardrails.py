@@ -121,3 +121,46 @@ def test_same_title_and_source_collapse_across_types_and_feature_keys():
     items, report = validate_and_merge([a, b, c], records)
     assert {item.title for item in items} == {a.title, c.title}
     assert len(items) == 2 and len(report["merged_pairs"]) == 1
+
+
+def test_final_merge_compares_normalized_titles_across_types_and_features_on_disjoint_sources():
+    from app.features.work_items.generation.merge import consolidate_matching_titles
+
+    a = proposal("Prevent interruptions during checkout", ["C1"])
+    b = proposal("Prevent interruptions  during CHECKOUT.", ["C2"])
+    b.type, b.theme = "improvement", "checkout"
+    a.acceptance_criteria = "- Checkout can finish."
+    b.acceptance_criteria = "1. Checkout can finish.\n2. Dismissal retains progress."
+    untouched = proposal("Show order history", ["C3"])
+    records = {ref: EvidenceRecord(ref, uuid.uuid4(), body, {}) for ref, body in [
+        ("C1", "Popup blocks checkout"), ("C2", "Dismissed an interrupting popup while paying"),
+        ("C3", "Where is my order history?")]}
+    prompts = []
+
+    def judge(prompt):
+        prompts.append(prompt)
+        assert "order history" not in prompt.lower()
+        return {"merge_groups": [[0, 1]]}
+
+    items, log = consolidate_matching_titles([a, untouched, b], judge, records)
+    assert len(prompts) == 2 and len(log) == 1
+    assert len(items) == 2 and untouched in items
+    assert set(items[0].evidence_refs) == {"C1", "C2"}
+    assert items[0].acceptance_criteria.count("Checkout can finish") == 1
+    assert "Dismissal retains progress" in items[0].acceptance_criteria
+
+
+def test_final_merge_keeps_generic_titles_with_different_actions_and_conflicting_entities():
+    from app.features.work_items.generation.merge import consolidate_matching_titles
+
+    a, b = proposal("Fix product issue", ["C1"]), proposal("Fix product issue", ["C2"])
+    a.description, b.description = "Correct rounding on invoices", "Restore archived photos"
+    records = {"C1": EvidenceRecord("C1", uuid.uuid4(), a.description, {}),
+               "C2": EvidenceRecord("C2", uuid.uuid4(), b.description, {})}
+    replies = iter([{"merge_groups": [[0, 1]]}, {"merge_groups": []}])
+    kept, log = consolidate_matching_titles([a, b], lambda _: next(replies), records)
+    assert kept == [a, b] and log == []
+    records["C1"].metadata["product_id"] = "A"
+    records["C2"].metadata["product_id"] = "B"
+    kept, log = consolidate_matching_titles([a, b], lambda _: {"merge_groups": [[0, 1]]}, records)
+    assert kept == [a, b] and log == []
