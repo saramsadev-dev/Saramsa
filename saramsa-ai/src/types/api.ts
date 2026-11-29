@@ -124,7 +124,7 @@ export type ProjectSummary = {
   /** When the newest completed/partial analysis run finished; null without one. */
   lastAnalysedAt: string | null;
   /** Comment counts of that run by overall sentiment; null without one. */
-  sentiment: { positive: number; neutral: number; negative: number } | null;
+  sentiment: { positive: number; neutral: number; negative: number; mixed?: number; none?: number } | null;
   /** Comments that run classified. */
   commentCount: number;
   /** Work items not dismissed or merged. */
@@ -299,8 +299,8 @@ export type FeatureTaxonomy = {
 
 export type AnalysisRunStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled';
 
-export type SentimentCounts = { positive: number; negative: number; neutral: number };
-export type SentimentShares = { positive: number; negative: number; neutral: number };
+export type SentimentCounts = { positive: number; negative: number; neutral: number; mixed?: number; none?: number };
+export type SentimentShares = { positive: number; negative: number; neutral: number; mixed?: number; none?: number };
 
 export type RunSampleComment = { feedbackItemId: string; text: string };
 
@@ -316,6 +316,8 @@ export type RunFeatureResult = {
     positive: RunSampleComment[];
     negative: RunSampleComment[];
     neutral: RunSampleComment[];
+    mixed?: RunSampleComment[];
+    none?: RunSampleComment[];
   };
 };
 
@@ -329,6 +331,8 @@ export type RunResults = {
     positive: number;
     negative: number;
     neutral: number;
+    mixed?: number;
+    none?: number;
     /** Comments judged not customer feedback (bot lines, auto-replies...); counted in none of the above, items included. */
     notFeedback: number;
   };
@@ -336,6 +340,7 @@ export type RunResults = {
   features: RunFeatureResult[];
   positiveKeywords: string[];
   negativeKeywords: string[];
+  keywordCounts?: { positive: Array<{ text: string; count: number }>; negative: Array<{ text: string; count: number }> } | null;
   insights: string[];
   dimensions: Record<string, Record<string, number>>;
   domain: string | null;
@@ -394,7 +399,7 @@ export type Extraction = {
   feedbackItemId: string;
   text: string | null;
   attributes: Record<string, unknown>;
-  sentiment: 'positive' | 'negative' | 'neutral' | 'none';
+  sentiment: 'positive' | 'negative' | 'neutral' | 'mixed' | 'none';
   features: Array<{ key: string; name: string; sentiment: string; confidence: string | null }>;
   rationale: string | null;
   /** False when the classifier judged the text not customer feedback; left out of the run's results. */

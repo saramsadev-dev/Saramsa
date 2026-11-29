@@ -370,7 +370,7 @@ describe('ProjectsPage', () => {
     render(<ProjectsPage />)
     expect(await screen.findByText('iOS and Android reviews')).toBeInTheDocument()
     expect(
-      await screen.findByRole('img', { name: 'Sentiment: 50% positive, 25% neutral, 25% negative' }),
+      await screen.findByRole('img', { name: 'Sentiment: 50% positive, 25% neutral, 25% negative, 0% mixed, 0% no opinion' }),
     ).toBeInTheDocument()
   })
 

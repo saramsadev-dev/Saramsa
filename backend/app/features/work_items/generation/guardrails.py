@@ -28,6 +28,21 @@ SEVERITY_RANK = {"minor": 0, "moderate": 1, "major": 2, "critical": 3}
 _PERSONA_COLUMN = re.compile(r"persona|role|user_?type|segment", re.IGNORECASE)
 _PLATFORM_COLUMN = re.compile(r"platform|device|os\b|channel|source", re.IGNORECASE)
 _TOKEN = re.compile(r"[a-z0-9]+")
+_ENTITY_KEYS = frozenset({"product_id", "product_name", "clothing_id", "clothing_name", "sku", "business_id", "business_name", "store_id", "store_name", "location_id", "location_name", "branch_id", "branch_name", "hotel_id", "hotel_name"})
+
+
+def conflicting_entities(refs: Sequence[str], records: dict[str, EvidenceRecord]) -> bool:
+    """Known different entity values cannot support one automatically grouped issue."""
+    values: dict[str, set[str]] = {}
+    for ref in refs:
+        record = records.get(ref)
+        if not record:
+            continue
+        for key, value in record.metadata.items():
+            name = key.strip().lower().replace(" ", "_").replace("-", "_")
+            if name in _ENTITY_KEYS and str(value).strip():
+                values.setdefault(name, set()).add(" ".join(str(value).casefold().split()))
+    return any(len(v) > 1 for v in values.values())
 
 
 def render_evidence(
@@ -87,10 +102,9 @@ def _should_merge(a: ProposedItem, b: ProposedItem) -> bool:
         return False
     evidence = _jaccard(set(a.evidence_refs), set(b.evidence_refs))
     title = _jaccard(_tokens(a.title), _tokens(b.title))
-    if a.theme == b.theme:
-        return evidence >= 0.5 or title >= 0.6
-    # The same root cause surfacing under two features: slightly stricter.
-    return evidence >= 0.4 or title >= 0.55
+    # Shared evidence alone can discuss many separate issues; similar titles alone can
+    # describe different products. Require both signals before an automatic merge.
+    return evidence >= 0.5 and title >= 0.6
 
 
 def merge_proposals(members: list[ProposedItem], base: ProposedItem) -> ProposedItem:
@@ -111,7 +125,7 @@ def merge_proposals(members: list[ProposedItem], base: ProposedItem) -> Proposed
 def validate_and_merge(
     proposed: list[ProposedItem], records: dict[str, EvidenceRecord]
 ) -> tuple[list[GeneratedItem], dict]:
-    report = {"dropped_no_citation": 0, "invalid_ids_stripped": 0, "vocab_fixes": 0, "merged_pairs": [], "capped_dropped": 0}
+    report = {"dropped_no_citation": 0, "flagged_conflicting_entities": 0, "invalid_ids_stripped": 0, "vocab_fixes": 0, "merged_pairs": [], "capped_dropped": 0}
 
     cited: list[ProposedItem] = []
     for item in proposed:
@@ -120,6 +134,9 @@ def validate_and_merge(
         if not valid:
             report["dropped_no_citation"] += 1
             continue
+        if conflicting_entities(valid, records):
+            report["flagged_conflicting_entities"] += 1
+            item.description = "Review scope: evidence refers to different products or locations. Verify whether this issue should be split.\n\n" + item.description
         item.evidence_refs = valid
         cited.append(item)
 
@@ -133,7 +150,7 @@ def validate_and_merge(
 
     merged: list[ProposedItem] = []
     for item in cited:
-        index = next((i for i, existing in enumerate(merged) if _should_merge(existing, item)), None)
+        index = next((i for i, existing in enumerate(merged) if _should_merge(existing, item) and not conflicting_entities(existing.evidence_refs + item.evidence_refs, records)), None)
         if index is None:
             merged.append(item)
             continue

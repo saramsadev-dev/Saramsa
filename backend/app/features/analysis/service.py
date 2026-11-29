@@ -175,7 +175,7 @@ def get_run(session: Session, run_id: uuid.UUID, *, project_id: uuid.UUID) -> Ru
 @dataclass(frozen=True)
 class LatestRunSummary:
     """The headline numbers of a project's newest finished run: classified comments and their
-    overall sentiment counts (a comment about nothing counts as neutral, as in ``results.totals``)."""
+    overall sentiment counts, including mixed and no-opinion feedback."""
 
     project_id: uuid.UUID
     run_id: uuid.UUID
@@ -185,6 +185,8 @@ class LatestRunSummary:
     positive: int
     neutral: int
     negative: int
+    mixed: int = 0
+    none: int = 0
 
 
 def record_user_story_generation(session: Session, run_id: uuid.UUID, outcome: dict) -> None:
@@ -206,6 +208,7 @@ def latest_run_summaries(session: Session, project_ids: Sequence[uuid.UUID]) -> 
             finished_at=row.completed_at or row.created_at,
             comment_count=totals.get("classified", row.items_classified),
             positive=totals.get("positive", 0), neutral=totals.get("neutral", 0), negative=totals.get("negative", 0),
+            mixed=totals.get("mixed", 0), none=totals.get("none", 0),
         )
     return summaries
 

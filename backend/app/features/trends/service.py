@@ -66,7 +66,7 @@ def compare(session: Session, ctx: ProjectContext, *, base_run_id: uuid.UUID, ru
 
 
 def _three_way(sentiment: str) -> str:
-    return sentiment if sentiment in ("positive", "negative") else "neutral"
+    return sentiment if sentiment in ("positive", "negative", "neutral", "mixed", "none") else "none"
 
 
 def breakdown(session: Session, ctx: ProjectContext, *, group_by: str, run_id: uuid.UUID | None) -> BreakdownOut:

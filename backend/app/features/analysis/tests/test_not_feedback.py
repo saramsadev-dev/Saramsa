@@ -81,12 +81,12 @@ def test_aggregation_leaves_non_feedback_out_of_every_count():
 
     assert results["totals"] == {
         "items": 4, "classified": 3, "failed": 1, "mapped": 2, "unmapped": 1,
-        "positive": 1, "negative": 1, "neutral": 1, "not_feedback": 3,
+        "positive": 1, "negative": 1, "neutral": 0, "mixed": 0, "none": 1, "not_feedback": 3,
     }
     assert results["overall"]["negative"] == pytest.approx(100 / 3)
     delivery = next(f for f in results["features"] if f["key"] == "delivery_time")
     assert delivery["comment_count"] == 1
-    assert delivery["sentiment_counts"] == {"positive": 0, "negative": 1, "neutral": 0}
+    assert delivery["sentiment_counts"] == {"positive": 0, "negative": 1, "neutral": 0, "mixed": 0, "none": 0}
     assert [s["text"] for s in delivery["sample_comments"]["negative"]] == ["The courier was late again"]
     assert results["dimensions"] == {"channel": {"slack": 3}}
 

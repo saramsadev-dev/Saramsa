@@ -70,6 +70,10 @@ export function makeRun(overrides: Partial<AnalysisRun> = {}): AnalysisRun {
       ],
       positiveKeywords: ['friendly staff', 'fast', 'easy', 'helpful', 'quality', 'cheap', 'quick', 'polite', 'tidy', 'tenth'],
       negativeKeywords: ['late', 'missing items', 'refund delay'],
+      keywordCounts: {
+        positive: ['friendly staff', 'fast', 'easy', 'helpful', 'quality', 'cheap', 'quick', 'polite', 'tidy', 'tenth'].map((text, i) => ({ text, count: 10 - i })),
+        negative: ['late', 'missing items', 'refund delay'].map((text, i) => ({ text, count: 3 - i })),
+      },
       insights: [],
       dimensions: {},
       domain: null,

@@ -9,6 +9,8 @@ export type InsightTotals = {
   positive: number;
   negative: number;
   neutral: number;
+  mixed?: number;
+  none?: number;
   notFeedback: number;
 };
 
@@ -29,7 +31,7 @@ interface SummaryCardsProps {
 
 /** Total / Positive / Negative comment tiles with the features driving each sentiment. */
 export function SummaryCards({ totals, features, onReviewSkipped }: SummaryCardsProps) {
-  const classified = totals.positive + totals.negative + totals.neutral || totals.items;
+  const classified = totals.positive + totals.negative + totals.neutral + (totals.mixed ?? 0) + (totals.none ?? 0) || totals.items;
   const topPositive = topFeatures(features, 'positive');
   const topNegative = topFeatures(features, 'negative');
 

@@ -8,7 +8,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from app.core.schemas import ApiModel
 
-Sentiment = Literal["positive", "negative", "neutral", "none"]
+Sentiment = Literal["positive", "negative", "neutral", "mixed", "none"]
 RunName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
@@ -63,6 +63,8 @@ class SentimentCounts(ApiModel):
     positive: int = 0
     negative: int = 0
     neutral: int = 0
+    mixed: int = 0
+    none: int = 0
 
 
 class SentimentShares(ApiModel):
@@ -71,6 +73,8 @@ class SentimentShares(ApiModel):
     positive: float = 0.0
     negative: float = 0.0
     neutral: float = 0.0
+    mixed: float = 0.0
+    none: float = 0.0
 
 
 class SampleComment(ApiModel):
@@ -82,6 +86,8 @@ class SampleComments(ApiModel):
     positive: list[SampleComment] = Field(default_factory=list)
     negative: list[SampleComment] = Field(default_factory=list)
     neutral: list[SampleComment] = Field(default_factory=list)
+    mixed: list[SampleComment] = Field(default_factory=list)
+    none: list[SampleComment] = Field(default_factory=list)
 
 
 class FeatureResult(ApiModel):
@@ -97,7 +103,7 @@ class FeatureResult(ApiModel):
 
 class Totals(ApiModel):
     """``items`` in the dataset; ``classified`` + ``failed`` = ``items``. Sentiment counts are per
-    classified comment (``none`` counts as neutral); ``mapped`` comments matched a feature.
+    classified comment, with ``mixed`` and ``none`` counted separately; ``mapped`` comments matched a feature.
     ``not_feedback`` comments (bot lines, auto-replies, bare thanks...) are counted in none of the
     others, ``items`` included; runs from before the flag existed report 0."""
 
@@ -109,7 +115,19 @@ class Totals(ApiModel):
     positive: int
     negative: int
     neutral: int
+    mixed: int = 0
+    none: int = 0
     not_feedback: int = 0
+
+
+class WordCount(ApiModel):
+    text: str
+    count: int
+
+
+class KeywordCounts(ApiModel):
+    positive: list[WordCount] = Field(default_factory=list)
+    negative: list[WordCount] = Field(default_factory=list)
 
 
 class RunResults(ApiModel):
@@ -118,6 +136,7 @@ class RunResults(ApiModel):
     features: list[FeatureResult]
     positive_keywords: list[str]
     negative_keywords: list[str]
+    keyword_counts: KeywordCounts | None = None
     insights: list[str]
     #: Per context attribute (plan, platform...) of the classified items: ``{value: count}``.
     dimensions: dict[str, dict[str, int]]

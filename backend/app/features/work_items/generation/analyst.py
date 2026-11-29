@@ -29,11 +29,11 @@ def qualifies(theme: Theme) -> bool:
     """Two or more comments, or a single one that is not praise (a lone crash report counts)."""
     if len(theme.refs) >= 2:
         return True
-    return any(theme.sentiment_counts.get(s, 0) for s in ("negative", "neutral", "none"))
+    return any(theme.sentiment_counts.get(s, 0) for s in ("negative", "neutral", "mixed", "none"))
 
 
 def critical_slot(theme: Theme) -> bool:
-    return theme.sentiment_counts.get("negative", 0) > 0
+    return theme.sentiment_counts.get("negative", 0) + theme.sentiment_counts.get("mixed", 0) > 0
 
 
 def sample(records: list[EvidenceRecord], limit: int = MAX_COMMENTS) -> list[EvidenceRecord]:

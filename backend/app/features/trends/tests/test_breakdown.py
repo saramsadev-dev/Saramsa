@@ -46,14 +46,14 @@ def test_breakdown_segments_a_runs_comments_by_an_attribute(setup, azure):
     assert list(segments) == ["Android", "iOS"] or list(segments) == ["iOS", "Android"]
     ios = segments["iOS"]
     assert ios["commentCount"] == 2
-    assert ios["sentimentCounts"] == {"positive": 1, "negative": 1, "neutral": 0}
+    assert ios["sentimentCounts"] == {"positive": 1, "negative": 1, "neutral": 0, "mixed": 0, "none": 0}
     assert ios["features"] == [{
         "key": "delivery_time", "name": "Delivery Time", "commentCount": 2,
-        "sentimentCounts": {"positive": 1, "negative": 1, "neutral": 0},
+        "sentimentCounts": {"positive": 1, "negative": 1, "neutral": 0, "mixed": 0, "none": 0},
     }]
     android = segments["Android"]
     assert android["commentCount"] == 2
-    assert android["sentimentCounts"] == {"positive": 0, "negative": 1, "neutral": 1}
+    assert android["sentimentCounts"] == {"positive": 0, "negative": 1, "neutral": 0, "mixed": 0, "none": 1}
     assert [f["key"] for f in android["features"]] == ["refunds"]
 
     # Defaults to the latest run; an attribute nobody has gives no segments.

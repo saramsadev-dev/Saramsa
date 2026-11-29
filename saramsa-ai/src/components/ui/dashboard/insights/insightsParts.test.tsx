@@ -45,15 +45,20 @@ describe('chart data', () => {
   test('donut follows the selection and falls back to the run totals', () => {
     const totals = { items: 519, positive: 57, negative: 343, neutral: 119, notFeedback: 0 }
     expect(donutData(features, [], totals)).toEqual({
-      counts: { positive: 57, neutral: 119, negative: 343 },
+      counts: { positive: 57, neutral: 119, negative: 343, mixed: 0, none: 0 },
       comments: 519,
       selectedCount: 0,
     })
     expect(donutData(features, ['click', 'sizing'], totals)).toEqual({
-      counts: { positive: 30, neutral: 15, negative: 5 },
+      counts: { positive: 30, neutral: 15, negative: 5, mixed: 0, none: 0 },
       comments: 50,
       selectedCount: 2,
     })
+  })
+
+  test('mixed and no-opinion feedback have their own slices and count toward the denominator', () => {
+    const totals = { items: 10, positive: 2, negative: 3, neutral: 1, mixed: 3, none: 1, notFeedback: 0 }
+    expect(donutData([], [], totals).counts).toEqual({ positive: 2, negative: 3, neutral: 1, mixed: 3, none: 1 })
   })
 
   test('the bar tooltip shows each share with its comment count', () => {
@@ -73,7 +78,7 @@ describe('chart data', () => {
 
 describe('keyword clouds', () => {
   test('top 9, deduped, biggest word in the middle', () => {
-    const words = cloudWords(['a', 'b', 'b', 'c', ' ', 'd', 'e', 'f', 'g', 'h', 'i', 'j'])
+    const words = cloudWords(['a', 'b', 'b', 'c', ' ', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((text, i) => ({ text, count: 12 - i })))
     expect(words).toHaveLength(9)
     expect(words.map((w) => w.text)).not.toContain('j')
     const biggest = words.reduce((m, w) => (w.weight > m.weight ? w : m))
@@ -82,7 +87,7 @@ describe('keyword clouds', () => {
   })
 
   test('the smallest words are at least 13px and 85% opaque', () => {
-    render(<KeywordClouds positive={['fast', 'easy', 'cheap']} negative={['slow']} />)
+    render(<KeywordClouds counts={{ positive: [{ text: 'fast', count: 3 }, { text: 'easy', count: 2 }, { text: 'cheap', count: 1 }], negative: [{ text: 'slow', count: 1 }] }} />)
     for (const word of ['fast', 'easy', 'cheap', 'slow']) {
       const el = screen.getByText(word)
       expect(parseFloat(el.style.fontSize)).toBeGreaterThanOrEqual(13)
@@ -91,8 +96,15 @@ describe('keyword clouds', () => {
   })
 
   test('an empty list says so', () => {
-    render(<KeywordClouds positive={[]} negative={['slow']} />)
+    render(<KeywordClouds counts={{ positive: [], negative: [{ text: 'slow', count: 1 }] }} />)
     expect(screen.getByText('No positive keywords in this analysis')).toBeInTheDocument()
+  })
+
+  test('size follows actual record counts and old analyses do not show unsupported themes', () => {
+    const words = cloudWords([{ text: 'rare', count: 1 }, { text: 'common', count: 8 }])
+    expect(words.find((w) => w.text === 'common')!.weight).toBeGreaterThan(words.find((w) => w.text === 'rare')!.weight)
+    render(<KeywordClouds counts={null} />)
+    expect(screen.getByText(/Word frequencies are unavailable/)).toBeInTheDocument()
   })
 })
 

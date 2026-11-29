@@ -41,7 +41,7 @@ class Theme:
     label: str
     description: str
     refs: list[str] = field(default_factory=list)
-    #: Sentiment about this feature: positive / negative / neutral / none.
+    #: Sentiment about this feature: positive / negative / neutral / mixed / none.
     sentiment_counts: dict[str, int] = field(default_factory=dict)
 
 

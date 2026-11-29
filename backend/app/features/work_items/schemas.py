@@ -39,11 +39,13 @@ class GenerationReport(ApiModel):
     analyst_failures: int = 0
     proposed: int = 0
     dropped_no_citation: int = 0
+    flagged_conflicting_entities: int = 0
     invalid_ids_stripped: int = 0
     vocab_fixes: int = 0
     capped_dropped: int = 0
     merged_pairs: list[dict] = Field(default_factory=list)
     semantic_merges: list[dict] = Field(default_factory=list)
+    evidence_review: dict[str, int] = Field(default_factory=dict)
     llm_calls: int = 0
 
 
