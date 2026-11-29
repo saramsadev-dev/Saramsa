@@ -74,3 +74,14 @@ def test_retry_only_unanswered_ids_and_continue_after_bad_batch(monkeypatch):
     ids = [str(r.item_id) for r in rows]
     assert calls == [set(ids[:2]), {ids[1]}, {ids[2]}]
     assert result.report["mapped"] == result.report["reviewed"] == 2
+
+def test_null_is_rechecked_as_a_business_experience_and_uses_original_quote(monkeypatch):
+    record = row("The shop\u2019s bike repairs have been reliable for years.")
+    ref = str(record.item_id)
+    stub(monkeypatch, [json.dumps({"assignments": [{"id": ref, "feature": None}]}),
+                       json.dumps({"assignments": [{"id": ref, "feature": "Bike repair service",
+                                                   "sentiment": "positive",
+                                                   "quote": "shop's bike repairs"}]})])
+    result = gaps.resolve_gaps([record], [], None)
+    assert result.report["mapped"] == result.report["reviewed"] == 1
+    assert result.report["topics"][0]["evidence"][ref] == "shop\u2019s bike repairs"

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import hashlib
 from dataclasses import dataclass, replace
 
@@ -21,6 +22,28 @@ Match general product opinions to Overall product experience. Do not invent a su
 without a discernible product experience: return feature null for it. Include a short exact
 quotation supporting each assignment. Preserve the sentiment about this topic."""
 
+RECHECK = """Read this comment again as an analyst reviewing a business, app, service, or physical product.
+Name the specific experience the author reports. Praise, repeat patronage, repairs, facilities and questions
+count even without a requested change. Use the original language or an included translation to understand it,
+and quote the input exactly in its original punctuation. If there is only an acknowledgement, an incomplete
+fragment, or no discernible customer experience, return feature null."""
+
+_PUNCTUATION = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
+                             "\u2010": "-", "\u2011": "-", "\u2013": "-", "\u2014": "-"})
+
+
+def source_quote(text, quote):
+    """Return the original span, allowing only typographic punctuation or whitespace differences."""
+    if not isinstance(quote, str) or not quote.strip() or len(quote) > 500:
+        return None
+    quote = quote.strip()
+    if quote in text:
+        return quote
+    # Translation is one code point to one code point, so span offsets still address the source.
+    pattern = r"\s+".join(re.escape(word) for word in quote.translate(_PUNCTUATION).split())
+    match = re.search(pattern, text.translate(_PUNCTUATION))
+    return text[match.start():match.end()] if match else None
+
 
 @dataclass
 class Resolution:
@@ -38,9 +61,10 @@ def resolve_gaps(records, features, context):
     assignments = {}
     evidence = {}
     reviewed = 0
-    def classify(comments):
+
+    def classify(comments, retry):
         payload = {"features": {f.name: f.description for f in known.values()}, "comments": comments}
-        messages = [{"role": "system", "content": PROMPT},
+        messages = [{"role": "system", "content": PROMPT + ("\n" + RECHECK if retry else "")},
                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
         try:
             result = complete(messages, context=context, json_mode=True, reasoning_effort="low")
@@ -60,11 +84,13 @@ def resolve_gaps(records, features, context):
             if not isinstance(ref, str) or ref not in comments or ref in seen:
                 continue
             if "feature" in entry and name is None:
-                seen.add(ref)
+                if retry:
+                    seen.add(ref)
                 continue
             if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
                 continue
-            if not isinstance(quote, str) or not quote.strip() or len(quote) > 500 or quote not in comments[ref]:
+            quote = source_quote(comments[ref], quote)
+            if quote is None:
                 continue
             if not isinstance(sentiment, str) or sentiment not in SENTIMENTS:
                 continue
@@ -92,8 +118,8 @@ def resolve_gaps(records, features, context):
         for start in range(0, len(missing), BATCH_SIZE):
             batch = missing[start:start + BATCH_SIZE]
             pending = {str(row.item_id): row.text[:3000] for row in batch}
-            for _ in range(2):
-                seen = classify(pending)
+            for attempt in range(2):
+                seen = classify(pending, retry=bool(attempt))
                 reviewed += len(seen)
                 pending = {ref: text for ref, text in pending.items() if ref not in seen}
                 if not pending:
