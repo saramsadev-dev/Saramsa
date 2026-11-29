@@ -119,7 +119,7 @@ def merge_proposals(members: list[ProposedItem], base: ProposedItem, *, preserve
         seen = set()
         for member in [base, *(m for m in members if m is not base)]:
             for line in member.acceptance_criteria.splitlines():
-                label = re.sub(r"^\s*(?:[-*?]\s+|\d+[.)]\s+)", "", line)
+                label = re.sub(r"^\s*(?:[-*\u2022]\s+|\d+[.)]\s+)", "", line)
                 key = " ".join(label.casefold().split()).rstrip(".")
                 if key and key not in seen:
                     lines.append(line.strip())
