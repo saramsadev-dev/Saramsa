@@ -30,15 +30,61 @@ Return ONLY JSON: {{"merge_groups": [[i, j, ...], ...]}} using the [bracket] ind
 any group are left as they are. An empty list is a valid answer."""
 
 
+def _shared_evidence_sets(items: list[ProposedItem]) -> list[list[int]]:
+    """Find connected groups of drafts citing the same comments, across merge batches."""
+    parents = list(range(len(items)))
+
+    def root(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    owner: dict[str, int] = {}
+    for index, item in enumerate(items):
+        for ref in item.evidence_refs:
+            previous = owner.setdefault(ref, index)
+            parents[root(index)] = root(previous)
+
+    groups: dict[int, list[int]] = {}
+    for index in range(len(items)):
+        groups.setdefault(root(index), []).append(index)
+    return [group for group in groups.values() if len(group) > 1]
+
+
 def semantic_merge(proposed: list[ProposedItem], llm: JsonLlm, records: dict[str, EvidenceRecord] | None = None) -> tuple[list[ProposedItem], list[dict]]:
     # Proposals arrive in feature order. Bound the number compared in one model call.
     if len(proposed) > MAX_MERGE_BATCH:
-        kept, history = [], []
+        kept, history, windows = [], [], []
         for start in range(0, len(proposed), MAX_MERGE_BATCH):
             batch, merges = semantic_merge(proposed[start:start + MAX_MERGE_BATCH], llm, records)
             kept.extend(batch)
             history.extend(merges)
-        return kept, history
+            windows.extend([start] * len(batch))
+        # Different features frequently cite the same comment. Shared evidence selects
+        # candidates only. The existing two model judgments must still agree on a fix.
+        comparisons: list[list[int]] = []
+        pending: list[int] = []
+        for indexes in _shared_evidence_sets(kept):
+            if len({windows[i] for i in indexes}) == 1:
+                continue
+            for start in range(0, len(indexes), MAX_MERGE_BATCH):
+                section = indexes[start:start + MAX_MERGE_BATCH]
+                if pending and len(pending) + len(section) > MAX_MERGE_BATCH:
+                    comparisons.append(pending)
+                    pending = []
+                pending.extend(section)
+        if pending:
+            comparisons.append(pending)
+        removed: set[int] = set()
+        for section in comparisons:
+            batch, merges = semantic_merge([kept[i] for i in section], llm, records)
+            if merges:
+                for index, item in zip(section, batch):
+                    kept[index] = item
+                removed.update(section[len(batch):])
+                history.extend(merges)
+        return [item for i, item in enumerate(kept) if i not in removed], history
     if len(proposed) < 2:
         return proposed, []
     lines = "\n".join(

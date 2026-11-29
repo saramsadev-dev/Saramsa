@@ -93,3 +93,18 @@ def test_large_backlog_is_compared_in_bounded_merge_batches():
     assert kept == items and history == []
     assert len(prompts) == 3
     assert max(prompt.count(' | feature=') for prompt in prompts) <= 64
+
+
+def test_shared_citations_across_merge_batches_get_confirmation():
+    items = [proposal(f'Fix issue {i}', [f'C{i}']) for i in range(65)]
+    items[64] = proposal('Repair issue zero', ['C0'])
+
+    def llm(prompt):
+        if 'Fix issue 0 |' in prompt and 'Repair issue zero |' in prompt:
+            return {'merge_groups': [[0, 1]]}
+        return {'merge_groups': []}
+
+    kept, history = semantic_merge(items, llm)
+    assert len(kept) == 64
+    assert len(history) == 1
+    assert sum('C0' in item.evidence_refs for item in kept) == 1
