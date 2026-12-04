@@ -1,50 +1,47 @@
-"""Deterministic priority: the model never sets it.
+"""Deterministic priority: the model never sets it. Priority is reach x severity.
 
 The analyst model judges each item's severity, category and type from the comments; code adds how
-much evidence there is and who it comes from, then ranks the whole generation. Two steps:
+many customers report it (reach) and who they are, then ranks the whole generation. A team acts
+first on what hurts the most customers, so reach decides the top of the list; severity decides
+between items of similar reach, and a few safety issues rank high on little evidence.
 
 1. Score each item (``score_item``), on its own facts:
 
-    severity_weight    critical 8, major 4, moderate 2, minor 1
-    volume_factor      1 + log2(1 + n_evidence) / 2
+    customers          distinct feedback comments citing it, near-identical copies included
+                       (each is a customer who said it)
+    reach              customers / the generation's feedback comments
+    severity_weight    critical 4, major 2.5, moderate 1.5, minor 1
     paid_share         cited comments on a paying plan (plan value pro|paid|premium|plus|enterprise)
     low_rating_share   cited comments rated 2 or lower
     segment_multiplier 1 + 0.5 * paid_share + 0.3 * low_rating_share
     S1 safety boost    x1.25 for critical severity in data_integrity / money_movement / billing /
                        crash / security
-    score              severity_weight * volume_factor * segment_multiplier * boost
+    score              severity_weight * customers * segment_multiplier * boost  (the impact score)
 
-   Each severity step doubles the weight, so the model's judgement dominates: one step is worth
-   going from 1 comment to ~15, so a pile of minor complaints can't drown out an outage. The
-   safety boost replaces the old F1 *floor*: a floor lifted low-scoring items over higher-scoring
-   ones; a boost only moves the item up the same ordering everyone else is on.
+   The score is linear in customers: an issue 25 customers report outranks a critical-severity one
+   with 3, whatever the labels say, while severity still orders items of similar reach.
 
-2. Prioritize the generation (``prioritize``). Fixed thresholds alone don't scale (a run over
-   1,000 reviews scores every item high, so most were critical), so the top bands are rationed
-   within the generation:
+2. Prioritize the generation (``prioritize``) against reach thresholds (``PriorityPolicy``, from
+   settings), each the larger of an absolute count and a share of the generation's comments, so
+   they hold for a 30-comment upload and a 10,000-comment one alike:
 
-    band          score >= 7.5 high, >= 4 medium, else low (no score is critical by itself)
-    R1 critical   max(1, round(n_items / 8)) Critical slots, for bugs and improvements of
-                  critical or major severity scoring at least 12 (what a single critical-severity
-                  comment scores; a major issue needs ~15 comments). The slots are offered first
-                  to the *critical*-severity ones, highest score first, and only then to the
-                  *major* ones: volume never lets a lesser issue take the place of an emergency.
-                  Critical stays rare, a small run with one genuine emergency still gets one, and
-                  a run without one gets none.
-    E1 emergency  a critical-severity bug or improvement in a safety category (S1) scoring at
-                  least 12 always gets Critical: when the slots all went to higher-scoring
-                  critical-severity items, the top such emergency takes one extra slot.
-    R2 high cap   critical + high together at most max(3, round(0.4 * n_items)), handed out from
-                  the highest score down; further high-band items are medium
+    R1 critical   a bug or improvement of critical or major severity that at least
+                  ``critical_min`` customers report; at most ``critical_max_share`` of the
+                  generation's items (at least one), the highest scores first
+    H1 high       at least ``high_min`` customers, severity moderate or worse; a Critical
+                  candidate past the Critical slots is high
+    E1 safety     a critical-severity issue in a safety category that at least
+                  ``safety_min_customers`` report is at least high, whatever its reach
+    M1 medium     at least two customers, or a single report of critical or major harm
+    low           a single report of moderate or minor harm
+    R2 high cap   critical + high together at most ``high_max_share`` of the items (at least 3),
+                  the highest scores first; further high items are medium (E1 is exempt)
     C2            a strength (praise) is low: informational
-    C3            a feature request is at most high: a missing capability never outranks a live defect
-                  (a guard: R1 and E1 already admit only bugs and improvements)
+    C3            a feature request is at most high
 
-   Among items of the same type and severity, priority never inverts score: every rule above is
-   monotonic in score within that group (an item of higher severity may outrank a higher-scoring
-   one, by design). Items with equal scores share a rationed slot, so a tie never splits across
-   two priorities. (There is no one-comment cap: a single moderate or minor comment scores at
-   most 5.4, inside the medium band already.)
+   Items with equal scores share a rationed slot, so a tie never splits across two priorities.
+   Among items of the same type, severity and category, an item with at least as many customers
+   and at least the score never gets a lower priority.
 """
 
 from __future__ import annotations
@@ -55,23 +52,44 @@ from dataclasses import dataclass
 
 from app.features.work_items.generation.schemas import EvidenceRecord, PriorityBreakdown
 
-SEVERITY_WEIGHTS = {"critical": 8.0, "major": 4.0, "moderate": 2.0, "minor": 1.0}
+SEVERITY_WEIGHTS = {"critical": 4.0, "major": 2.5, "moderate": 1.5, "minor": 1.0}
 SAFETY_CATEGORIES = {"data_integrity", "money_movement", "billing", "crash", "security"}
 SAFETY_BOOST = 1.25
-CRITICAL_SCORE = 12.0
-HIGH_SCORE = 7.5
-MEDIUM_SCORE = 4.0
-CRITICAL_SHARE = 1 / 8
-HIGH_SHARE = 0.4
-MIN_HIGH_SLOTS = 3
 CRITICAL_TYPES = {"bug", "improvement"}
-#: Severities that may be Critical, in the order the Critical slots are offered to them.
+#: Severities that may be Critical.
 CRITICAL_SEVERITIES = ("critical", "major")
+MIN_HIGH_SLOTS = 3
 _ORDER = ["low", "medium", "high", "critical"]
 
 PLAN_COLUMN = re.compile(r"plan|tier|subscription", re.IGNORECASE)
 RATING_COLUMN = re.compile(r"^(rating|stars?|score)$|_rating$|rating_", re.IGNORECASE)
 _PAID_VALUE = re.compile(r"pro|paid|premium|plus|enterprise", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class PriorityPolicy:
+    """The reach thresholds (settings ``work_item_*``). A threshold is the larger of its absolute
+    count and its share of the generation's feedback comments."""
+
+    critical_min_customers: int = 8
+    critical_min_reach: float = 0.01
+    high_min_customers: int = 3
+    high_min_reach: float = 0.004
+    critical_max_share: float = 0.10
+    high_max_share: float = 0.30
+    safety_min_customers: int = 2
+
+    def critical_min(self, total_comments: int) -> int:
+        return max(self.critical_min_customers, math.ceil(self.critical_min_reach * total_comments - 1e-9))
+
+    def high_min(self, total_comments: int) -> int:
+        return max(self.high_min_customers, math.ceil(self.high_min_reach * total_comments - 1e-9))
+
+    def slots(self, n_items: int) -> tuple[int, int]:
+        """How many items of a generation may be critical, and critical or high together."""
+        critical = max(1, math.floor(n_items * self.critical_max_share + 1e-9))
+        high = max(MIN_HIGH_SLOTS, math.floor(n_items * self.high_max_share + 0.5))
+        return critical, high
 
 
 @dataclass(frozen=True)
@@ -83,7 +101,9 @@ class ItemScore:
     item_type: str
     severity_weight: float
     n_evidence: int
-    volume_factor: float
+    customers: int
+    total_comments: int
+    reach: float
     paid_share: float
     low_rating_share: float
     segment_multiplier: float
@@ -109,45 +129,48 @@ def rating(record: EvidenceRecord) -> float | None:
     return None
 
 
-def band(score: float) -> str:
-    if score >= HIGH_SCORE:
-        return "high"
-    if score >= MEDIUM_SCORE:
-        return "medium"
-    return "low"
-
-
-def score_item(severity: str, category: str, item_type: str, evidence: list[EvidenceRecord]) -> ItemScore:
+def score_item(
+    severity: str, category: str, item_type: str, evidence: list[EvidenceRecord], *,
+    customers: int | None = None, total_comments: int | None = None,
+) -> ItemScore:
+    """``evidence``: the item's distinct comments (near-identical copies collapsed); ``customers``:
+    every comment citing it, copies included (default: the distinct ones); ``total_comments``: the
+    generation's feedback comments (default: ``customers``, a reach of 100%)."""
     n = len(evidence)
+    customers = max(customers if customers is not None else n, n)
+    total = max(total_comments if total_comments is not None else customers, customers, 1)
     weight = SEVERITY_WEIGHTS.get(severity, SEVERITY_WEIGHTS["moderate"])
-    volume = 1 + math.log2(1 + n) / 2
     paid = sum(1 for r in evidence if (p := _plan(r)) is not None and _PAID_VALUE.search(p)) / n if n else 0.0
     low = sum(1 for r in evidence if (x := rating(r)) is not None and x <= 2) / n if n else 0.0
     multiplier = 1 + 0.5 * paid + 0.3 * low
     boost = SAFETY_BOOST if severity == "critical" and category in SAFETY_CATEGORIES else 1.0
     return ItemScore(
         severity=severity, category=category, item_type=item_type, severity_weight=weight, n_evidence=n,
-        volume_factor=volume, paid_share=paid, low_rating_share=low, segment_multiplier=multiplier,
-        boost=boost, score=round(weight * volume * multiplier * boost, 4),
+        customers=customers, total_comments=total, reach=customers / total, paid_share=paid,
+        low_rating_share=low, segment_multiplier=multiplier, boost=boost,
+        score=round(weight * customers * multiplier * boost, 4),
     )
 
 
-def slots(n_items: int) -> tuple[int, int]:
-    """How many items of a generation may be critical, and critical or high together."""
-    critical = max(1, math.floor(n_items * CRITICAL_SHARE + 0.5))
-    high = max(MIN_HIGH_SLOTS, math.floor(n_items * HIGH_SHARE + 0.5))
-    return critical, high
+def critical_eligible(item: ItemScore, policy: PriorityPolicy) -> bool:
+    """A live defect or broken workflow of critical or major severity that enough customers report."""
+    return (item.item_type in CRITICAL_TYPES and item.severity in CRITICAL_SEVERITIES
+            and item.customers >= policy.critical_min(item.total_comments))
 
 
-def critical_eligible(item: ItemScore) -> bool:
-    """Critical is the model's call on impact: a live defect or broken workflow it judged
-    critical or major, with the evidence of at least one critical-severity comment."""
-    return item.item_type in CRITICAL_TYPES and item.severity in CRITICAL_SEVERITIES and item.score >= CRITICAL_SCORE
+def is_safety(item: ItemScore, policy: PriorityPolicy) -> bool:
+    """E1: a critical-severity safety issue with real evidence (several customers)."""
+    return (item.severity == "critical" and item.category in SAFETY_CATEGORIES
+            and item.customers >= policy.safety_min_customers and item.item_type != "strength")
 
 
-def is_emergency(item: ItemScore) -> bool:
-    """A genuine emergency (E1): critical severity in a safety category, critical-eligible."""
-    return critical_eligible(item) and item.severity == "critical" and item.category in SAFETY_CATEGORIES
+def _reach_band(item: ItemScore, policy: PriorityPolicy) -> str:
+    """The priority reach alone allows (before rationing and caps)."""
+    if item.customers >= policy.high_min(item.total_comments) and item.severity != "minor":
+        return "high"
+    if item.customers >= 2 or item.severity in CRITICAL_SEVERITIES:
+        return "medium"
+    return "low"
 
 
 class _Ration:
@@ -164,27 +187,6 @@ class _Ration:
         self.used, self.last_score = self.used + 1, score
 
 
-def _critical(items: list[ItemScore], n_slots: int) -> dict[int, str]:
-    """Which items are Critical, by index, and the rule that made each one (R1 or E1)."""
-    chosen: dict[int, str] = {}
-    for severity in CRITICAL_SEVERITIES:
-        # Each severity is rationed on its own scores, so a tie only shares a slot within it.
-        ration = _Ration(n_slots - len(chosen))
-        tier = [i for i, item in enumerate(items) if critical_eligible(item) and item.severity == severity]
-        for index in sorted(tier, key=lambda i: items[i].score, reverse=True):
-            if not ration.available(items[index].score):
-                break
-            ration.take(items[index].score)
-            chosen[index] = "R1"
-    emergencies = [i for i, item in enumerate(items) if is_emergency(item)]
-    if emergencies and not any(i in chosen for i in emergencies):
-        # Every slot went to a higher-scoring critical-severity item; the top emergency (and any
-        # tied with it) takes one more.
-        top = max(items[i].score for i in emergencies)
-        chosen.update({i: "E1" for i in emergencies if items[i].score == top})
-    return chosen
-
-
 def _caps(item: ItemScore) -> list[tuple[str, str]]:
     """The type caps (C2, C3) as ``(rule, highest allowed priority)``."""
     caps = []
@@ -195,33 +197,47 @@ def _caps(item: ItemScore) -> list[tuple[str, str]]:
     return caps
 
 
-def prioritize(items: list[ItemScore]) -> list[tuple[str, PriorityBreakdown]]:
+def prioritize(items: list[ItemScore], policy: PriorityPolicy | None = None) -> list[tuple[str, PriorityBreakdown]]:
     """Priorities for one whole generation, in the order given. Must see the final batch (after
     evidence validation and merging): the rationing is relative to it."""
-    critical_slots, high_slots = slots(len(items))
-    critical = _critical(items, critical_slots)
-    high = _Ration(high_slots)
-    high.used = len(critical)  # Critical items count against the critical + high cap first.
+    policy = policy or PriorityPolicy()
+    critical_slots, high_slots = policy.slots(len(items))
     order = sorted(range(len(items)), key=lambda i: items[i].score, reverse=True)
+    critical = _Ration(critical_slots)
+    high = _Ration(high_slots)
     results: dict[int, tuple[str, PriorityBreakdown]] = {}
     for position, index in enumerate(order, start=1):
         item = items[index]
         applied: list[str] = []
-        if index in critical:
-            priority = "critical"
-            applied.append(critical[index])
-        else:
-            priority = band(item.score)
+        priority = _reach_band(item, policy)
+        if priority == "high":
+            applied.append("H1")
+        elif priority == "medium":
+            applied.append("M1")
+        # The type caps come first, so a capped item never takes a rationed slot.
+        for rule, ceiling in _caps(item):
+            if _rank(priority) > _rank(ceiling):
+                priority = ceiling
+                applied.append(rule)
+        missed_critical = False
+        if critical_eligible(item, policy):
+            if critical.available(item.score):
+                critical.take(item.score)
+                priority = "critical"
+                applied = ["R1"]
+            else:
+                missed_critical = True
+                priority, applied = "high", ["H1"]
+        if priority in ("critical", "high"):
             if priority == "high" and not high.available(item.score):
                 priority = "medium"
                 applied.append("R2")
-            for rule, ceiling in _caps(item):
-                if _rank(priority) > _rank(ceiling):
-                    priority = ceiling
-                    applied.append(rule)
-            if priority == "high":
+            else:
                 high.take(item.score)
-        context = _Context(position, len(items), critical_slots, high_slots)
+        if is_safety(item, policy) and _rank(priority) < _rank("high"):
+            priority = "high"
+            applied.append("E1")
+        context = _Context(position, len(items), critical_slots, high_slots, policy, missed_critical)
         results[index] = (priority, breakdown(item, priority, applied, context))
     return [results[i] for i in range(len(items))]
 
@@ -235,69 +251,74 @@ class _Context:
     n_items: int
     critical_slots: int
     high_slots: int
+    policy: PriorityPolicy
+    missed_critical: bool
 
 
 _TYPE_LABELS = {"bug": "bug", "improvement": "improvement", "feature_request": "feature request", "strength": "strength"}
 
 
+def _article(item_type: str) -> str:
+    return "an" if item_type == "improvement" else "a"
+
+
+def customers_text(n: int) -> str:
+    return f"{n} customer" if n == 1 else f"{n} customers"
+
+
+def _reach_text(item: ItemScore) -> str:
+    return (f"{customers_text(item.customers)} cited this ({item.reach:.1%} of the {item.total_comments} "
+            f"feedback comments in this generation).")
+
+
 def _score_text(item: ItemScore) -> str:
     boost = f" x safety boost {item.boost:g} (critical {item.category.replace('_', ' ')})" if item.boost != 1 else ""
     return (
-        f"{item.severity} severity (weight {item.severity_weight:g}) x volume factor {item.volume_factor:.2f} "
-        f"from {item.n_evidence} comment(s) x segment multiplier {item.segment_multiplier:.2f} "
-        f"(paid share {item.paid_share:.0%}, low-rating share {item.low_rating_share:.0%}){boost} "
-        f"= score {item.score:.1f}"
+        f"Impact: {item.severity} severity (weight {item.severity_weight:g}) x {customers_text(item.customers)} "
+        f"x segment multiplier {item.segment_multiplier:.2f} (paid share {item.paid_share:.0%}, "
+        f"low-rating share {item.low_rating_share:.0%}){boost} = score {item.score:.1f}."
     )
 
 
-def _band_text(item: ItemScore) -> str:
-    if item.score >= HIGH_SCORE:
-        return f"at least {HIGH_SCORE:g}, the high band"
-    if item.score >= MEDIUM_SCORE:
-        return f"at least {MEDIUM_SCORE:g}, the medium band"
-    return f"under {MEDIUM_SCORE:g}, the low band"
-
-
-def _not_critical_reason(item: ItemScore, ctx: _Context) -> str:
-    """Why a high-band item is not critical, if it ended high."""
+def _not_critical_reason(item: ItemScore, ctx: _Context) -> str | None:
+    """Why an item that ended high is not critical."""
+    if ctx.missed_critical:
+        return f"the {ctx.critical_slots} Critical slot(s) of this generation went to higher-impact items"
     if item.item_type not in CRITICAL_TYPES:
         return f"Critical is only for bugs and improvements, not a {_TYPE_LABELS.get(item.item_type, item.item_type)}"
     if item.severity not in CRITICAL_SEVERITIES:
         return f"Critical needs critical or major severity, not {item.severity}"
-    if item.score < CRITICAL_SCORE:
-        return f"Critical needs a score of at least {CRITICAL_SCORE:g}"
-    if item.severity == "critical":
-        return f"the {ctx.critical_slots} Critical slot(s) of this generation went to higher-scoring critical-severity items"
-    return (
-        f"the {ctx.critical_slots} Critical slot(s) of this generation went to critical-severity items first, "
-        "then to higher-scoring major ones"
-    )
+    critical_min = ctx.policy.critical_min(item.total_comments)
+    if item.customers < critical_min:
+        return f"Critical needs at least {customers_text(critical_min)}"
+    return None
 
 
-_RULE_TEXT = {
-    "R1": (
-        "Critical goes to the top {critical_slots} bug(s)/improvement(s) of this generation scoring at least "
-        "{critical_score:g}, critical-severity ones first, then major ones, and this is one"
-    ),
-    "E1": (
-        "A critical-severity {category} issue scoring at least {critical_score:g} is an emergency and always "
-        "gets Critical, so it takes a slot beyond the {critical_slots} of this generation"
-    ),
-    "R2": "High is limited to the top {high_slots} items of this generation, so it is medium",
-    "C2": "Praise is informational, so low",
-    "C3": "A feature request is at most high",
-}
+def _rule_text(rule: str, item: ItemScore, ctx: _Context) -> str:
+    policy = ctx.policy
+    total = item.total_comments
+    return {
+        "R1": (f"Critical: {_article(item.item_type)} {_TYPE_LABELS.get(item.item_type, item.item_type)} of {item.severity} severity that at "
+               f"least {customers_text(policy.critical_min(total))} report, among the top {ctx.critical_slots} "
+               "of this generation by impact"),
+        "H1": f"High: at least {customers_text(policy.high_min(total))} report it",
+        "M1": ("Medium: more than one customer reports it" if item.customers >= 2
+               else f"Medium: a single report, but of {item.severity} harm"),
+        "E1": (f"A critical {item.category.replace('_', ' ')} issue reported by at least "
+               f"{customers_text(policy.safety_min_customers)} is at least high"),
+        "R2": f"High is limited to the top {ctx.high_slots} items of this generation, so it is medium",
+        "C2": "Praise is informational, so low",
+        "C3": "A feature request is at most high",
+    }[rule]
 
 
 def breakdown(item: ItemScore, priority: str, applied: list[str], ctx: _Context) -> PriorityBreakdown:
-    sentences = [f"{_score_text(item)}: {_band_text(item)}.", f"Ranked {ctx.position} of {ctx.n_items} in this generation."]
-    if priority == "high" and band(item.score) == "high":
-        sentences.append(f"High, not critical: {_not_critical_reason(item, ctx)}.")
-    fields = {
-        "high_slots": ctx.high_slots, "critical_slots": ctx.critical_slots, "critical_score": CRITICAL_SCORE,
-        "category": item.category.replace("_", " "),
-    }
-    sentences += [_RULE_TEXT[rule].format(**fields) + "." for rule in applied if rule in _RULE_TEXT]
+    sentences = [_reach_text(item), _score_text(item), f"Ranked {ctx.position} of {ctx.n_items} in this generation by impact."]
+    sentences += [_rule_text(rule, item, ctx) + "." for rule in applied]
+    if not applied and priority == "low":
+        sentences.append("Low: a single report of " + item.severity + " harm.")
+    if priority == "high" and (reason := _not_critical_reason(item, ctx)):
+        sentences.append(f"High, not critical: {reason}.")
     rules = (["S1"] if item.boost != 1 else []) + applied
     suffix = f" ({', '.join(rules)} applied)" if rules else ""
     sentences.append(f"-> {priority} priority{suffix}.")
@@ -305,11 +326,14 @@ def breakdown(item: ItemScore, priority: str, applied: list[str], ctx: _Context)
         severity=item.severity,
         severity_weight=item.severity_weight,
         n_evidence=item.n_evidence,
-        volume_factor=round(item.volume_factor, 4),
+        volume_factor=float(item.customers),
         paid_share=round(item.paid_share, 4),
         low_rating_share=round(item.low_rating_share, 4),
         segment_multiplier=round(item.segment_multiplier, 4),
         score=item.score,
         floors_caps_applied=rules,
         explanation=" ".join(sentences),
+        customer_count=item.customers,
+        reach=round(item.reach, 6),
+        total_comments=item.total_comments,
     )
