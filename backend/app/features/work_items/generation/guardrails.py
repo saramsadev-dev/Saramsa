@@ -8,7 +8,7 @@ import re
 from collections.abc import Sequence
 
 from app.features.work_items.generation.dedupe import Cluster, dedupe_evidence
-from app.features.work_items.generation.priority import PLAN_COLUMN, prioritize, rating, score_item
+from app.features.work_items.generation.priority import PLAN_COLUMN, PriorityPolicy, prioritize, rating, score_item
 from app.features.work_items.generation.schemas import (
     CATEGORIES,
     CATEGORY_FALLBACK,
@@ -138,9 +138,20 @@ def merge_proposals(members: list[ProposedItem], base: ProposedItem, *, preserve
     )
 
 
+def customer_count(refs: Sequence[str], records: dict[str, EvidenceRecord]) -> int:
+    """Distinct feedback items among the cited comments: each is a customer who reported it."""
+    return len({records[ref].feedback_item_id for ref in refs if ref in records})
+
+
+_PRIORITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
 def validate_and_merge(
-    proposed: list[ProposedItem], records: dict[str, EvidenceRecord]
+    proposed: list[ProposedItem], records: dict[str, EvidenceRecord], *,
+    policy: PriorityPolicy | None = None, total_comments: int | None = None,
 ) -> tuple[list[GeneratedItem], dict]:
+    """``total_comments``: the generation's feedback comments, the base of each item's reach
+    (default: every comment in ``records``). Items come back in impact order."""
     report = {"dropped_no_citation": 0, "flagged_conflicting_entities": 0, "invalid_ids_stripped": 0, "vocab_fixes": 0, "merged_pairs": [], "capped_dropped": 0}
 
     cited: list[ProposedItem] = []
@@ -175,20 +186,21 @@ def validate_and_merge(
         merged[index] = merge_proposals([existing, item], base)
         report["merged_pairs"].append({"kept": existing.title, "merged": item.title})
 
-    # Rank every distinct, cited proposal; priority controls ordering and urgency.
+    # Rank every distinct, cited proposal by reach x severity; priority controls ordering and urgency.
+    total = total_comments if total_comments is not None else len(records)
     distinct = [dedupe_evidence([records[ref] for ref in item.evidence_refs]) for item in merged]
-    scored = sorted(
-        (
-            (item, evidence, duplicates, score_item(item.severity, item.category, item.type, evidence))
-            for item, (evidence, duplicates) in zip(merged, distinct)
-        ),
-        key=lambda entry: entry[3].score,
-        reverse=True,
-    )
-    priorities = prioritize([score for *_, score in scored])
+    scored = [
+        (item, evidence, duplicates, score_item(
+            item.severity, item.category, item.type, evidence,
+            customers=customer_count(item.evidence_refs, records), total_comments=total,
+        ))
+        for item, (evidence, duplicates) in zip(merged, distinct)
+    ]
+    priorities = prioritize([score for *_, score in scored], policy)
+    ranked = sorted(zip(scored, priorities), key=lambda pair: (_PRIORITY_RANK[pair[1][0]], -pair[0][3].score))
 
     items: list[GeneratedItem] = []
-    for (item, evidence, duplicates, _), (priority, breakdown) in zip(scored, priorities):
+    for (item, evidence, duplicates, _), (priority, breakdown) in ranked:
         items.append(
             GeneratedItem(
                 title=item.title,

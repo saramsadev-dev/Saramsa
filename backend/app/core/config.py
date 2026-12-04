@@ -162,6 +162,23 @@ class Settings(BaseSettings):
     # call thinking. The output ceiling stops one runaway answer (a draft is a few hundred tokens).
     work_item_reasoning_effort: str = "low"
     work_item_max_output_tokens: int = Field(6000, ge=256)
+    # Near-duplicate drafts found by code across the whole generation are confirmed by the model
+    # before they merge: at most this many calls per generation (8 candidate groups each); 0 turns
+    # the confirmation, and so the merging, off.
+    work_item_condense_max_calls: int = Field(10, ge=0, le=50)
+    # Priority is reach x severity. Critical needs a bug or improvement of critical or major
+    # severity that at least max(critical_min_customers, critical_min_reach x the generation's
+    # feedback comments) customers report, and at most critical_max_share of the drafts are
+    # Critical; High needs max(high_min_customers, high_min_reach x comments) customers, and
+    # critical + high are at most high_max_share of the drafts. A critical-severity safety issue
+    # (data loss, money, billing, crash, security) with safety_min_customers reports is at least High.
+    work_item_critical_min_customers: int = Field(8, ge=1)
+    work_item_critical_min_reach: float = Field(0.01, ge=0, le=1)
+    work_item_high_min_customers: int = Field(3, ge=1)
+    work_item_high_min_reach: float = Field(0.004, ge=0, le=1)
+    work_item_critical_max_share: float = Field(0.10, gt=0, le=1)
+    work_item_high_max_share: float = Field(0.30, gt=0, le=1)
+    work_item_safety_min_customers: int = Field(2, ge=1)
     analysis_classify_timeout_seconds: float = Field(
         60.0, validation_alias=AliasChoices("ANALYSIS_CLASSIFY_TIMEOUT_SECONDS", "LLM_ASPECT_REQUEST_TIMEOUT")
     )

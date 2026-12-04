@@ -139,7 +139,7 @@ describe('UserStoriesTab', () => {
     expect(document.querySelector('[data-destination]')).toHaveTextContent('WEB in Jira');
     // Bulk actions only show once something is ticked.
     expect(document.querySelector('[data-bulk-actions]')).toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Select all' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('checkbox', { name: 'Select all 2 drafts' })).toHaveAttribute('aria-checked', 'false');
     for (const box of screen.getAllByRole('checkbox')) expect(box).toHaveAttribute('aria-checked', 'false');
     // Numeric priority badge with the word in the tooltip, and the type badge.
     const row = screen.getByRole('option', { name: /Fix refunds/ });
@@ -186,7 +186,7 @@ describe('UserStoriesTab', () => {
       skipped: 0,
     });
     renderTab();
-    await user.click(await screen.findByRole('checkbox', { name: 'Select all' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all 2 drafts' }));
     expect(screen.getByText('2 selected')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Push 2 to Jira' }));
     const dialog = await screen.findByRole('dialog');
@@ -232,7 +232,7 @@ describe('UserStoriesTab', () => {
     const user = userEvent.setup();
     api.bulkDeleteWorkItems.mockResolvedValue({ deleted: ['a', 'b'], notFound: [] });
     renderTab();
-    await user.click(await screen.findByRole('checkbox', { name: 'Select all' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all 2 drafts' }));
     await user.click(screen.getByRole('button', { name: 'Delete selected' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete 2 user stories?' });
     expect(dialog).toHaveTextContent('This cannot be undone.');
@@ -376,6 +376,96 @@ describe('UserStoriesTab', () => {
     api.listUserStories.mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 });
     renderTab();
     expect(await screen.findByRole('button', { name: 'Generate user stories' })).toBeInTheDocument();
+  });
+
+  test('every row shows how many customers it reaches, from the API or the evidence', async () => {
+    api.listAllWorkItems.mockResolvedValue([
+      wi({ id: 'a', title: 'Fix refunds', priority: 'critical', customerCount: 12 }),
+      wi({ id: 'b', title: 'Add dark mode', priority: 'low', customerCount: 1 }),
+      // An older response without customerCount: distinct ids across quotes and their copies.
+      wi({
+        id: 'c',
+        title: 'Faster search',
+        priority: 'medium',
+        evidence: [
+          { feedbackItemId: 'f1', quote: 'q', attributes: {}, duplicates: 2, duplicateIds: ['f2', 'f3'] },
+          { feedbackItemId: 'f2', quote: 'q', attributes: {} },
+        ],
+      }),
+    ]);
+    renderTab();
+    const row = (name: RegExp) => screen.findByRole('option', { name });
+    expect(within(await row(/Fix refunds/)).getByText('12 customers')).toBeInTheDocument();
+    expect(within(await row(/Add dark mode/)).getByText('1 customer')).toBeInTheDocument();
+    expect(within(await row(/Faster search/)).getByText('3 customers')).toBeInTheDocument();
+  });
+
+  test('rows are ordered by impact whatever the API order', async () => {
+    api.listAllWorkItems.mockResolvedValue([
+      wi({ id: 'low', title: 'Low but loud', priority: 'low', impactScore: 90, customerCount: 40 }),
+      wi({ id: 'h1', title: 'High small', priority: 'high', impactScore: 2, customerCount: 2 }),
+      wi({ id: 'h2', title: 'High big', priority: 'high', impactScore: 8, customerCount: 2 }),
+      wi({ id: 'h3', title: 'High tie more customers', priority: 'high', impactScore: 2, customerCount: 5 }),
+      wi({ id: 'crit', title: 'Critical', priority: 'critical', impactScore: 1, customerCount: 1 }),
+    ]);
+    renderTab();
+    await screen.findByRole('option', { name: /Critical/ });
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-wi'))).toEqual(['crit', 'h2', 'h3', 'h1', 'low']);
+  });
+
+  test('a long list shows the top 25 and collapses the rest behind a toggle; counts and Select all cover every draft', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 30 }, (_, i) =>
+      wi({ id: `d${i}`, title: `Draft ${String(i).padStart(2, '0')}`, priority: 'medium', impactScore: 100 - i, customerCount: 1 }),
+    );
+    // The API order is reversed; the list still puts the highest impact first.
+    api.listAllWorkItems.mockResolvedValue([...many].reverse());
+    renderTab();
+    await screen.findByRole('option', { name: /Draft 00/ });
+    expect(screen.getAllByRole('option')).toHaveLength(25);
+    expect(screen.queryByRole('option', { name: /Draft 25/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /Draft 24/ })).toBeInTheDocument();
+
+    // Counts are of every draft, not only the rows shown.
+    expect(screen.getByRole('tab', { name: /To send 30/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /User stories/ })).toHaveTextContent('30 draft');
+
+    const toggle = screen.getByRole('button', { name: 'Show 5 more lower-impact drafts' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const region = document.getElementById(toggle.getAttribute('aria-controls')!);
+    expect(region).not.toBeNull();
+    expect(region).not.toBeVisible();
+
+    // Select all ticks every draft in the tab, the collapsed ones included, and says so.
+    await user.click(screen.getByRole('checkbox', { name: 'Select all 30 drafts' }));
+    expect(screen.getByRole('toolbar', { name: 'Selected user stories' })).toHaveTextContent('30 selected (5 not shown)');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveTextContent('Show fewer');
+    expect(toggle).toHaveFocus();
+    expect(screen.getAllByRole('option')).toHaveLength(30);
+    expect(within(region!).getAllByRole('option')).toHaveLength(5);
+    expect(screen.getByRole('option', { name: /Draft 29/ })).toBeInTheDocument();
+    expect(screen.getByRole('toolbar', { name: 'Selected user stories' })).toHaveTextContent(/^30 selected/);
+    expect(screen.getByRole('toolbar', { name: 'Selected user stories' })).not.toHaveTextContent('not shown');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('option')).toHaveLength(25);
+  });
+
+  test('moving past the top rows with the keyboard expands the list', async () => {
+    const user = userEvent.setup();
+    api.listAllWorkItems.mockResolvedValue(
+      Array.from({ length: 27 }, (_, i) => wi({ id: `d${i}`, title: `Story ${String(i).padStart(2, '0')}`, priority: 'medium', impactScore: 100 - i })),
+    );
+    renderTab();
+    await screen.findByRole('option', { name: /Story 00/ });
+    await waitFor(() => expect(screen.getByRole('option', { name: /Story 00/ })).toHaveAttribute('aria-selected', 'true'));
+    for (let i = 0; i < 25; i++) await user.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('option', { name: /Story 25/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('viewers see stories read-only', async () => {

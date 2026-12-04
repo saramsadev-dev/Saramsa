@@ -74,6 +74,11 @@ class PriorityBreakdown:
     score: float
     floors_caps_applied: list[str]
     explanation: str
+    #: Reach: distinct feedback comments citing the item (copies included), its share of the
+    #: generation's feedback comments, and that total.
+    customer_count: int = 0
+    reach: float = 0.0
+    total_comments: int = 0
 
 
 @dataclass(frozen=True)

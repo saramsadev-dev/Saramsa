@@ -197,11 +197,17 @@ def test_generation_creates_a_user_story_with_work_items_grounded_in_the_runs_co
     assert breakdown["nEvidence"] == 3
     assert breakdown["paidShare"] == round(1 / 3, 4)
     assert breakdown["lowRatingShare"] == round(1 / 3, 4)
-    # major (4) x volume 1 + log2(4)/2 = 2 x segments 1 + 0.5/3 + 0.3/3 = 10.13 → high: under the
-    # 12 a Critical needs, so this run of major issues has none.
-    assert breakdown["score"] == 10.1333
+    # Reach x severity: major (2.5) x 3 customers x segments 1 + 0.5/3 + 0.3/3 = 9.5 → high: 3 of the
+    # run's 6 comments reach the High bar (3), not the 8 customers a Critical needs.
+    assert breakdown["score"] == 9.5
+    assert breakdown["customerCount"] == 3 and breakdown["totalComments"] == 6 and breakdown["reach"] == 0.5
     assert delivery["priority"] == "high"
+    assert "3 customers cited this (50.0% of the 6 feedback comments" in breakdown["explanation"]
     assert "Ranked 1 of 4 in this generation" in breakdown["explanation"]
+    # Reach and rank are on the item itself, and the list comes in impact order.
+    assert delivery["customerCount"] == 3 and delivery["impactScore"] == 9.5 and delivery["impactRank"] == 1
+    assert page["items"][0]["id"] == delivery["id"]
+    assert [i["impactRank"] for i in page["items"]] == [1, 2, 3, 4]
     unmapped = items[None]
     assert [e["quote"] for e in unmapped["evidence"]] == [FEEDBACK[4]]
     assert unmapped["tags"] == ["reliability"]

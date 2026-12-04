@@ -8,9 +8,12 @@ The model decides *what* and *how bad* (reading real comments); code decides *ho
 2. Analyst (``work_items`` prompt): one call per batch of feature comments,
    in parallel. The model cites comments by short id (``C12``) and never quotes them itself.
 3. Semantic merge: one call groups same-root-cause drafts; code merges them.
-4. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, collapse each item's
-   near-identical evidence (``dedupe``), score each item, then prioritize the resulting
-   items against each other (Critical and High are rationed per generation).
+4. Condense (``condense``): across the whole final set, code finds groups of near-duplicate drafts
+   and the model confirms them (a bounded number of calls); confirmed groups become one draft.
+5. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, collapse each item's
+   near-identical evidence (``dedupe``), score each item by reach x severity, then prioritize
+   the resulting items against each other (``priority``: reach thresholds; Critical and High are
+   rationed per generation).
 """
 
 from __future__ import annotations
@@ -28,9 +31,11 @@ from app.core import log_context
 from app.features.analysis import ExtractionInfo
 from app.features.work_items.generation import analyst
 from app.features.work_items.generation.analyst import JsonLlm
+from app.features.work_items.generation.condense import condense
 from app.features.work_items.generation.evidence_review import review_evidence
 from app.features.work_items.generation.guardrails import conflicting_entities, compute_segments, validate_and_merge
 from app.features.work_items.generation.merge import consolidate_matching_titles, semantic_merge
+from app.features.work_items.generation.priority import PriorityPolicy
 from app.features.work_items.generation.schemas import UNMAPPED_KEY, EvidenceRecord, PipelineResult, ProposedItem, Theme
 from app.infrastructure.llm import CircuitOpenError, UsageContext, complete
 
@@ -224,9 +229,12 @@ def generate(
     max_records_per_feature: int | None = None,
     max_unmapped_records: int | None = None,
     max_coverage_records: int | None = None,
+    condense_max_calls: int = 0,
+    priority_policy: PriorityPolicy | None = None,
 ) -> PipelineResult:
     """Draft work items. The ``max_*`` limits bound the model calls on large uploads (``None``:
-    every comment is read, which costs one call per batch of comments)."""
+    every comment is read, which costs one call per batch of comments); ``condense_max_calls``
+    bounds the calls confirming near-duplicate drafts (0: none are merged at that stage)."""
     extractions = list(extractions)
     records, themes = build_themes(
         extractions, features,
@@ -325,7 +333,9 @@ def generate(
                 originals[item.title.casefold()].append(item)
     proposed, final_merges = consolidate_matching_titles(proposed, merge_llm, records)
     semantic_merges.extend(final_merges)
-    items, report = validate_and_merge(proposed, records)
+    proposed, condensed = condense(proposed, records, llm=merge_llm, max_calls=condense_max_calls)
+    semantic_merges.extend(condensed.pop("merges"))
+    items, report = validate_and_merge(proposed, records, policy=priority_policy)
     report["invalid_ids_stripped"] += invalid_ids
     report["dropped_no_citation"] += uncited
     report.update(
@@ -337,5 +347,6 @@ def generate(
         proposed=len(proposed),
         semantic_merges=semantic_merges,
         evidence_review=evidence_review,
+        condense=condensed,
     )
     return PipelineResult(items=items, report=report)

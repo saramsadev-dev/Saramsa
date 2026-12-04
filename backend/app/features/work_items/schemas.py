@@ -46,6 +46,8 @@ class GenerationReport(ApiModel):
     merged_pairs: list[dict] = Field(default_factory=list)
     semantic_merges: list[dict] = Field(default_factory=list)
     evidence_review: dict[str, int] = Field(default_factory=dict)
+    #: The near-duplicate pass: candidate groups, confirmation calls, drafts before and after.
+    condense: dict = Field(default_factory=dict)
     llm_calls: int = 0
 
 
@@ -97,6 +99,11 @@ class PriorityBreakdown(ApiModel):
     score: float
     floors_caps_applied: list[str]
     explanation: str
+    #: Reach (generations before reach-based priority have none): distinct feedback comments
+    #: citing the item, their share of the generation's comments, and that total.
+    customer_count: int | None = None
+    reach: float | None = None
+    total_comments: int | None = None
 
 
 class ExternalRefOut(ApiModel):
@@ -124,6 +131,14 @@ class WorkItemOut(ApiModel):
     evidence: list[Evidence]
     affected_segments: Segments
     priority_breakdown: PriorityBreakdown | None
+    #: Distinct customer comments citing it: its evidence quotes plus their folded-in copies.
+    customer_count: int = 0
+    #: Sortable impact (reach x severity, ``priority_breakdown.score``; 0 when unknown).
+    impact_score: float = 0.0
+    #: 1-based rank by impact (priority, then impact score) within its generation, in list and
+    #: detail responses (None in the responses of actions, and for a merged item). The list's
+    #: default order is this order.
+    impact_rank: int | None = None
     #: Effective status: a snooze that has run out reads as ``pending``.
     status: ReviewStatus
     snoozed_until: datetime | None

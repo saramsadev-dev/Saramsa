@@ -199,6 +199,38 @@ def test_filters_by_feature_and_priority_order(wi):
     assert priorities == sorted(priorities, key=ranks.__getitem__)
 
 
+def test_the_list_is_in_impact_order_and_items_carry_reach_and_rank(wi, db):
+    wi.generated()
+    a, b, c, d = _ids(wi.items())
+    # Same priority for all, different impact scores and evidence; one item from before reach
+    # existed (no score, evidence with a duplicates count but no duplicate ids).
+    scores = {a: 3.0, b: 40.0, c: 12.5}
+    for item_id, score in scores.items():
+        db.execute(text("UPDATE work_items SET priority = 'high', priority_breakdown = jsonb_set(priority_breakdown, '{score}', to_jsonb(CAST(:s AS float))) WHERE id = :id"),
+                   {"s": score, "id": item_id})
+    db.execute(text("UPDATE work_items SET priority = 'high', priority_breakdown = '{}'::jsonb, evidence = CAST(:e AS jsonb) WHERE id = :id"),
+               {"id": d, "e": '[{"feedback_item_id": "00000000-0000-0000-0000-000000000001", "quote": "q", "duplicates": 2},'
+                              ' {"feedback_item_id": "00000000-0000-0000-0000-000000000002", "quote": "r",'
+                              ' "duplicate_ids": ["00000000-0000-0000-0000-000000000003"]}]'})
+    db.commit()
+
+    page = wi.items()
+    assert _ids(page) == [b, c, a, d]  # priority, then impact score (highest first); none last
+    assert [i["impactRank"] for i in page["items"]] == [1, 2, 3, 4]
+    assert [i["impactScore"] for i in page["items"]] == [40.0, 12.5, 3.0, 0.0]
+    assert page["items"][3]["customerCount"] == 5  # 2 quotes + 1 listed copy + 2 counted copies
+    assert all(i["customerCount"] >= 1 for i in page["items"])
+
+    # The detail carries the same rank; a priority edit moves an item in the order.
+    assert wi.item(c).json()["impactRank"] == 2
+    assert wi.client.patch(f"{wi.url}/work-items/{a}", headers=wi.headers(), json={"priority": "critical"}).status_code == 200
+    assert _ids(wi.items()) == [a, b, c, d]
+    assert wi.item(a).json()["impactRank"] == 1
+    # The second page continues the order and the ranks.
+    second = wi.items(limit=2, offset=2)
+    assert _ids(second) == [c, d] and [i["impactRank"] for i in second["items"]] == [3, 4]
+
+
 def test_filters_by_analysis_run_across_its_generations(wi):
     first = wi.generated()
     run_items = wi.items(analysisRunId=wi.run["id"])

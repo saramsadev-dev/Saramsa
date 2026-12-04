@@ -12,6 +12,10 @@ from app.features.work_items.models import UserStory, WorkItem, WorkItemQualityR
 _PRIORITY_RANK = case(
     (WorkItem.priority == "critical", 0), (WorkItem.priority == "high", 1), (WorkItem.priority == "medium", 2), else_=3
 )
+#: The impact score generation stored (``priority_breakdown.score``); null for items without one.
+IMPACT_SCORE = WorkItem.priority_breakdown["score"].as_float()
+#: Impact order: priority, then impact score (highest first), then creation.
+IMPACT_ORDER = (_PRIORITY_RANK, IMPACT_SCORE.desc().nulls_last(), WorkItem.created_at, WorkItem.id)
 
 
 def add(session: Session, obj) -> None:
@@ -137,9 +141,21 @@ def list_items(
         where.append(WorkItem.priority == priority)
     total = session.scalar(select(func.count()).select_from(WorkItem).where(*where)) or 0
     rows = session.scalars(
-        select(WorkItem).where(*where).order_by(_PRIORITY_RANK, WorkItem.created_at, WorkItem.id).limit(limit).offset(offset)
+        select(WorkItem).where(*where).order_by(*IMPACT_ORDER).limit(limit).offset(offset)
     ).all()
     return list(rows), total
+
+
+def impact_ranks(session: Session, story_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Each item's 1-based rank by impact within its generation (user story), merged items left
+    out (they have no rank)."""
+    if not story_ids:
+        return {}
+    rank = func.row_number().over(partition_by=WorkItem.user_story_id, order_by=IMPACT_ORDER)
+    rows = session.execute(
+        select(WorkItem.id, rank).where(WorkItem.user_story_id.in_(set(story_ids)), WorkItem.status != "merged")
+    ).all()
+    return dict(rows)
 
 
 def status_counts(session: Session, project_id: uuid.UUID, *, now: datetime, week_start: datetime) -> dict[str, int]:
