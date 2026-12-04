@@ -46,6 +46,7 @@ from app.features.work_items import repository as repo
 from app.features.work_items import rewrite as rewriting
 from app.features.work_items.generation.dedupe import cluster_evidence
 from app.features.work_items.generation.pipeline import GenerationFailed, JsonModel, generate
+from app.features.work_items.generation.priority import PriorityPolicy
 from app.features.work_items.generation.schemas import UNMAPPED_KEY, EvidenceRecord, GeneratedItem
 from app.features.work_items.models import ACTIVE_STORY_STATUSES, UserStory, WorkItem, WorkItemQualityRule
 from app.features.work_items.schemas import (
@@ -114,7 +115,28 @@ def _status(item: WorkItem, now: datetime) -> str:
     return item.status
 
 
-def _item_out(item: WorkItem, now: datetime | None = None) -> WorkItemOut:
+def customer_count(evidence: list[dict]) -> int:
+    """Distinct customer comments in stored evidence: each quote's feedback item and the copies
+    folded into it (evidence stored before ``duplicate_ids`` existed counts its ``duplicates``)."""
+    ids: set[str] = set()
+    uncounted = 0
+    for entry in evidence or []:
+        ids.add(str(entry.get("feedback_item_id")))
+        copies = [str(i) for i in entry.get("duplicate_ids") or []]
+        ids.update(copies)
+        if not copies:
+            uncounted += int(entry.get("duplicates") or 0)
+    return len(ids) + uncounted
+
+
+def _impact_score(item: WorkItem) -> float:
+    try:
+        return float((item.priority_breakdown or {}).get("score") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _item_out(item: WorkItem, now: datetime | None = None, ranks: dict[uuid.UUID, int] | None = None) -> WorkItemOut:
     external = None
     if item.external_id:
         external = ExternalRefOut(provider=item.external_provider or "", id=item.external_id, key=item.external_key, url=item.external_url)
@@ -124,7 +146,9 @@ def _item_out(item: WorkItem, now: datetime | None = None) -> WorkItemOut:
         business_value=item.business_value, effort=item.effort, type=item.type, priority=item.priority,
         severity=item.severity, category=item.category, feature_key=item.feature_key, tags=list(item.tags or []),
         evidence=item.evidence or [], affected_segments=item.affected_segments or {},
-        priority_breakdown=item.priority_breakdown or None, status=_status(item, now or utcnow()),
+        priority_breakdown=item.priority_breakdown or None, customer_count=customer_count(item.evidence or []),
+        impact_score=_impact_score(item), impact_rank=(ranks or {}).get(item.id),
+        status=_status(item, now or utcnow()),
         snoozed_until=item.snoozed_until, dismiss_reason=item.dismiss_reason, merged_into_id=item.merged_into_id,
         status_changed_at=item.status_changed_at, status_changed_by_id=item.status_changed_by_id,
         push_status=item.push_status, push_error=item.push_error, pushed_at=item.pushed_at, external=external,
@@ -372,9 +396,23 @@ def _generate(session: Session, story: UserStory) -> tuple[list[GeneratedItem], 
         max_records_per_feature=settings.work_item_max_records_per_feature,
         max_unmapped_records=settings.work_item_max_unmapped_records,
         max_coverage_records=settings.work_item_max_coverage_records,
+        condense_max_calls=settings.work_item_condense_max_calls,
+        priority_policy=priority_policy(settings),
     )
     names = {f["key"]: f.get("name") or f["key"] for f in features}
     return result.items, {**result.report, "llm_calls": model.calls}, names
+
+
+def priority_policy(settings) -> PriorityPolicy:
+    return PriorityPolicy(
+        critical_min_customers=settings.work_item_critical_min_customers,
+        critical_min_reach=settings.work_item_critical_min_reach,
+        high_min_customers=settings.work_item_high_min_customers,
+        high_min_reach=settings.work_item_high_min_reach,
+        critical_max_share=settings.work_item_critical_max_share,
+        high_max_share=settings.work_item_high_max_share,
+        safety_min_customers=settings.work_item_safety_min_customers,
+    )
 
 
 def _work_item(story: UserStory, item: GeneratedItem, feature_names: dict[str, str]) -> WorkItem:
@@ -425,14 +463,15 @@ def list_items(
         session, ctx.id, now=now, status=status, feature_key=feature_key, user_story_id=user_story_id,
         priority=priority, limit=limit, offset=offset, analysis_run_id=analysis_run_id,
     )
-    return {"items": [_item_out(i, now) for i in rows], "total": total, "limit": limit, "offset": offset}
+    ranks = repo.impact_ranks(session, {i.user_story_id for i in rows})
+    return {"items": [_item_out(i, now, ranks) for i in rows], "total": total, "limit": limit, "offset": offset}
 
 
 def get_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID) -> WorkItemOut:
     item = repo.get_item(session, ctx.id, item_id)
     if item is None:
         raise NotFound("Work item not found")
-    return _item_out(item)
+    return _item_out(item, ranks=repo.impact_ranks(session, [item.user_story_id]))
 
 
 def update_item(session: Session, ctx: ProjectContext, item_id: uuid.UUID, body: WorkItemUpdate) -> WorkItemOut:
