@@ -150,6 +150,18 @@ class Settings(BaseSettings):
     analysis_reasoning_effort: str = Field(
         "low", validation_alias=AliasChoices("ANALYSIS_REASONING_EFFORT", "LLM_ASPECT_REASONING")
     )
+    # User-story (work-item) generation is bounded so a large upload finishes in minutes, not hours:
+    # each feature, and the unmatched group, is read from a representative sample of its comments
+    # (complaints and specific comments first, exact duplicates once), and the sweep for requests
+    # missed by the first pass reads at most work_item_max_coverage_records comments. Every comment
+    # still counts in Insights; the sample only bounds the model calls that draft work items.
+    work_item_max_records_per_feature: int = Field(36, ge=1)
+    work_item_max_unmapped_records: int = Field(15, ge=1)
+    work_item_max_coverage_records: int = Field(60, ge=0)
+    # Drafting needs little deliberation; "low" keeps reasoning models from spending most of a
+    # call thinking. The output ceiling stops one runaway answer (a draft is a few hundred tokens).
+    work_item_reasoning_effort: str = "low"
+    work_item_max_output_tokens: int = Field(6000, ge=256)
     analysis_classify_timeout_seconds: float = Field(
         60.0, validation_alias=AliasChoices("ANALYSIS_CLASSIFY_TIMEOUT_SECONDS", "LLM_ASPECT_REQUEST_TIMEOUT")
     )

@@ -45,6 +45,7 @@ def complete(
     json_mode: bool = False,
     reasoning_effort: str | None = None,
     timeout: float | None = None,
+    max_output_tokens: int | None = None,
 ) -> CompletionResult:
     """Run one chat completion and report its usage.
 
@@ -68,6 +69,10 @@ def complete(
         kwargs["response_format"] = {"type": "json_object"}
     if reasoning_effort:
         kwargs["reasoning_effort"] = reasoning_effort
+    if max_output_tokens:
+        # Output and reasoning tokens together; a reply cut off at the ceiling is not valid JSON,
+        # which callers treat as a failed call.
+        kwargs["max_completion_tokens"] = max_output_tokens
 
     client = get_client().with_options(timeout=timeout or settings.llm_request_timeout_seconds)
     started = time.perf_counter()
@@ -135,6 +140,7 @@ async def acomplete(
     json_mode: bool = False,
     reasoning_effort: str | None = None,
     timeout: float | None = None,
+    max_output_tokens: int | None = None,
 ) -> CompletionResult:
     """``complete`` for async code. Runs the sync client in a worker thread, so the
     call never depends on the caller's event loop lifecycle."""
@@ -145,4 +151,5 @@ async def acomplete(
         json_mode=json_mode,
         reasoning_effort=reasoning_effort,
         timeout=timeout,
+        max_output_tokens=max_output_tokens,
     )

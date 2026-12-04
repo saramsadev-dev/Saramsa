@@ -49,11 +49,13 @@ class GenerationFailed(Exception):
 
 class JsonModel:
     """Model calls answering a JSON object, counted across threads. A reply that isn't JSON is
-    asked for once more."""
+    asked for once more. ``reasoning_effort`` and ``max_output_tokens`` bound each call."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, reasoning_effort: str | None = None, max_output_tokens: int | None = None) -> None:
         self.calls = 0
         self._lock = threading.Lock()
+        self.reasoning_effort = reasoning_effort or None
+        self.max_output_tokens = max_output_tokens
 
     def bind(self, context: UsageContext) -> JsonLlm:
         def call(prompt: str) -> dict:
@@ -63,6 +65,7 @@ class JsonModel:
                 text = complete(
                     prompt if attempt == 0 else prompt + "\n\nReturn ONLY valid JSON, no prose.",
                     context=context, json_mode=True,
+                    reasoning_effort=self.reasoning_effort, max_output_tokens=self.max_output_tokens,
                 ).text
                 try:
                     parsed = json.loads(_FENCE.sub("", text.strip()))
@@ -75,7 +78,39 @@ class JsonModel:
         return call
 
 
-def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]) -> tuple[dict[str, EvidenceRecord], list[Theme]]:
+#: Comments most likely to hold a request come first when a feature is sampled.
+_SENTIMENT_ORDER = {"negative": 0, "mixed": 1, "neutral": 2, "none": 3, "positive": 4}
+_SPACES = re.compile(r"\s+")
+
+
+def _normalized(text: str) -> str:
+    return _SPACES.sub(" ", text).strip().casefold()
+
+
+def representative_refs(
+    refs: Sequence[str], records: dict[str, EvidenceRecord], sentiments: dict[str, str], limit: int | None,
+) -> list[str]:
+    """At most ``limit`` of ``refs``: one per distinct text, complaints and mixed comments first,
+    then the more specific (longer, up to 400 characters); ``limit=None`` keeps every ref in order."""
+    if limit is None or len(refs) <= limit:
+        return list(refs)
+    seen: set[str] = set()
+    distinct = []
+    for position, ref in enumerate(refs):
+        key = _normalized(records[ref].text)
+        if key in seen:
+            continue
+        seen.add(key)
+        distinct.append((_SENTIMENT_ORDER.get(sentiments.get(ref, ""), 2), -min(len(records[ref].text), 400), position, ref))
+    distinct.sort()
+    chosen = {ref for *_, ref in distinct[:limit]}
+    return [ref for ref in refs if ref in chosen]  # original order, so batches read naturally
+
+
+def build_themes(
+    extractions: Iterable[ExtractionInfo], features: Sequence[dict], *,
+    max_records_per_feature: int | None = None, max_unmapped_records: int | None = None,
+) -> tuple[dict[str, EvidenceRecord], list[Theme]]:
     themes = {f["key"]: Theme(key=f["key"], label=f.get("name") or f["key"], description=f.get("description") or "") for f in features}
     unmapped = Theme(key=UNMAPPED_KEY, label="Not about a known feature", description="Comments the analysis matched to no product feature.")
     records: dict[str, EvidenceRecord] = {}
@@ -100,10 +135,12 @@ def build_themes(extractions: Iterable[ExtractionInfo], features: Sequence[dict]
             theme.refs.append(ref)
     ordered = []
     for theme in [*themes.values(), unmapped]:
-        batch_size = UNMAPPED_BATCH_SIZE if theme.key == UNMAPPED_KEY else FEATURE_BATCH_SIZE
+        is_unmapped = theme.key == UNMAPPED_KEY
+        batch_size = UNMAPPED_BATCH_SIZE if is_unmapped else FEATURE_BATCH_SIZE
+        limit = max_unmapped_records if is_unmapped else max_records_per_feature
         batch = Theme(theme.key, theme.label, theme.description)
         chars = 0
-        for ref in theme.refs:
+        for ref in representative_refs(theme.refs, records, theme.sentiments_by_ref, limit):
             length = len(records[ref].text)
             if batch.refs and (len(batch.refs) >= batch_size or chars + length > BATCH_TEXT_CHARS):
                 ordered.append(batch)
@@ -184,8 +221,17 @@ def generate(
     analyst_llm: JsonLlm,
     merge_llm: JsonLlm,
     evidence_llm: JsonLlm | None = None,
+    max_records_per_feature: int | None = None,
+    max_unmapped_records: int | None = None,
+    max_coverage_records: int | None = None,
 ) -> PipelineResult:
-    records, themes = build_themes(extractions, features)
+    """Draft work items. The ``max_*`` limits bound the model calls on large uploads (``None``:
+    every comment is read, which costs one call per batch of comments)."""
+    extractions = list(extractions)
+    records, themes = build_themes(
+        extractions, features,
+        max_records_per_feature=max_records_per_feature, max_unmapped_records=max_unmapped_records,
+    )
     # Positively worded requests also reach the analyst.
     jobs = [(t, [records[r] for r in t.refs]) for t in themes]
 
@@ -229,7 +275,19 @@ def generate(
     evidence_review = review_evidence(proposed, records, verifier)
     surviving = [item for item in proposed if item.evidence_refs]
     names = {f["key"]: f.get("name") or f["key"] for f in features}
-    recovered, recovery_failures = _review_coverage(list(records.values()), surviving, names, template, analyst_llm)
+    coverage_pool = list(records.values())
+    if max_coverage_records is not None and len(coverage_pool) > max_coverage_records:
+        # Comments no draft cites yet come first: they are where a request is most likely missed.
+        cited = {ref for item in surviving for ref in item.evidence_refs}
+        sentiments = {ref: s for theme in themes for ref, s in theme.sentiments_by_ref.items()}
+        not_cited = [r.ref for r in coverage_pool if r.ref not in cited]
+        chosen = representative_refs(not_cited, records, sentiments, max_coverage_records)
+        if len(chosen) < max_coverage_records:
+            already = [r.ref for r in coverage_pool if r.ref in cited]
+            chosen += representative_refs(already, records, sentiments, max_coverage_records - len(chosen))
+        keep = set(chosen)
+        coverage_pool = [r for r in coverage_pool if r.ref in keep]
+    recovered, recovery_failures = _review_coverage(coverage_pool, surviving, names, template, analyst_llm)
     if recovered:
         # Run the verifier only on the newly recovered evidence. Exact-title proposals
         # cite a pre-existing action, so review against that action's actual scope.
@@ -272,6 +330,8 @@ def generate(
     report["dropped_no_citation"] += uncited
     report.update(
         comments=len(records),
+        comments_sampled=len({ref for theme, _ in jobs for ref in theme.refs}),
+        coverage_reviewed=len(coverage_pool),
         features_considered=len({theme.key for theme, _ in jobs}),
         analyst_failures=len(failures) + recovery_failures,
         proposed=len(proposed),
