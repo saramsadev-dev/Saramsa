@@ -44,7 +44,12 @@ def story_statuses_for_run(session: Session, project_id: uuid.UUID, run_id: uuid
 
 
 def lock_story(session: Session, story_id: uuid.UUID) -> UserStory | None:
-    return session.scalars(select(UserStory).where(UserStory.id == story_id).with_for_update()).first()
+    """Lock the story row and read it fresh: sessions keep objects after commit
+    (expire_on_commit=False), and another attempt may have changed the row meanwhile."""
+    return session.scalars(
+        select(UserStory).where(UserStory.id == story_id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).first()
 
 
 def list_stories(

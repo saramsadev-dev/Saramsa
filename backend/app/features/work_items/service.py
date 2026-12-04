@@ -34,6 +34,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import AppError, Conflict, NotFound, QuotaExceeded, UpstreamError, ValidationFailed
 from app.features.analysis import RunInfo, get_run, iter_extractions, record_user_story_generation
@@ -270,14 +271,30 @@ def bulk_delete_stories(session: Session, ctx: ProjectContext, body: IdsIn) -> B
 # --- The job ------------------------------------------------------------------------------------
 
 
+#: Key in ``UserStory.report`` naming the attempt that owns a running generation.
+ATTEMPT_KEY = "attempt"
+
+
+def _owns(story: UserStory | None, attempt: str) -> bool:
+    return story is not None and story.status == "running" and (story.report or {}).get(ATTEMPT_KEY) == attempt
+
+
 def execute_generation(session: Session, story_id: uuid.UUID) -> str | None:
     """Generate the story's work items unless it already finished; returns its final status
-    (None if it no longer exists)."""
+    (None if it no longer exists).
+
+    Every attempt claims the story with a fresh token and writes its result only while it still
+    owns it. A job runner can start a second attempt while the first is still running (a timeout
+    does not stop a sync thread, then the job is retried); the newer attempt takes over, and the
+    older one discards its result instead of replacing the newer one's work items or failing a
+    story that has completed."""
     story = repo.lock_story(session, story_id)
     if story is None or story.status not in ACTIVE_STORY_STATUSES:
         session.rollback()
         return story.status if story else None
+    attempt = uuid.uuid4().hex
     story.status, story.error = "running", None
+    story.report = {ATTEMPT_KEY: attempt}
     session.commit()
 
     try:
@@ -292,15 +309,26 @@ def execute_generation(session: Session, story_id: uuid.UUID) -> str | None:
             message = "Unexpected error while generating work items"
             logger.exception("Work-item generation crashed", extra={"user_story_id": str(story_id)})
         logger.warning("Work-item generation failed: %s", message, extra={"user_story_id": str(story_id)})
+        story = repo.lock_story(session, story_id)
+        if not _owns(story, attempt):
+            return _superseded(session, story, story_id)
         return _finish(session, story_id, "failed", error=message[:2000])
 
     story = repo.lock_story(session, story_id)
-    if story is None:  # deleted while generating
-        session.rollback()
-        return None
+    if not _owns(story, attempt):
+        return _superseded(session, story, story_id)
     repo.delete_story_items(session, story_id)
     repo.add_all(session, [_work_item(story, item, names) for item in items])
     return _finish(session, story_id, "completed", report=report)
+
+
+def _superseded(session: Session, story: UserStory | None, story_id: uuid.UUID) -> str | None:
+    """This attempt no longer owns the story (deleted, finished or taken over): keep what is there."""
+    session.rollback()
+    if story is not None:
+        logger.warning("Work-item generation attempt superseded; its result is discarded",
+                       extra={"user_story_id": str(story_id), "status": story.status})
+    return story.status if story is not None else None
 
 
 def _finish(session: Session, story_id: uuid.UUID, status: str, **values) -> str | None:
@@ -332,11 +360,18 @@ def _generate(session: Session, story: UserStory) -> tuple[list[GeneratedItem], 
     def context(task_type: str) -> UsageContext:
         return UsageContext(task_type=task_type, workspace_id=project.workspace_id, project_id=project.id, user_id=user_id)
 
-    model = JsonModel()
+    settings = get_settings()
+    model = JsonModel(
+        reasoning_effort=settings.work_item_reasoning_effort,
+        max_output_tokens=settings.work_item_max_output_tokens,
+    )
     result = generate(
         extractions, features, template=template,
         analyst_llm=model.bind(context(ANALYST_TASK)), merge_llm=model.bind(context(MERGE_TASK)),
         evidence_llm=model.bind(context(EVIDENCE_REVIEW_TASK)),
+        max_records_per_feature=settings.work_item_max_records_per_feature,
+        max_unmapped_records=settings.work_item_max_unmapped_records,
+        max_coverage_records=settings.work_item_max_coverage_records,
     )
     names = {f["key"]: f.get("name") or f["key"] for f in features}
     return result.items, {**result.report, "llm_calls": model.calls}, names
