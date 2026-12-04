@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store/store';
 import { getApiErrorMessage } from '@/lib/apiRequest';
@@ -15,7 +15,17 @@ import { generateUserStories, selectIsGeneratingWorkItems } from '@/store/featur
 import { fetchIntegrationAccounts } from '@/store/features/integrations/integrationsSlice';
 import { removeWorkItems, upsertWorkItems } from '@/store/features/userStories/userStoriesSlice';
 import type { ApiProject, DismissReason, UserStory, WorkItem, WorkItemUpdate } from '@/types/api';
-import { REMOVE_REASONS, bucketOf, commentCount, reasonLabel, splitBuckets, type Bucket } from './workItemBuckets';
+import {
+  REMOVE_REASONS,
+  TOP_ROWS_SHOWN,
+  bucketOf,
+  commentCount,
+  customerCountOf,
+  customersLabel,
+  reasonLabel,
+  splitBuckets,
+  type Bucket,
+} from './workItemBuckets';
 import { WorkItemDetail, actionBtn, chip, kbd, shortDate } from './WorkItemDetail';
 import { PriorityBadge } from './PriorityBadge';
 import { TypeBadge } from './TypeBadge';
@@ -362,6 +372,10 @@ export function UserStoriesTab({
   const [statsKey, setStatsKey] = useState(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  /** Lists showing every row, not only the top TOP_ROWS_SHOWN by impact. */
+  const [expanded, setExpanded] = useState<Partial<Record<Bucket, boolean>>>({});
+  const moreRegionId = useId();
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const focusTitle = useRef(false);
   const pendingOpen = useRef<string | null>(initialWorkItemId ?? null);
 
@@ -383,6 +397,14 @@ export function UserStoriesTab({
   const tickedItems = visible.filter((i) => ticked.has(i.id));
   const allState: 'on' | 'off' | 'mixed' =
     tickedItems.length === 0 ? 'off' : tickedItems.length === visible.length ? 'on' : 'mixed';
+  // The list shows its top rows by impact; the rest wait behind "Show N more" (still counted,
+  // selectable with Select all, and reachable with ↓, which expands the list).
+  const isExpanded = !!expanded[filter];
+  const shownRows = visible.slice(0, TOP_ROWS_SHOWN);
+  const collapsedRows = visible.slice(TOP_ROWS_SHOWN);
+  const tickedNotShown = isExpanded ? 0 : collapsedRows.filter((i) => ticked.has(i.id)).length;
+  /** What a row in this list is called: sent stories are tickets, the rest are drafts. */
+  const rowNoun = (n: number) => (filter === 'sent' ? (n === 1 ? 'user story' : 'user stories') : n === 1 ? 'draft' : 'drafts');
 
   /** Keep the Insights tab's copy of the run's stories in step (only items it already holds). */
   const syncSlice = useCallback(
@@ -431,6 +453,19 @@ export function UserStoriesTab({
     if (!visible.some((i) => i.id === selectedId)) setSelectedId(visible[0]?.id ?? null);
   }, [visible, selectedId]);
 
+  // Selecting a collapsed row (↓ past the top rows, a deep link, Fix) expands its list.
+  useEffect(() => {
+    if (!selectedId || expanded[filter]) return;
+    if (visible.findIndex((i) => i.id === selectedId) >= TOP_ROWS_SHOWN) setExpanded((prev) => ({ ...prev, [filter]: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, filter, visible]);
+
+  const toggleExpanded = () => {
+    setExpanded((prev) => ({ ...prev, [filter]: !prev[filter] }));
+    // Collapsing moves the button up the list: keep it (and the focus on it) in view.
+    if (isExpanded) requestAnimationFrame(() => moreBtnRef.current?.scrollIntoView({ block: 'nearest' }));
+  };
+
   useEffect(() => {
     listRef.current?.querySelector(`[data-wi="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' });
     if (focusTitle.current) {
@@ -456,6 +491,7 @@ export function UserStoriesTab({
     scopeChosenRef.current = true;
     setScope(next);
     setTicked(new Set());
+    setExpanded({});
     setFilter('todo');
     setSelectedId(null);
   };
@@ -761,6 +797,125 @@ export function UserStoriesTab({
   const empty = !list.loading && items.length === 0;
   const returnTo = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : undefined;
 
+  const renderRow = (item: WorkItem) => {
+    const on = item.id === selectedId;
+    const isTicked = ticked.has(item.id);
+    const feature = featureOf(item);
+    return (
+      <div
+        key={item.id}
+        data-wi={item.id}
+        role="option"
+        aria-selected={on}
+        onClick={() => select(item.id)}
+        className={`group relative flex cursor-pointer items-start gap-3 border-b border-l-2 border-b-border/40 py-3 pr-4 pl-[14px] transition-colors ${
+          on ? 'border-l-saramsa-brand bg-saramsa-brand/5' : 'border-l-transparent hover:bg-secondary/40'
+        }`}
+      >
+        {tickable && (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isTicked}
+            aria-label={`Select ${item.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleTick(item.id);
+            }}
+            className="mt-0.5 rounded focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none"
+          >
+            <Box state={isTicked ? 'on' : 'off'} />
+          </button>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className={`line-clamp-2 text-sm leading-snug ${on ? 'font-medium text-foreground' : 'text-foreground/85'}`}>
+            {item.title}
+          </div>
+          <div className="flex items-center gap-1.5 text-xs">
+            <PriorityBadge priority={item.priority} />
+            <TypeBadge type={item.type} />
+            <span
+              className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums"
+              title="Distinct customer comments behind this story"
+              data-customers
+            >
+              {customersLabel(customerCountOf(item))}
+            </span>
+            {feature && (
+              <>
+                <span aria-hidden="true" className="text-muted-foreground/60">
+                  ·
+                </span>
+                <span className="truncate text-muted-foreground">{feature}</span>
+              </>
+            )}
+            {filter === 'todo' && item.pushStatus === 'failed' ? (
+              <span className="ml-auto shrink-0 text-destructive" title={item.pushError ?? undefined}>
+                Send failed
+              </span>
+            ) : filter === 'todo' && item.status === 'approved' ? (
+              <span className="ml-auto shrink-0 font-medium text-saramsa-brand">Approved</span>
+            ) : null}
+            {filter === 'sent' && <span className={`ml-auto shrink-0 font-mono ${keyColor}`}>{externalKey(item)}</span>}
+            {filter === 'snoozed' && (
+              <span className="ml-auto shrink-0 text-muted-foreground">until {shortDate(item.snoozedUntil)}</span>
+            )}
+            {filter === 'removed' && (
+              <span className="ml-auto shrink-0 text-muted-foreground">{reasonLabel(item.dismissReason)}</span>
+            )}
+          </div>
+        </div>
+        {canEdit && (
+          <div
+            className="absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-popover/95 p-0.5 shadow-sm ring-1 ring-border/60 group-focus-within:flex group-hover:flex"
+            data-row-actions
+          >
+            {filter === 'todo' && (
+              <button
+                type="button"
+                aria-label={`Push ${item.title}`}
+                title={tool ? `Push to ${tool.name} (P)` : 'Push (link a work item tool first)'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  startPush([item]);
+                }}
+                className={iconBtn}
+              >
+                {Icon.send}
+              </button>
+            )}
+            {filter !== 'sent' && filter !== 'removed' && (
+              <button
+                type="button"
+                aria-label={`Edit ${item.title}`}
+                title="Edit"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  edit(item.id);
+                }}
+                className={iconBtn}
+              >
+                {Icon.edit}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={`Delete ${item.title}`}
+              title="Delete (D)"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeleting([item]);
+              }}
+              className={`${iconBtn} hover:text-destructive`}
+            >
+              {Icon.trash}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+};
+
   const pushLabel = !tool ? 'Configure & Push' : `Push to ${tool.name}`;
   const scopeLabel = scope === 'analysis' ? 'This analysis' : 'All analyses';
 
@@ -918,8 +1073,11 @@ export function UserStoriesTab({
                 type="button"
                 role="checkbox"
                 aria-checked={allState === 'mixed' ? 'mixed' : allState === 'on'}
-                aria-label="Select all"
-                title={allState === 'on' ? 'Untick all' : 'Tick all'}
+                aria-label={`Select all ${visible.length} ${rowNoun(visible.length)}`}
+                title={
+                  (allState === 'on' ? `Untick all ${visible.length}` : `Tick all ${visible.length}`) +
+                  (collapsedRows.length > 0 && !isExpanded ? `, including ${collapsedRows.length} not shown` : '')
+                }
                 onClick={toggleAll}
                 className="shrink-0 rounded focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none"
               >
@@ -965,109 +1123,29 @@ export function UserStoriesTab({
               </div>
             ) : (
               <>
-                {visible.map((item) => {
-                  const on = item.id === selectedId;
-                  const isTicked = ticked.has(item.id);
-                  return (
-                    <div
-                      key={item.id}
-                      data-wi={item.id}
-                      role="option"
-                      aria-selected={on}
-                      onClick={() => select(item.id)}
-                      className={`group relative flex cursor-pointer items-start gap-3 border-b border-l-2 border-b-border/40 py-3 pr-4 pl-[14px] transition-colors ${
-                        on ? 'border-l-saramsa-brand bg-saramsa-brand/5' : 'border-l-transparent hover:bg-secondary/40'
-                      }`}
-                    >
-                      {tickable && (
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={isTicked}
-                          aria-label={`Select ${item.title}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleTick(item.id);
-                          }}
-                          className="mt-0.5 rounded focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none"
-                        >
-                          <Box state={isTicked ? 'on' : 'off'} />
-                        </button>
-                      )}
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <div className={`line-clamp-2 text-sm leading-snug ${on ? 'font-medium text-foreground' : 'text-foreground/85'}`}>
-                          {item.title}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs">
-                          <PriorityBadge priority={item.priority} />
-                          <TypeBadge type={item.type} />
-                          <span className="ml-0.5 truncate text-muted-foreground">{featureOf(item)}</span>
-                          {filter === 'todo' && item.pushStatus === 'failed' ? (
-                            <span className="ml-auto shrink-0 text-destructive" title={item.pushError ?? undefined}>
-                              Send failed
-                            </span>
-                          ) : filter === 'todo' && item.status === 'approved' ? (
-                            <span className="ml-auto shrink-0 font-medium text-saramsa-brand">Approved</span>
-                          ) : null}
-                          {filter === 'sent' && <span className={`ml-auto shrink-0 font-mono ${keyColor}`}>{externalKey(item)}</span>}
-                          {filter === 'snoozed' && (
-                            <span className="ml-auto shrink-0 text-muted-foreground">until {shortDate(item.snoozedUntil)}</span>
-                          )}
-                          {filter === 'removed' && (
-                            <span className="ml-auto shrink-0 text-muted-foreground">{reasonLabel(item.dismissReason)}</span>
-                          )}
-                        </div>
-                      </div>
-                      {canEdit && (
-                        <div
-                          className="absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-popover/95 p-0.5 shadow-sm ring-1 ring-border/60 group-focus-within:flex group-hover:flex"
-                          data-row-actions
-                        >
-                          {filter === 'todo' && (
-                            <button
-                              type="button"
-                              aria-label={`Push ${item.title}`}
-                              title={tool ? `Push to ${tool.name} (P)` : 'Push (link a work item tool first)'}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                startPush([item]);
-                              }}
-                              className={iconBtn}
-                            >
-                              {Icon.send}
-                            </button>
-                          )}
-                          {filter !== 'sent' && filter !== 'removed' && (
-                            <button
-                              type="button"
-                              aria-label={`Edit ${item.title}`}
-                              title="Edit"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                edit(item.id);
-                              }}
-                              className={iconBtn}
-                            >
-                              {Icon.edit}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            aria-label={`Delete ${item.title}`}
-                            title="Delete (D)"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleting([item]);
-                            }}
-                            className={`${iconBtn} hover:text-destructive`}
-                          >
-                            {Icon.trash}
-                          </button>
-                        </div>
-                      )}
+                {shownRows.map(renderRow)}
+                {collapsedRows.length > 0 && (
+                  <>
+                    <div id={moreRegionId} role="group" aria-label={`Lower-impact ${rowNoun(2)}`} hidden={!isExpanded}>
+                      {isExpanded && collapsedRows.map(renderRow)}
                     </div>
-                  );
-                })}
+                    <div className="p-3 text-center">
+                      <button
+                        ref={moreBtnRef}
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={moreRegionId}
+                        onClick={toggleExpanded}
+                        className={`${actionBtn} h-8`}
+                        data-show-more
+                      >
+                        {isExpanded
+                          ? 'Show fewer'
+                          : `Show ${collapsedRows.length} more lower-impact ${rowNoun(collapsedRows.length)}`}
+                      </button>
+                    </div>
+                  </>
+                )}
                 {list.hasMore && (
                   <div className="p-3 text-center">
                     <button type="button" disabled={list.loadingMore} onClick={() => void list.loadMore()} className={`${actionBtn} h-8`}>
@@ -1087,7 +1165,10 @@ export function UserStoriesTab({
               aria-label="Selected user stories"
               className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border/60 bg-card px-3 py-2 text-[13px] shadow-[0_-6px_16px_-12px_rgba(0,0,0,.25)]"
             >
-              <span className="mr-1 shrink-0 font-medium whitespace-nowrap text-foreground">{tickedItems.length} selected</span>
+              <span className="mr-1 shrink-0 font-medium whitespace-nowrap text-foreground" data-selected-count>
+                {tickedItems.length} selected
+                {tickedNotShown > 0 && <span className="font-normal text-muted-foreground"> ({tickedNotShown} not shown)</span>}
+              </span>
               {filter === 'todo' && (
                 <>
                   <button

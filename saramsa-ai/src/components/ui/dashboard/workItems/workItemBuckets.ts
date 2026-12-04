@@ -23,22 +23,56 @@ export const priorityNumber = (priority: WorkItemPriority) => (PRIORITY_RANK[pri
 export const commentCount = (item: WorkItem) =>
   (item.evidence ?? []).reduce((n, e) => n + 1 + (e.duplicates ?? 0), 0);
 
-/** Priority first (critical → low), then the most-commented first; stable otherwise. */
-export function sortByPriority(items: WorkItem[]): WorkItem[] {
+/**
+ * How many distinct customer comments cite the item. The API sends `customerCount`; older responses
+ * don't, so count the distinct feedback ids behind the quotes and their folded-in copies (evidence
+ * saved before `duplicateIds` existed only has a `duplicates` count, which is added as is).
+ */
+export function customerCountOf(item: WorkItem): number {
+  if (typeof item.customerCount === 'number' && Number.isFinite(item.customerCount)) return item.customerCount;
+  const ids = new Set<string>();
+  let uncounted = 0;
+  for (const e of item.evidence ?? []) {
+    if (e.feedbackItemId) ids.add(e.feedbackItemId);
+    else uncounted += 1;
+    if (e.duplicateIds) e.duplicateIds.forEach((id) => id && ids.add(id));
+    else uncounted += e.duplicates ?? 0;
+  }
+  return ids.size + uncounted;
+}
+
+/** "12 customers" / "1 customer". */
+export const customersLabel = (count: number) => `${count} ${count === 1 ? 'customer' : 'customers'}`;
+
+/** The item's sortable impact (higher is more); the priority score on older responses, else 0. */
+export function impactScoreOf(item: WorkItem): number {
+  const score = typeof item.impactScore === 'number' ? item.impactScore : item.priorityBreakdown?.score;
+  return typeof score === 'number' && Number.isFinite(score) ? score : 0;
+}
+
+/**
+ * Impact order: priority (critical → low), then impact score, then customers (both highest first);
+ * stable otherwise, so ties keep the API's order.
+ */
+export function sortByImpact(items: WorkItem[]): WorkItem[] {
   return items
-    .map((item, index) => ({ item, index }))
+    .map((item, index) => ({ item, index, score: impactScoreOf(item), customers: customerCountOf(item) }))
     .sort(
       (a, b) =>
         (PRIORITY_RANK[a.item.priority] ?? 4) - (PRIORITY_RANK[b.item.priority] ?? 4) ||
-        commentCount(b.item) - commentCount(a.item) ||
+        b.score - a.score ||
+        b.customers - a.customers ||
         a.index - b.index,
     )
     .map((x) => x.item);
 }
 
+/** Each list shows its highest-impact rows first; the rest are collapsed behind "Show N more". */
+export const TOP_ROWS_SHOWN = 25;
+
 export function splitBuckets(items: WorkItem[]): Record<Bucket, WorkItem[]> {
   const out: Record<Bucket, WorkItem[]> = { todo: [], sent: [], snoozed: [], removed: [] };
-  for (const item of sortByPriority(items)) {
+  for (const item of sortByImpact(items)) {
     const bucket = bucketOf(item);
     if (bucket) out[bucket].push(item);
   }

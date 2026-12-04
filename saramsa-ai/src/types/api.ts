@@ -534,7 +534,26 @@ export type WorkItem = {
     platforms: Record<string, number>;
     avgRating: number | null;
   };
-  priorityBreakdown: { explanation: string; score: number; [key: string]: unknown } | null;
+  priorityBreakdown: {
+    explanation: string;
+    score: number;
+    /** Distinct customer comments citing the item (newer responses only). */
+    customerCount?: number;
+    /** customerCount / totalComments, 0–1 (newer responses only). */
+    reach?: number;
+    /** Comments in the analysis the item was generated from (newer responses only). */
+    totalComments?: number;
+    [key: string]: unknown;
+  } | null;
+  /**
+   * Distinct customer comments citing the item: evidence quotes plus their folded-in copies.
+   * Absent on older responses; use `customerCountOf` for a fallback.
+   */
+  customerCount?: number;
+  /** Sortable impact, higher is more (0 when unknown). Absent on older responses; see `impactScoreOf`. */
+  impactScore?: number;
+  /** 1-based rank of the item within its generation by impact; null when unknown. */
+  impactRank?: number | null;
   status: WorkItemStatus;
   snoozedUntil: string | null;
   dismissReason: DismissReason | null;
