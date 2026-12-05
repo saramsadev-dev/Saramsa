@@ -23,3 +23,11 @@ export async function settledStoryList(page: Page): Promise<Locator> {
     .toBe(true);
   return list;
 }
+
+/**
+ * Show the User stories list as one list by impact (the "By impact" view) instead of grouped by
+ * problem area, for tests about the list's rows and focus order. Call before the page loads.
+ */
+export async function useImpactView(page: Page): Promise<void> {
+  await page.addInitScript(() => window.localStorage.setItem('saramsa.userStories.view', 'impact'));
+}
