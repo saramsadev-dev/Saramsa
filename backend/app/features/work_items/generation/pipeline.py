@@ -10,7 +10,11 @@ The model decides *what* and *how bad* (reading real comments); code decides *ho
 3. Semantic merge: one call groups same-root-cause drafts; code merges them.
 4. Condense (``condense``): across the whole final set, code finds groups of near-duplicate drafts
    and the model confirms them (a bounded number of calls); confirmed groups become one draft.
-5. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, collapse each item's
+5. Reach attribution (``attribution``): the comments no draft cites (most were never read: the
+   analyst reads a sample of each feature) are matched by code to the likeliest drafts of their
+   feature, and the model confirms which one draft each reports, or none (a bounded number of
+   calls); a confirmed comment becomes one more citation, so reach counts it.
+6. Guardrails: drop uncited items, fix vocabulary, merge near-duplicates, collapse each item's
    near-identical evidence (``dedupe``), score each item by reach x severity, then prioritize
    the resulting items against each other (``priority``: reach thresholds; Critical and High are
    rationed per generation).
@@ -31,6 +35,7 @@ from app.core import log_context
 from app.features.analysis import ExtractionInfo
 from app.features.work_items.generation import analyst
 from app.features.work_items.generation.analyst import JsonLlm
+from app.features.work_items.generation.attribution import PoolComment, attribute
 from app.features.work_items.generation.condense import condense
 from app.features.work_items.generation.evidence_review import review_evidence
 from app.features.work_items.generation.guardrails import conflicting_entities, compute_segments, validate_and_merge
@@ -92,6 +97,12 @@ def _normalized(text: str) -> str:
     return _SPACES.sub(" ", text).strip().casefold()
 
 
+def _usefulness(record: EvidenceRecord, sentiment: str, position: int) -> tuple[int, int, int]:
+    """Sort key, most useful first: complaints and mixed comments, then the more specific (longer,
+    up to 400 characters), then the earlier."""
+    return _SENTIMENT_ORDER.get(sentiment, 2), -min(len(record.text), 400), position
+
+
 def representative_refs(
     refs: Sequence[str], records: dict[str, EvidenceRecord], sentiments: dict[str, str], limit: int | None,
 ) -> list[str]:
@@ -106,16 +117,51 @@ def representative_refs(
         if key in seen:
             continue
         seen.add(key)
-        distinct.append((_SENTIMENT_ORDER.get(sentiments.get(ref, ""), 2), -min(len(records[ref].text), 400), position, ref))
+        distinct.append((*_usefulness(records[ref], sentiments.get(ref, ""), position), ref))
     distinct.sort()
     chosen = {ref for *_, ref in distinct[:limit]}
     return [ref for ref in refs if ref in chosen]  # original order, so batches read naturally
+
+
+def attribution_pool(
+    themes: Sequence[Theme], items: Sequence[ProposedItem], records: dict[str, EvidenceRecord],
+) -> list[PoolComment]:
+    """The comments no draft cites, from the full (unsampled) themes, with the features each was
+    classified into; ordered like ``representative_refs`` orders a sample (complaints and mixed
+    comments first, then the more specific), so a capped budget checks the most useful first.
+    Exact repeats stay in: each is another customer."""
+    cited = {ref for item in items for ref in item.evidence_refs}
+    position = {ref: n for n, ref in enumerate(records)}
+    features: dict[str, set[str]] = defaultdict(set)
+    keys: dict[str, tuple[int, int, int]] = {}
+    for theme in themes:
+        for ref in theme.refs:
+            if ref in cited or ref not in records:
+                continue
+            features[ref].add(theme.key)
+            key = _usefulness(records[ref], theme.sentiments_by_ref.get(ref, ""), position[ref])
+            keys[ref] = min(key, keys.get(ref, key))  # its most negative feature sentiment counts
+    order = sorted(features, key=keys.__getitem__)
+    return [PoolComment(ref, frozenset(features[ref])) for ref in order]
 
 
 def build_themes(
     extractions: Iterable[ExtractionInfo], features: Sequence[dict], *,
     max_records_per_feature: int | None = None, max_unmapped_records: int | None = None,
 ) -> tuple[dict[str, EvidenceRecord], list[Theme]]:
+    """The comments and the analyst's batches: each feature's sample (see ``representative_refs``)
+    cut into batches of at most ``FEATURE_BATCH_SIZE`` comments."""
+    records, full = collect_themes(extractions, features)
+    return records, batch_themes(full, records, max_records_per_feature=max_records_per_feature,
+                                 max_unmapped_records=max_unmapped_records)
+
+
+def collect_themes(
+    extractions: Iterable[ExtractionInfo], features: Sequence[dict],
+) -> tuple[dict[str, EvidenceRecord], list[Theme]]:
+    """The feedback comments by short id, and one theme per feature (then the unmapped comments)
+    holding *every* comment classified into it, unsampled: reach attribution looks at the comments
+    the sample left out."""
     themes = {f["key"]: Theme(key=f["key"], label=f.get("name") or f["key"], description=f.get("description") or "") for f in features}
     unmapped = Theme(key=UNMAPPED_KEY, label="Not about a known feature", description="Comments the analysis matched to no product feature.")
     records: dict[str, EvidenceRecord] = {}
@@ -137,9 +183,17 @@ def build_themes(
             else:
                 theme = themes.setdefault(key, Theme(key=key, label=key, description=""))
             theme.sentiments_by_ref[ref] = sentiment
+            theme.sentiment_counts[sentiment] = theme.sentiment_counts.get(sentiment, 0) + 1
             theme.refs.append(ref)
+    return records, [*themes.values(), unmapped]
+
+
+def batch_themes(
+    themes: Sequence[Theme], records: dict[str, EvidenceRecord], *,
+    max_records_per_feature: int | None = None, max_unmapped_records: int | None = None,
+) -> list[Theme]:
     ordered = []
-    for theme in [*themes.values(), unmapped]:
+    for theme in themes:
         is_unmapped = theme.key == UNMAPPED_KEY
         batch_size = UNMAPPED_BATCH_SIZE if is_unmapped else FEATURE_BATCH_SIZE
         limit = max_unmapped_records if is_unmapped else max_records_per_feature
@@ -158,7 +212,7 @@ def build_themes(
             chars += length
         if batch.refs:
             ordered.append(batch)
-    return records, ordered
+    return ordered
 
 
 def _review_coverage(
@@ -230,14 +284,19 @@ def generate(
     max_unmapped_records: int | None = None,
     max_coverage_records: int | None = None,
     condense_max_calls: int = 0,
+    attribution_max_calls: int = 0,
+    attribution_batch_size: int = 20,
     priority_policy: PriorityPolicy | None = None,
 ) -> PipelineResult:
     """Draft work items. The ``max_*`` limits bound the model calls on large uploads (``None``:
     every comment is read, which costs one call per batch of comments); ``condense_max_calls``
-    bounds the calls confirming near-duplicate drafts (0: none are merged at that stage)."""
+    bounds the calls confirming near-duplicate drafts (0: none are merged at that stage), and
+    ``attribution_max_calls`` the calls crediting drafts with the comments the sample left out
+    (``attribution_batch_size`` comments each; 0: drafts keep only the analyst's citations)."""
     extractions = list(extractions)
-    records, themes = build_themes(
-        extractions, features,
+    records, full_themes = collect_themes(extractions, features)
+    themes = batch_themes(
+        full_themes, records,
         max_records_per_feature=max_records_per_feature, max_unmapped_records=max_unmapped_records,
     )
     # Positively worded requests also reach the analyst.
@@ -335,6 +394,10 @@ def generate(
     semantic_merges.extend(final_merges)
     proposed, condensed = condense(proposed, records, llm=merge_llm, max_calls=condense_max_calls)
     semantic_merges.extend(condensed.pop("merges"))
+    proposed, attributed = attribute(
+        proposed, records, attribution_pool(full_themes, proposed, records) if attribution_max_calls > 0 else [],
+        llm=merge_llm, max_calls=attribution_max_calls, batch_size=attribution_batch_size,
+    )
     items, report = validate_and_merge(proposed, records, policy=priority_policy)
     report["invalid_ids_stripped"] += invalid_ids
     report["dropped_no_citation"] += uncited
@@ -348,5 +411,6 @@ def generate(
         semantic_merges=semantic_merges,
         evidence_review=evidence_review,
         condense=condensed,
+        attribution=attributed,
     )
     return PipelineResult(items=items, report=report)

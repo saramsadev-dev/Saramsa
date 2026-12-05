@@ -48,6 +48,8 @@ class GenerationReport(ApiModel):
     evidence_review: dict[str, int] = Field(default_factory=dict)
     #: The near-duplicate pass: candidate groups, confirmation calls, drafts before and after.
     condense: dict = Field(default_factory=dict)
+    #: Reach attribution: uncited comments considered, sent to the model, credited; calls, failures.
+    attribution: dict = Field(default_factory=dict)
     llm_calls: int = 0
 
 

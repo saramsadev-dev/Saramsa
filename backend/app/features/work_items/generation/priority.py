@@ -8,7 +8,8 @@ between items of similar reach, and a few safety issues rank high on little evid
 1. Score each item (``score_item``), on its own facts:
 
     customers          distinct feedback comments citing it, near-identical copies included
-                       (each is a customer who said it)
+                       (each is a customer who said it); the citations are the analyst's plus the
+                       comments outside its sample that reach attribution credited to the item
     reach              customers / the generation's feedback comments
     severity_weight    critical 4, major 2.5, moderate 1.5, minor 1
     paid_share         cited comments on a paying plan (plan value pro|paid|premium|plus|enterprise)
