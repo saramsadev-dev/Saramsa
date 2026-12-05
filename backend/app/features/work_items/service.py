@@ -633,6 +633,9 @@ def merge(session: Session, ctx: ProjectContext, body: MergeIn) -> WorkItemOut:
     if "merged" in (source.status, target.status):
         raise Conflict("A merged work item cannot be merged again")
     target.evidence = merge_evidence(target.evidence or [], source.evidence or [])
+    if target.priority_breakdown:
+        # The list orders by the stored count: keep it in step with the merged evidence.
+        target.priority_breakdown = {**target.priority_breakdown, "customer_count": customer_count(target.evidence)}
     _set_status(source, ctx, "merged")
     source.merged_into_id = target.id
     session.commit()
