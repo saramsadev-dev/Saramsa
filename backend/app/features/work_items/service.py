@@ -397,6 +397,8 @@ def _generate(session: Session, story: UserStory) -> tuple[list[GeneratedItem], 
         max_unmapped_records=settings.work_item_max_unmapped_records,
         max_coverage_records=settings.work_item_max_coverage_records,
         condense_max_calls=settings.work_item_condense_max_calls,
+        attribution_max_calls=settings.work_item_attribution_max_calls,
+        attribution_batch_size=settings.work_item_attribution_batch_size,
         priority_policy=priority_policy(settings),
     )
     names = {f["key"]: f.get("name") or f["key"] for f in features}

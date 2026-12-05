@@ -117,7 +117,7 @@ def content_words(text: str) -> list[str]:
     return [stem(w) for w in words if w not in _STOP and len(w) > 1]
 
 
-def _vectors(docs: Sequence[list[str]]) -> list[dict[str, float]]:
+def tfidf_vectors(docs: Sequence[list[str]]) -> list[dict[str, float]]:
     """Unit TF-IDF vectors of the documents (smoothed idf, so a word in every draft still counts a little)."""
     frequency = Counter(word for doc in docs for word in set(doc))
     n = len(docs)
@@ -130,7 +130,7 @@ def _vectors(docs: Sequence[list[str]]) -> list[dict[str, float]]:
     return vectors
 
 
-def _cosine(a: dict[str, float], b: dict[str, float]) -> float:
+def cosine(a: dict[str, float], b: dict[str, float]) -> float:
     if len(a) > len(b):
         a, b = b, a
     return sum(v * b.get(w, 0.0) for w, v in a.items())
@@ -159,12 +159,12 @@ class _Signals:
 
     def __init__(self, items: Sequence[ProposedItem], records: dict[str, EvidenceRecord]) -> None:
         self.items = items
-        self.titles = _vectors([content_words(i.title) for i in items])
-        self.texts = _vectors([
+        self.titles = tfidf_vectors([content_words(i.title) for i in items])
+        self.texts = tfidf_vectors([
             content_words(i.title) * 2 + content_words(i.description) + content_words(i.acceptance_criteria)
             for i in items
         ])
-        self.evidence = _vectors([
+        self.evidence = tfidf_vectors([
             [w for ref in i.evidence_refs if ref in records for w in content_words(records[ref].text)] for i in items
         ])
         self.refs = [set(i.evidence_refs) for i in items]
@@ -172,10 +172,10 @@ class _Signals:
     def pair(self, i: int, j: int) -> PairSignals:
         smaller = min(len(self.refs[i]), len(self.refs[j])) or 1
         return PairSignals(
-            title=_cosine(self.titles[i], self.titles[j]),
-            text=_cosine(self.texts[i], self.texts[j]),
+            title=cosine(self.titles[i], self.titles[j]),
+            text=cosine(self.texts[i], self.texts[j]),
             shared=len(self.refs[i] & self.refs[j]) / smaller,
-            evidence_text=_cosine(self.evidence[i], self.evidence[j]),
+            evidence_text=cosine(self.evidence[i], self.evidence[j]),
         )
 
 

@@ -166,6 +166,12 @@ class Settings(BaseSettings):
     # before they merge: at most this many calls per generation (8 candidate groups each); 0 turns
     # the confirmation, and so the merging, off.
     work_item_condense_max_calls: int = Field(10, ge=0, le=50)
+    # The sample leaves most comments of a big feature unread, so its drafts would show only the
+    # sampled customers. After condensing, the comments no draft cites are matched by code to their
+    # likeliest drafts and the model confirms which one each reports (or none): at most this many
+    # calls per generation, attribution_batch_size comments each, complaints first; 0 turns it off.
+    work_item_attribution_max_calls: int = Field(20, ge=0, le=100)
+    work_item_attribution_batch_size: int = Field(20, ge=1, le=50)
     # Priority is reach x severity. Critical needs a bug or improvement of critical or major
     # severity that at least max(critical_min_customers, critical_min_reach x the generation's
     # feedback comments) customers report, and at most critical_max_share of the drafts are
