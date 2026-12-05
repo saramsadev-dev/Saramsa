@@ -105,13 +105,15 @@ def candidates(
     drafts, comments = vectors[:len(items)], vectors[len(items):]
     found: dict[str, list[int]] = {}
     for comment, vector in zip(pool, comments):
-        scored = [
-            (cosine(vector, drafts[i]), i) for i, item in enumerate(items)
-            if _eligible(comment, item) and not conflicting_entities([*item.evidence_refs, comment.ref], records)
-        ]
-        best = sorted(((s, i) for s, i in scored if s >= min_similarity), key=lambda p: (-p[0], p[1]))[:top]
+        scored = sorted(
+            ((s, i) for i, item in enumerate(items) if _eligible(comment, item)
+             and (s := cosine(vector, drafts[i])) >= min_similarity),
+            key=lambda p: (-p[0], p[1]),
+        )
+        # The entity check reads metadata: only for the similar drafts, most similar first.
+        best = [i for _, i in scored if not conflicting_entities([*items[i].evidence_refs, comment.ref], records)][:top]
         if best:
-            found[comment.ref] = [i for _, i in best]
+            found[comment.ref] = best
     return found
 
 
