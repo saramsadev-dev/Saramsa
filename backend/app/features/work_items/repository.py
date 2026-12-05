@@ -14,8 +14,13 @@ _PRIORITY_RANK = case(
 )
 #: The impact score generation stored (``priority_breakdown.score``); null for items without one.
 IMPACT_SCORE = WorkItem.priority_breakdown["score"].as_float()
-#: Impact order: priority, then impact score (highest first), then creation.
-IMPACT_ORDER = (_PRIORITY_RANK, IMPACT_SCORE.desc().nulls_last(), WorkItem.created_at, WorkItem.id)
+#: Customers citing the item (``priority_breakdown.customer_count``); null for items without one.
+CUSTOMERS = WorkItem.priority_breakdown["customer_count"].as_integer()
+#: Impact order: priority, then customers, then impact score (most first), then creation. Priority
+#: already weighs severity; within one priority, the issue more customers report comes first.
+IMPACT_ORDER = (
+    _PRIORITY_RANK, CUSTOMERS.desc().nulls_last(), IMPACT_SCORE.desc().nulls_last(), WorkItem.created_at, WorkItem.id,
+)
 
 
 def add(session: Session, obj) -> None:

@@ -206,7 +206,7 @@ def test_the_list_is_in_impact_order_and_items_carry_reach_and_rank(wi, db):
     # existed (no score, evidence with a duplicates count but no duplicate ids).
     scores = {a: 3.0, b: 40.0, c: 12.5}
     for item_id, score in scores.items():
-        db.execute(text("UPDATE work_items SET priority = 'high', priority_breakdown = jsonb_set(priority_breakdown, '{score}', to_jsonb(CAST(:s AS float))) WHERE id = :id"),
+        db.execute(text("UPDATE work_items SET priority = 'high', priority_breakdown = jsonb_set(jsonb_set(priority_breakdown, '{score}', to_jsonb(CAST(:s AS float))), '{customer_count}', '3') WHERE id = :id"),
                    {"s": score, "id": item_id})
     db.execute(text("UPDATE work_items SET priority = 'high', priority_breakdown = '{}'::jsonb, evidence = CAST(:e AS jsonb) WHERE id = :id"),
                {"id": d, "e": '[{"feedback_item_id": "00000000-0000-0000-0000-000000000001", "quote": "q", "duplicates": 2},'
@@ -229,6 +229,30 @@ def test_the_list_is_in_impact_order_and_items_carry_reach_and_rank(wi, db):
     # The second page continues the order and the ranks.
     second = wi.items(limit=2, offset=2)
     assert _ids(second) == [c, d] and [i["impactRank"] for i in second["items"]] == [3, 4]
+
+
+def test_within_a_priority_more_customers_come_first(wi, db):
+    wi.generated()
+    a, b, c, _ = _ids(wi.items())
+    # A severe issue few report scores higher than a moderate one many report; at the same
+    # priority, the one more customers report comes first.
+    for item_id, score, customers in ((a, 30.0, 4), (b, 19.5, 13), (c, 30.0, 13)):
+        db.execute(text("UPDATE work_items SET priority = 'critical', priority_breakdown = jsonb_set(jsonb_set(priority_breakdown, '{score}', to_jsonb(CAST(:s AS float))), '{customer_count}', to_jsonb(CAST(:n AS int))) WHERE id = :id"),
+                   {"s": score, "n": customers, "id": item_id})
+    db.commit()
+
+    assert _ids(wi.items())[:3] == [c, b, a]  # customers, then impact score on a tie
+
+
+def test_a_manual_merge_updates_the_customer_count_the_order_uses(wi, db):
+    wi.generated()
+    a, b, *_ = _ids(wi.items())
+    before = wi.item(a).json()["customerCount"]
+    resp = wi.client.post(f"{wi.url}/work-items/merge", headers=wi.headers(), json={"sourceId": b, "targetId": a})
+    assert resp.status_code == 200, resp.text
+    merged = wi.item(a).json()
+    assert merged["customerCount"] >= before
+    assert merged["priorityBreakdown"]["customerCount"] == merged["customerCount"]
 
 
 def test_filters_by_analysis_run_across_its_generations(wi):

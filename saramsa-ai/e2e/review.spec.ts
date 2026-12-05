@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { settledStoryList } from './support/stories';
+import { settledStoryList, useImpactView } from './support/stories';
 import { expect, login, test } from './support/fixtures';
 
 /** The numeric priority badge: "1"…"4", the word in its label / tooltip. */
@@ -58,7 +58,27 @@ test.describe('user stories review', () => {
     await expect(page.getByRole('listbox', { name: 'User stories' }).getByRole('option', { name: new RegExp(newTitle) })).toBeVisible();
   });
 
+  test('stories are grouped by problem area by default; Select all still covers every story', async ({ page }) => {
+    const list = await openReview(page, projectId);
+    const total = await toSendCount(page);
+    const headings = list.locator('[data-area-heading]');
+    await expect(headings.first()).toBeVisible();
+    await expect(headings.first()).toHaveText(/\d+ customers? · \d+ (draft|drafts)$/);
+    await expect(page.getByRole('radio', { name: 'By area' })).toHaveAttribute('aria-checked', 'true');
+
+    await page.getByRole('checkbox', { name: `Select all ${total} ${total === 1 ? 'draft' : 'drafts'}` }).click();
+    await expect(page.locator('[data-selected-count]')).toHaveText(new RegExp(`^${total} selected`));
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+
+    // By impact: one list with every story, and the choice survives a reload.
+    await page.getByRole('radio', { name: 'By impact' }).click();
+    await expect(list.locator('[data-area-heading]')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('radio', { name: 'By impact' })).toHaveAttribute('aria-checked', 'true');
+  });
+
   test('nothing is ticked by default; ticking toggles and Select all ticks every story', async ({ page }) => {
+    await useImpactView(page); // every row on screen, so the boxes are every story
     const list = await openReview(page, projectId);
     const boxes = list.getByRole('checkbox');
     const first = boxes.first();

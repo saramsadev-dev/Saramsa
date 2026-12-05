@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { settledStoryList } from './support/stories';
+import { settledStoryList, useImpactView } from './support/stories';
 import { expect, login, test } from './support/fixtures';
 
 /**
@@ -59,6 +59,7 @@ test.describe('accessibility', () => {
 
   test('review screen: named controls and a logical focus order', async ({ page, api }) => {
     const project = await api.analysedProject();
+    await useImpactView(page); // one list: the focus order runs row by row
     await login(page);
     await page.goto(`/projects/${project.id}/dashboard/?tab=user-stories`);
     const list = await settledStoryList(page);
