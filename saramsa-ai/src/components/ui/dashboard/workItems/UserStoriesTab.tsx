@@ -16,14 +16,18 @@ import { fetchIntegrationAccounts } from '@/store/features/integrations/integrat
 import { removeWorkItems, upsertWorkItems } from '@/store/features/userStories/userStoriesSlice';
 import type { ApiProject, DismissReason, UserStory, WorkItem, WorkItemUpdate } from '@/types/api';
 import {
+  AREAS_OPEN,
   REMOVE_REASONS,
   TOP_ROWS_SHOWN,
   bucketOf,
   commentCount,
   customerCountOf,
   customersLabel,
+  groupByArea,
+  humanizeKey,
   reasonLabel,
   splitBuckets,
+  type Area,
   type Bucket,
 } from './workItemBuckets';
 import { WorkItemDetail, actionBtn, chip, kbd, shortDate } from './WorkItemDetail';
@@ -63,6 +67,17 @@ const TABS: { key: Bucket; label: string }[] = [
   { key: 'snoozed', label: 'Snoozed' },
   { key: 'removed', label: 'Removed' },
 ];
+
+/** How the list is arranged: grouped by problem area, or one list by impact. */
+type StoryView = 'area' | 'impact';
+const VIEW_KEY = 'saramsa.userStories.view';
+function readView(): StoryView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === 'impact' ? 'impact' : 'area';
+  } catch {
+    return 'area';
+  }
+}
 
 const SNOOZE_DAYS = [7, 14, 30];
 
@@ -391,7 +406,36 @@ export function UserStoriesTab({
   }, []);
 
   const buckets = useMemo(() => splitBuckets(items), [items]);
-  const visible = buckets[filter];
+  // By area (default): drafts grouped by the product feature they are about, the area most
+  // customers report first. By impact: one list in impact order.
+  const [view, setViewState] = useState<StoryView>('area');
+  useEffect(() => setViewState(readView()), []); // after mount, so server and client render alike
+  const setView = (next: StoryView) => {
+    setViewState(next);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      /* private mode: the choice lasts this visit */
+    }
+  };
+  const areaName = useCallback(
+    (key: string) => featureNames[key] || features.find((f) => f.key === key)?.name || humanizeKey(key),
+    [featureNames, features],
+  );
+  const areas = useMemo(
+    () => (view === 'area' ? groupByArea(buckets[filter], areaName) : []),
+    [view, buckets, filter, areaName],
+  );
+  /** Open areas and areas showing their single mentions, per list (`${filter}:${area}`). */
+  const [openAreas, setOpenAreas] = useState<Record<string, boolean>>({});
+  const [openSingles, setOpenSingles] = useState<Record<string, boolean>>({});
+  const areaOpen = (area: Area, index: number) => openAreas[`${filter}:${area.key}`] ?? index < AREAS_OPEN;
+  const singlesOpen = (area: Area) => !!openSingles[`${filter}:${area.key}`];
+  // In area view the list (and ↑/↓) runs area by area.
+  const visible = useMemo(
+    () => (view === 'area' ? areas.flatMap((a) => a.items) : buckets[filter]),
+    [view, areas, buckets, filter],
+  );
   const selected = visible.find((i) => i.id === selectedId) ?? null;
   const tickable = filter !== 'sent' && canEdit;
   const tickedItems = visible.filter((i) => ticked.has(i.id));
@@ -402,7 +446,13 @@ export function UserStoriesTab({
   const isExpanded = !!expanded[filter];
   const shownRows = visible.slice(0, TOP_ROWS_SHOWN);
   const collapsedRows = visible.slice(TOP_ROWS_SHOWN);
-  const tickedNotShown = isExpanded ? 0 : collapsedRows.filter((i) => ticked.has(i.id)).length;
+  const shownIds = new Set(
+    view === 'area'
+      ? areas.flatMap((a, i) => (!areaOpen(a, i) ? [] : singlesOpen(a) ? a.items : a.main)).map((x) => x.id)
+      : (isExpanded ? visible : shownRows).map((x) => x.id),
+  );
+  const tickedNotShown = tickedItems.filter((i) => !shownIds.has(i.id)).length;
+  const notShown = visible.length - shownIds.size;
   /** What a row in this list is called: sent stories are tickets, the rest are drafts. */
   const rowNoun = (n: number) => (filter === 'sent' ? (n === 1 ? 'user story' : 'user stories') : n === 1 ? 'draft' : 'drafts');
 
@@ -454,11 +504,33 @@ export function UserStoriesTab({
   }, [visible, selectedId]);
 
   // Selecting a collapsed row (↓ past the top rows, a deep link, Fix) expands its list.
+  // In area view, it opens the row's area (and its single mentions if the row is one).
   useEffect(() => {
-    if (!selectedId || expanded[filter]) return;
+    if (!selectedId) return;
+    if (view === 'area') {
+      const index = areas.findIndex((a) => a.items.some((i) => i.id === selectedId));
+      const area = areas[index];
+      if (!area) return;
+      const key = `${filter}:${area.key}`;
+      if (!areaOpen(area, index)) setOpenAreas((prev) => ({ ...prev, [key]: true }));
+      if (!singlesOpen(area) && area.singles.some((i) => i.id === selectedId))
+        setOpenSingles((prev) => ({ ...prev, [key]: true }));
+      return;
+    }
+    if (expanded[filter]) return;
     if (visible.findIndex((i) => i.id === selectedId) >= TOP_ROWS_SHOWN) setExpanded((prev) => ({ ...prev, [filter]: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, filter, visible]);
+  }, [selectedId, filter, visible, view]);
+
+  const toggleArea = (area: Area, index: number) => {
+    const key = `${filter}:${area.key}`;
+    // Closing the selected row's area keeps it open in the detail pane; ↑/↓ reopen areas as they go.
+    setOpenAreas((prev) => ({ ...prev, [key]: !areaOpen(area, index) }));
+  };
+  const toggleSingles = (area: Area) => {
+    const key = `${filter}:${area.key}`;
+    setOpenSingles((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const toggleExpanded = () => {
     setExpanded((prev) => ({ ...prev, [filter]: !prev[filter] }));
@@ -492,6 +564,8 @@ export function UserStoriesTab({
     setScope(next);
     setTicked(new Set());
     setExpanded({});
+    setOpenAreas({});
+    setOpenSingles({});
     setFilter('todo');
     setSelectedId(null);
   };
@@ -841,7 +915,7 @@ export function UserStoriesTab({
             >
               {customersLabel(customerCountOf(item))}
             </span>
-            {feature && (
+            {feature && view !== 'area' && (
               <>
                 <span aria-hidden="true" className="text-muted-foreground/60">
                   ·
@@ -1076,7 +1150,7 @@ export function UserStoriesTab({
                 aria-label={`Select all ${visible.length} ${rowNoun(visible.length)}`}
                 title={
                   (allState === 'on' ? `Untick all ${visible.length}` : `Tick all ${visible.length}`) +
-                  (collapsedRows.length > 0 && !isExpanded ? `, including ${collapsedRows.length} not shown` : '')
+                  (notShown > 0 ? `, including ${notShown} not shown` : '')
                 }
                 onClick={toggleAll}
                 className="shrink-0 rounded focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none"
@@ -1110,6 +1184,37 @@ export function UserStoriesTab({
             </div>
           </div>
 
+          {visible.length > 0 && !list.loading && (
+            <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-4 py-1.5 text-xs text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate" data-view-summary>
+                {view === 'area'
+                  ? `${areas.length} ${areas.length === 1 ? 'area' : 'areas'}, most customers first`
+                  : 'Most urgent first'}
+              </span>
+              <div role="radiogroup" aria-label="Arrange user stories" className="flex shrink-0 rounded-md ring-1 ring-border/70">
+                {(
+                  [
+                    ['area', 'By area'],
+                    ['impact', 'By impact'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={view === key}
+                    onClick={() => setView(key)}
+                    className={`px-2 py-0.5 first:rounded-l-md last:rounded-r-md focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none ${
+                      view === key ? 'bg-secondary font-medium text-foreground' : 'hover:text-foreground'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div ref={listRef} role="listbox" aria-label="User stories" className="min-h-0 flex-1 overflow-y-auto">
             {list.loading || (generating && items.length === 0) ? (
               <div className="space-y-px">
@@ -1121,6 +1226,61 @@ export function UserStoriesTab({
               <div className="p-8 text-center text-sm text-muted-foreground">
                 {filter === 'todo' ? (items.length ? 'Nothing left to send' : 'No user stories yet') : 'Nothing here'}
               </div>
+            ) : view === 'area' ? (
+              <>
+                {areas.map((area, index) => {
+                  const open = areaOpen(area, index);
+                  const regionId = `${moreRegionId}-${area.key}`;
+                  const rows = singlesOpen(area) ? area.items : area.main;
+                  return (
+                    <div key={area.key} role="group" aria-label={area.name} data-area={area.key}>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={regionId}
+                        onClick={() => toggleArea(area, index)}
+                        className="sticky top-0 z-10 flex w-full items-center gap-2 border-b border-border/60 bg-card px-4 py-2 text-left text-[13px] hover:bg-secondary/40 focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none focus-visible:ring-inset"
+                        data-area-heading
+                      >
+                        <span aria-hidden="true" className={`text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>
+                          ›
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-medium text-foreground">{area.name}</span>
+                        <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                          {customersLabel(area.customers)} · {area.items.length} {rowNoun(area.items.length)}
+                        </span>
+                      </button>
+                      <div id={regionId} hidden={!open}>
+                        {open && rows.map(renderRow)}
+                        {open && area.singles.length > 0 && (
+                          <div className="px-4 py-1.5">
+                            <button
+                              type="button"
+                              aria-expanded={singlesOpen(area)}
+                              onClick={() => toggleSingles(area)}
+                              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-saramsa-brand/50 focus-visible:outline-none"
+                              data-singles-toggle
+                            >
+                              {singlesOpen(area)
+                                ? 'Hide single mentions'
+                                : area.main.length === 0
+                                  ? `Show ${area.singles.length} single ${area.singles.length === 1 ? 'mention' : 'mentions'} (one customer each)`
+                                  : `+ ${area.singles.length} single ${area.singles.length === 1 ? 'mention' : 'mentions'} (one customer each)`}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {list.hasMore && (
+                  <div className="p-3 text-center">
+                    <button type="button" disabled={list.loadingMore} onClick={() => void list.loadMore()} className={`${actionBtn} h-8`}>
+                      {list.loadingMore ? 'Loading…' : `Load more (${list.total - items.length} left)`}
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <>
                 {shownRows.map(renderRow)}

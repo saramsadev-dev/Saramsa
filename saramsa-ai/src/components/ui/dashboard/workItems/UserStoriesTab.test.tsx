@@ -116,6 +116,8 @@ function renderTab(props: Partial<React.ComponentProps<typeof UserStoriesTab>> =
 beforeEach(() => {
   vi.clearAllMocks();
   Element.prototype.scrollIntoView = vi.fn();
+  // Most tests read the one list by impact; the area view has its own tests below.
+  window.localStorage.setItem('saramsa.userStories.view', 'impact');
   api.listAllWorkItems.mockResolvedValue(ITEMS);
   api.listWorkItems.mockResolvedValue({ items: ITEMS, total: ITEMS.length, limit: 200, offset: 0 });
   api.listUserStories.mockResolvedValue({ items: [{ id: 's1', status: 'completed' }], total: 1, limit: 20, offset: 0 });
@@ -410,7 +412,7 @@ describe('UserStoriesTab', () => {
     ]);
     renderTab();
     await screen.findByRole('option', { name: /Critical/ });
-    expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-wi'))).toEqual(['crit', 'h2', 'h3', 'h1', 'low']);
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-wi'))).toEqual(['crit', 'h3', 'h2', 'h1', 'low']); // within a priority: customers, then score
   });
 
   test('a long list shows the top 25 and collapses the rest behind a toggle; counts and Select all cover every draft', async () => {
@@ -474,5 +476,71 @@ describe('UserStoriesTab', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Push/ })).not.toBeInTheDocument();
     expect(await screen.findByText('You can view user stories in this project.')).toBeInTheDocument();
+  });
+});
+
+describe('UserStoriesTab by problem area', () => {
+  const draft = (id: string, featureKey: string | null, priority: WorkItem['priority'], customerCount: number) =>
+    wi({ id, title: `Draft ${id}`, featureKey, priority, customerCount, impactScore: customerCount });
+
+  beforeEach(() => window.localStorage.removeItem('saramsa.userStories.view'));
+
+  test('drafts are grouped by area, most customers first; single mentions fold; small areas start closed', async () => {
+    const user = userEvent.setup();
+    const areas = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'];
+    api.getFeatureTaxonomy.mockResolvedValue({ features: areas.map((k) => ({ key: k, name: `Area ${k}` })) });
+    api.listAllWorkItems.mockResolvedValue([
+      // a1: the most customers; one single mention.
+      draft('big', 'a1', 'high', 20),
+      draft('single', 'a1', 'low', 1),
+      ...areas.slice(1).map((k, i) => draft(`main-${k}`, k, 'medium', 10 - i)),
+    ]);
+    renderTab({ featureNames: {} });
+
+    const headings = await screen.findAllByRole('button', { expanded: true, name: /Area a/ });
+    expect(headings.map((h) => h.textContent)).toEqual([
+      expect.stringContaining('Area a1'),
+      expect.stringContaining('Area a2'),
+      expect.stringContaining('Area a3'),
+      expect.stringContaining('Area a4'),
+      expect.stringContaining('Area a5'),
+    ]);
+    expect(headings[0]).toHaveTextContent('21 customers · 2 drafts');
+    // The sixth area starts closed.
+    const closed = screen.getByRole('button', { name: /Area a6/ });
+    expect(closed).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('option', { name: /Draft main-a6/ })).toBeNull();
+
+    // The single mention waits behind its toggle; counts and Select all still cover every draft.
+    expect(screen.queryByRole('option', { name: /Draft single/ })).toBeNull();
+    expect(screen.getByRole('tab', { name: /To send 7/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Select all 7 drafts' }));
+    expect(screen.getByRole('toolbar', { name: 'Selected user stories' })).toHaveTextContent('7 selected (2 not shown)');
+
+    await user.click(screen.getByRole('button', { name: /\+ 1 single mention/ }));
+    expect(screen.getByRole('option', { name: /Draft single/ })).toBeInTheDocument();
+    await user.click(closed);
+    expect(screen.getByRole('option', { name: /Draft main-a6/ })).toBeInTheDocument();
+  });
+
+  test('the keyboard walks area by area and opens a closed area; the choice of view is remembered', async () => {
+    const user = userEvent.setup();
+    api.listAllWorkItems.mockResolvedValue([
+      draft('x', 'refunds', 'high', 9),
+      draft('y', 'search', 'medium', 3),
+      draft('z', 'refunds', 'medium', 2),
+    ]);
+    renderTab();
+    await waitFor(() => expect(screen.getByRole('option', { name: /Draft x/ })).toHaveAttribute('aria-selected', 'true'));
+    // Area order is refunds (x, z), then search (y), not impact order (x, y, z).
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-wi'))).toEqual(['x', 'z', 'y']);
+    await user.click(screen.getByRole('button', { name: /Search/, expanded: true }));
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(await screen.findByRole('option', { name: /Draft y/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: /Search/, expanded: true })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'By impact' }));
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-wi'))).toEqual(['x', 'y', 'z']);
+    expect(window.localStorage.getItem('saramsa.userStories.view')).toBe('impact');
   });
 });

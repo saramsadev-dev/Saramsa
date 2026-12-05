@@ -6,6 +6,9 @@ import {
   customerCountOf,
   customersLabel,
   evidenceLabel,
+  groupByArea,
+  humanizeKey,
+  NO_AREA,
   impactScoreOf,
   joinCriteria,
   priorityNumber,
@@ -115,7 +118,7 @@ describe('impact', () => {
     expect(impactScoreOf(item({ priorityBreakdown: null }))).toBe(0);
   });
 
-  test('impact order: priority, then impact score, then customers, then the original order', () => {
+  test('impact order: priority, then customers, then impact score, then the original order', () => {
     const items = [
       item({ id: 'low-big', priority: 'low', impactScore: 99, customerCount: 50 }),
       item({ id: 'high-a', priority: 'high', impactScore: 5, customerCount: 3 }),
@@ -124,7 +127,52 @@ describe('impact', () => {
       item({ id: 'high-d', priority: 'high', impactScore: 5, customerCount: 3 }),
       item({ id: 'crit', priority: 'critical', impactScore: 0, customerCount: 0 }),
     ];
-    expect(sortByImpact(items).map((i) => i.id)).toEqual(['crit', 'high-b', 'high-c', 'high-a', 'high-d', 'low-big']);
-    expect(splitBuckets(items).todo.map((i) => i.id)).toEqual(['crit', 'high-b', 'high-c', 'high-a', 'high-d', 'low-big']);
+    expect(sortByImpact(items).map((i) => i.id)).toEqual(['crit', 'high-c', 'high-a', 'high-d', 'high-b', 'low-big']);
+    expect(splitBuckets(items).todo.map((i) => i.id)).toEqual(['crit', 'high-c', 'high-a', 'high-d', 'high-b', 'low-big']);
+  });
+});
+
+describe('problem areas', () => {
+  const ev = (id: string) => ({ feedbackItemId: id, quote: id }) as WorkItem['evidence'][number];
+  const names = (key: string) => ({ support: 'Customer support', tracking: 'Order tracking' })[key] ?? humanizeKey(key);
+
+  test('groups by feature, the area most distinct customers report first; no feature last', () => {
+    const items = sortByImpact([
+      item({ id: 't1', featureKey: 'tracking', priority: 'high', evidence: [ev('a'), ev('b'), ev('c')] }),
+      // One customer citing two drafts of an area counts once.
+      item({ id: 's1', featureKey: 'support', priority: 'medium', evidence: [ev('d'), ev('e')] }),
+      item({ id: 's2', featureKey: 'support', priority: 'medium', evidence: [ev('e'), ev('f')] }),
+      item({ id: 'n1', featureKey: null, priority: 'critical', evidence: [ev('g'), ev('h'), ev('i'), ev('j')] }),
+      item({ id: 'x1', featureKey: 'gift_orders', priority: 'low', evidence: [ev('k')] }),
+    ]);
+    const areas = groupByArea(items, names);
+    expect(areas.map((a) => a.key)).toEqual(['tracking', 'support', 'gift_orders', NO_AREA]);
+    expect(areas.map((a) => a.customers)).toEqual([3, 3, 1, 4]);
+    expect(areas.map((a) => a.name)).toEqual(['Order tracking', 'Customer support', 'Gift orders', 'Not about a specific feature']);
+  });
+
+  test('single mentions of medium or low priority fold after the main drafts; high and critical never fold', () => {
+    const items = sortByImpact([
+      item({ id: 'one-low', featureKey: 'support', priority: 'low', customerCount: 1 }),
+      item({ id: 'one-high', featureKey: 'support', priority: 'high', customerCount: 1 }),
+      item({ id: 'one-medium', featureKey: 'support', priority: 'medium', customerCount: 1 }),
+      item({ id: 'two-low', featureKey: 'support', priority: 'low', customerCount: 2 }),
+    ]);
+    const [area] = groupByArea(items, names);
+    expect(area.main.map((i) => i.id)).toEqual(['one-high', 'two-low']);
+    expect(area.singles.map((i) => i.id)).toEqual(['one-medium', 'one-low']);
+    expect(area.items.map((i) => i.id)).toEqual(['one-high', 'two-low', 'one-medium', 'one-low']);
+    expect(area.customers).toBe(5); // the API's counts when quotes carry no ids
+  });
+
+  test('equal reach: the area with the more urgent draft first', () => {
+    const areas = groupByArea(
+      [
+        item({ id: 'a', featureKey: 'alpha', priority: 'medium', customerCount: 4 }),
+        item({ id: 'b', featureKey: 'beta', priority: 'critical', customerCount: 4 }),
+      ],
+      names,
+    );
+    expect(areas.map((a) => a.key)).toEqual(['beta', 'alpha']);
   });
 });
